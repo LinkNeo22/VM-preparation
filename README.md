@@ -217,4 +217,3 @@ docker ps --filter name=portainer_agent
 ---
 
 **Document de référence :** documentation du script `prepare-wm-debian.sh` fourni dans cette conversation.  
-**Périmètre :** préparation des VM Debian du homelab ; ne concerne pas la configuration du NAS du père ni l'administration de l'infrastructure hors des VM ciblées.
