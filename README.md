@@ -1,15 +1,15 @@
-# Documentation – Préparation des WM Debian
+# Documentation – Préparation des VM Debian
 
 **Projet :** Homelab  
-**Script :** `prepare-wm-debian.sh`  
+**Script :** `prepare-vm-debian.sh`  
 **Version de la documentation :** 1.0  
 **Compatibilité annoncée par le script :** Debian 12 (Bookworm) et Debian 13 (Trixie)
 
 ## 1. Objectif
 
-Le script `prepare-wm-debian.sh` automatise la préparation initiale des machines virtuelles Debian du homelab avant le déploiement des services et conteneurs.
+Le script `prepare-vm-debian.sh` automatise la préparation initiale des machines virtuelles Debian du homelab avant le déploiement des services et conteneurs.
 
-Il est prévu pour être exécuté indépendamment sur chaque WM depuis sa console Proxmox.
+Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa console Proxmox.
 
 ## 2. Fonctionnalités
 
@@ -22,10 +22,10 @@ Il est prévu pour être exécuté indépendamment sur chaque WM depuis sa conso
 | Docker Compose | Installation du paquet Debian `docker-compose` |
 | Buildx | Installation de `docker-buildx` si disponible dans les dépôts configurés |
 | Portainer Agent | Installation facultative après Docker |
-| NFS | Ajout de plusieurs partages NFS par WM |
+| NFS | Ajout de plusieurs partages NFS par VM |
 | Montage persistant | Enregistrement dans `/etc/fstab` |
 | QEMU Guest Agent | Installation facultative pour les VM Proxmox |
-| Nom d'hôte | Modification facultative du nom de la WM |
+| Nom d'hôte | Modification facultative du nom de la VM |
 | Journalisation | Enregistrement des opérations dans un fichier de log |
 
 ## 3. Prérequis et comportement
@@ -73,11 +73,11 @@ Il faut saisir une version correspondant à celle du serveur Portainer. Si un co
 
 ## 6. Configuration des partages NFS
 
-Le menu NFS permet d'ajouter plusieurs partages sur une même WM. Pour chaque partage, le script demande :
+Le menu NFS permet d'ajouter plusieurs partages sur une même VM. Pour chaque partage, le script demande :
 
 1. L'adresse IP ou le nom DNS du serveur NFS.
 2. Le chemin exporté sur le serveur.
-3. Le point de montage local sur la WM.
+3. Le point de montage local sur la VM.
 4. Le mode de montage.
 5. Si le partage sera utilisé par Docker.
 
@@ -87,7 +87,7 @@ Exemple fictif :
 |---|---|
 | Serveur NFS | `192.168.1.100` |
 | Chemin exporté sur le serveur | `/DATAS/Media` |
-| Point de montage sur la WM | `/mnt/Media` |
+| Point de montage sur la VM | `/mnt/Media` |
 | Mode | Automontage |
 | Utilisé par Docker | Oui |
 
@@ -98,7 +98,7 @@ Deux modes sont proposés :
 
 Les entrées sont inscrites dans `/etc/fstab` avec les options réseau et `nofail`. Une sauvegarde de ce fichier est créée avant modification.
 
-Les paramètres gérés par le script sont conservés dans `/etc/prepare-wm-debian/`. Le fichier `/etc/prepare-wm-debian/nfs-mounts.tsv` conserve l'état des partages ajoutés par le script.
+Les paramètres gérés par le script sont conservés dans `/etc/prepare-vm-debian/`. Le fichier `/etc/prepare-vm-debian/nfs-mounts.tsv` conserve l'état des partages ajoutés par le script.
 
 ### Partages utilisés par Docker
 
@@ -106,7 +106,7 @@ Si un partage est déclaré comme utilisé par Docker, le script crée une dépe
 
 Cela réduit le risque que les conteneurs écrivent dans le répertoire local sous-jacent lorsque le partage réseau n'est pas monté. Il reste important de vérifier que le serveur NFS est joignable et que le montage fonctionne avant de déployer les conteneurs.
 
-Le script ne configure pas le serveur NFS lui-même : l'export doit déjà exister et autoriser l'adresse de la WM.
+Le script ne configure pas le serveur NFS lui-même : l'export doit déjà exister et autoriser l'adresse de la VM.
 
 ## 7. QEMU Guest Agent et nom d'hôte
 
@@ -116,19 +116,19 @@ L'option correspondante installe et active `qemu-guest-agent` dans Debian. Il fa
 
 ### Nom d'hôte
 
-Le menu permet de modifier le nom de la machine, par exemple `WM-Divertissement` ou `WM-Productivite`.
+Le menu permet de modifier le nom de la machine, par exemple `VM-Divertissement` ou `VM-Productivite`.
 
-## 8. Transférer le script depuis le PC vers une WM avec Proxmox
+## 8. Transférer le script depuis le PC vers une VM avec Proxmox
 
-Comme l'accès actuel se fait par la console web Proxmox, la méthode simple consiste à copier le contenu du script dans un éditeur de texte sur la WM.
+Comme l'accès actuel se fait par la console web Proxmox, la méthode simple consiste à copier le contenu du script dans un éditeur de texte sur la VM.
 
-1. Télécharger `prepare-wm-debian.sh` sur le PC.
+1. Télécharger `prepare-vm-debian.sh` sur le PC.
 2. Ouvrir la console de la VM dans Proxmox.
 3. Se connecter avec son compte Debian.
 4. Créer le fichier :
 
 ```bash
-nano prepare-wm-debian.sh
+nano prepare-vm-debian.sh
 ```
 
 5. Copier tout le contenu du fichier téléchargé et le coller dans Nano.
@@ -136,8 +136,8 @@ nano prepare-wm-debian.sh
 7. Rendre le script exécutable et le lancer :
 
 ```bash
-chmod +x prepare-wm-debian.sh
-./prepare-wm-debian.sh
+chmod +x prepare-vm-debian.sh
+./prepare-vm-debian.sh
 ```
 
 Le script demandera l'élévation des privilèges si la session n'est pas déjà root.
@@ -172,9 +172,9 @@ Les redémarrages automatiques sont désactivés.
 
 Fichiers et journaux utiles :
 
-- Journal du script : `/var/log/prepare-wm-debian.log`
+- Journal du script : `/var/log/prepare-vm-debian.log`
 - Journaux unattended-upgrades : `/var/log/unattended-upgrades/`
-- Configuration du script : `/etc/prepare-wm-debian/`
+- Configuration du script : `/etc/prepare-vm-debian/`
 - Montages persistants : `/etc/fstab`
 
 ## 11. Vérifications après préparation
@@ -216,4 +216,4 @@ docker ps --filter name=portainer_agent
 
 ---
 
-**Document de référence :** documentation du script `prepare-wm-debian.sh` fourni dans cette conversation.  
+**Document de référence :** documentation du script `prepare-vm-debian.sh` fourni dans cette conversation.  
