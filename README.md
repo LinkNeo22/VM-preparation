@@ -1,0 +1,220 @@
+# Documentation – Préparation des WM Debian
+
+**Projet :** Homelab  
+**Script :** `prepare-wm-debian.sh`  
+**Version de la documentation :** 1.0  
+**Compatibilité annoncée par le script :** Debian 12 (Bookworm) et Debian 13 (Trixie)
+
+## 1. Objectif
+
+Le script `prepare-wm-debian.sh` automatise la préparation initiale des machines virtuelles Debian du homelab avant le déploiement des services et conteneurs.
+
+Il est prévu pour être exécuté indépendamment sur chaque WM depuis sa console Proxmox.
+
+## 2. Fonctionnalités
+
+| Fonctionnalité | Description |
+|---|---|
+| Mise à jour | Actualisation APT, `full-upgrade`, suppression des paquets inutiles et nettoyage |
+| Outils essentiels | Outils système, réseau et client NFS |
+| Utilisateur | Installation de `sudo` si nécessaire et ajout du compte appelant au groupe `sudo` |
+| Docker | Installation du paquet `docker.io` depuis les dépôts Debian |
+| Docker Compose | Installation du paquet Debian `docker-compose` |
+| Buildx | Installation de `docker-buildx` si disponible dans les dépôts configurés |
+| Portainer Agent | Installation facultative après Docker |
+| NFS | Ajout de plusieurs partages NFS par WM |
+| Montage persistant | Enregistrement dans `/etc/fstab` |
+| QEMU Guest Agent | Installation facultative pour les VM Proxmox |
+| Nom d'hôte | Modification facultative du nom de la WM |
+| Journalisation | Enregistrement des opérations dans un fichier de log |
+
+## 3. Prérequis et comportement
+
+- Le script prend en charge Debian 12 et Debian 13.
+- Une connexion réseau et des dépôts APT Debian fonctionnels sont nécessaires pour installer les paquets.
+- Le script peut être lancé depuis un compte standard : il tente d'obtenir les privilèges root avec `sudo`, puis avec `su` si nécessaire.
+- Le compte utilisateur détecté est ajouté au groupe `sudo`. Une déconnexion/reconnexion est nécessaire pour que l'appartenance au groupe soit prise en compte.
+- Si le script est lancé directement depuis une session root sans utilisateur appelant détecté, il demande le nom du compte non-root à ajouter au groupe `sudo`.
+- Aucun redémarrage automatique n'est effectué.
+
+Le script ne configure pas le pare-feu, ne modifie pas SSH et ne change pas les paramètres réseau (adresses IP, DNS ou interfaces).
+
+## 4. Outils essentiels installés
+
+La sélection comprend notamment :
+
+- Système : `curl`, `wget`, `git`, `nano`, `htop`, `btop`, `unzip`, `zip`, `rsync`, `sudo`.
+- Réseau : `iproute2`, `iputils-ping`, `dnsutils`, `net-tools`, `traceroute`.
+- NFS : `nfs-common`.
+
+Les paquets absents des dépôts configurés sont signalés et ignorés.
+
+## 5. Docker et Portainer Agent
+
+Docker est installé avec les paquets disponibles dans les dépôts officiels Debian configurés sur la machine :
+
+- `docker.io`
+- `docker-compose`
+- `docker-buildx`, si disponible.
+
+Le script active et démarre le service Docker.
+
+Après l'installation de Docker, il propose d'installer Portainer Agent.
+
+Paramètres de l'Agent :
+- Nom du conteneur : `portainer_agent`
+- Port publié : TCP `9001`
+- Politique de redémarrage : `always`
+- Image : `portainer/agent:<version saisie>`
+
+Il faut saisir une version correspondant à celle du serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script demande confirmation avant de le remplacer.
+
+**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 doit être accessible depuis le serveur Portainer, mais ne doit pas être exposé directement sur Internet. Le script ne crée aucune règle de pare-feu.
+
+## 6. Configuration des partages NFS
+
+Le menu NFS permet d'ajouter plusieurs partages sur une même WM. Pour chaque partage, le script demande :
+
+1. L'adresse IP ou le nom DNS du serveur NFS.
+2. Le chemin exporté sur le serveur.
+3. Le point de montage local sur la WM.
+4. Le mode de montage.
+5. Si le partage sera utilisé par Docker.
+
+Exemple fictif :
+
+| Paramètre | Exemple |
+|---|---|
+| Serveur NFS | `192.168.1.100` |
+| Chemin exporté sur le serveur | `/DATAS/Media` |
+| Point de montage sur la WM | `/mnt/Media` |
+| Mode | Automontage |
+| Utilisé par Docker | Oui |
+
+Deux modes sont proposés :
+
+- **Automontage au premier accès** : systemd déclenche le montage lorsqu'un processus accède au point de montage. Cela évite de devoir monter immédiatement le partage au démarrage.
+- **Montage au démarrage** : le système tente de monter le partage au démarrage.
+
+Les entrées sont inscrites dans `/etc/fstab` avec les options réseau et `nofail`. Une sauvegarde de ce fichier est créée avant modification.
+
+Les paramètres gérés par le script sont conservés dans `/etc/prepare-wm-debian/`. Le fichier `/etc/prepare-wm-debian/nfs-mounts.tsv` conserve l'état des partages ajoutés par le script.
+
+### Partages utilisés par Docker
+
+Si un partage est déclaré comme utilisé par Docker, le script crée une dépendance systemd pour que le service Docker prenne en compte le point de montage avant son démarrage.
+
+Cela réduit le risque que les conteneurs écrivent dans le répertoire local sous-jacent lorsque le partage réseau n'est pas monté. Il reste important de vérifier que le serveur NFS est joignable et que le montage fonctionne avant de déployer les conteneurs.
+
+Le script ne configure pas le serveur NFS lui-même : l'export doit déjà exister et autoriser l'adresse de la WM.
+
+## 7. QEMU Guest Agent et nom d'hôte
+
+### QEMU Guest Agent
+
+L'option correspondante installe et active `qemu-guest-agent` dans Debian. Il faut également activer l'option **QEMU Guest Agent** dans les paramètres de la VM sur Proxmox.
+
+### Nom d'hôte
+
+Le menu permet de modifier le nom de la machine, par exemple `WM-Divertissement` ou `WM-Productivite`.
+
+## 8. Transférer le script depuis le PC vers une WM avec Proxmox
+
+Comme l'accès actuel se fait par la console web Proxmox, la méthode simple consiste à copier le contenu du script dans un éditeur de texte sur la WM.
+
+1. Télécharger `prepare-wm-debian.sh` sur le PC.
+2. Ouvrir la console de la VM dans Proxmox.
+3. Se connecter avec son compte Debian.
+4. Créer le fichier :
+
+```bash
+nano prepare-wm-debian.sh
+```
+
+5. Copier tout le contenu du fichier téléchargé et le coller dans Nano.
+6. Enregistrer avec `Ctrl + O`, valider avec `Entrée`, puis quitter avec `Ctrl + X`.
+7. Rendre le script exécutable et le lancer :
+
+```bash
+chmod +x prepare-wm-debian.sh
+./prepare-wm-debian.sh
+```
+
+Le script demandera l'élévation des privilèges si la session n'est pas déjà root.
+
+Pour les transferts répétés, un dépôt Git ou un transfert SCP pourra être envisagé lorsque l'accès correspondant sera disponible.
+
+## 9. Menu principal
+
+Le menu du script propose les opérations suivantes :
+
+| Choix | Action |
+|---:|---|
+| 1 | Mise à jour complète du système |
+| 2 | Installer les outils essentiels |
+| 3 | Installer Docker et Compose |
+| 4 | Installer Portainer Agent |
+| 5 | Configurer les montages NFS |
+| 6 | Activer les mises à jour automatiques |
+| 7 | Installer QEMU Guest Agent |
+| 8 | Modifier le nom d'hôte |
+| 9 | Afficher les informations système et les montages |
+| 10 | Lancer la préparation complète |
+| 0 | Quitter |
+
+La préparation complète demande confirmation, puis enchaîne les mises à jour, les outils essentiels, les mises à jour automatiques et propose Docker, NFS, QEMU Guest Agent et le changement de nom d'hôte.
+
+## 10. Mises à jour automatiques et journaux
+
+L'option dédiée installe `unattended-upgrades` et active les tâches périodiques APT pour les mises à jour des paquets correspondant aux dépôts Debian configurés par le script.
+
+Les redémarrages automatiques sont désactivés.
+
+Fichiers et journaux utiles :
+
+- Journal du script : `/var/log/prepare-wm-debian.log`
+- Journaux unattended-upgrades : `/var/log/unattended-upgrades/`
+- Configuration du script : `/etc/prepare-wm-debian/`
+- Montages persistants : `/etc/fstab`
+
+## 11. Vérifications après préparation
+
+Avant de déployer les services, vérifier notamment :
+
+```bash
+sudo -v
+docker --version
+docker-compose --version
+systemctl status docker
+findmnt
+```
+
+Selon la version Debian, Compose peut être exposé sous la forme de la commande `docker-compose` ou du plugin `docker compose`. Vérifier celle qui est effectivement installée.
+
+Pour contrôler les montages NFS :
+
+```bash
+cat /etc/fstab
+findmnt -t nfs,nfs4
+```
+
+Pour vérifier l'Agent :
+
+```bash
+docker ps --filter name=portainer_agent
+```
+
+## 12. Limites et précautions
+
+- Le script ne configure pas les exports NFS côté serveur.
+- Les chemins NFS acceptés doivent être absolus et ne pas contenir d'espaces.
+- La disponibilité du paquet `docker-buildx` dépend des dépôts de la version Debian.
+- Le paquet Debian `docker-compose` n'est pas nécessairement la même version ni le même mode de distribution que le plugin Compose proposé par le dépôt Docker.
+- L'ajout au groupe `sudo` ne prend effet dans les sessions existantes qu'après reconnexion.
+- Les mises à jour automatiques peuvent modifier les versions des logiciels installés depuis les dépôts Debian.
+- Avant une utilisation en production, vérifier les paramètres NFS, la connectivité au serveur, la version de Portainer et le contenu du journal.
+
+---
+
+**Document de référence :** documentation du script `prepare-wm-debian.sh` fourni dans cette conversation.  
+**Périmètre :** préparation des VM Debian du homelab ; ne concerne pas la configuration du NAS du père ni l'administration de l'infrastructure hors des VM ciblées.
