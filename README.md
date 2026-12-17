@@ -69,7 +69,7 @@ Paramètres de l'Agent :
 
 Il faut saisir une version correspondant à celle du serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script demande confirmation avant de le remplacer.
 
-**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 doit être accessible depuis le serveur Portainer, mais ne doit pas être exposé directement sur Internet. Le script ne crée aucune règle de pare-feu.
+**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Docker publie le port 9001 sur toutes les interfaces par défaut. Ce port doit être accessible depuis le serveur Portainer, mais ne doit pas être exposé directement sur Internet ; limite son accès au réseau d'administration ou au VPN. Le script ne crée aucune règle de pare-feu.
 
 ## 6. Configuration des partages NFS
 
@@ -116,7 +116,7 @@ Le script ne configure pas le serveur NFS lui-même : l'export doit déjà exist
 
 ### QEMU Guest Agent
 
-L'option correspondante installe et active `qemu-guest-agent` dans Debian. Il faut également activer l'option **QEMU Guest Agent** dans les paramètres de la VM sur Proxmox.
+L'option installe le paquet `qemu-guest-agent` et tente d'activer puis de démarrer son service. Si le service ne devient pas actif, vérifier que le périphérique correspondant est activé dans les paramètres de la VM Proxmox.
 
 ### Nom d'hôte
 
@@ -170,7 +170,7 @@ La préparation complète demande confirmation, puis enchaîne les mises à jour
 
 ## 10. Mises à jour automatiques et journaux
 
-L'option dédiée installe `unattended-upgrades` et active les tâches périodiques APT pour les mises à jour des paquets correspondant aux dépôts Debian configurés par le script.
+L'option dédiée installe `unattended-upgrades` et active les tâches périodiques APT pour les mises à jour des dépôts Debian officiels correspondant à la version installée : base, dépôt `-updates` et sécurité. Les motifs de dépôts sont définis explicitement dans la configuration du script ; les dépôts tiers et backports ne sont pas ajoutés à cette sélection.
 
 Les redémarrages automatiques sont désactivés.
 
