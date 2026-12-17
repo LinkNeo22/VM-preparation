@@ -100,6 +100,14 @@ mkdir -p /var/log
 chmod 600 "$LOG_FILE"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
+on_error() {
+    local exit_code=$?
+    local error_line="${BASH_LINENO[0]:-$LINENO}"
+    error "Une commande a échoué (code ${exit_code}, ligne ${error_line}). Consulte ${LOG_FILE}."
+    exit "$exit_code"
+}
+trap on_error ERR
+
 # -----------------------------------------------------------------------------
 # Détection Debian
 # -----------------------------------------------------------------------------
@@ -257,11 +265,13 @@ configure_automatic_updates() {
 
     cat > /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades <<EOF_UPGRADES
 // Configuration créée par $SCRIPT_NAME
-// Paquets Debian de la version stable, updates et sécurité.
+// Mises à jour de la version Debian installée : base, updates et sécurité.
+// Les identifiants origin/label suivent les métadonnées des dépôts Debian.
+#clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
     "origin=Debian,codename=${DEBIAN_CODENAME},label=Debian";
+    "origin=Debian,codename=${DEBIAN_CODENAME},label=Debian-Security";
     "origin=Debian,codename=${DEBIAN_CODENAME}-updates,label=Debian";
-    "origin=Debian-Security,codename=${DEBIAN_CODENAME}-security,label=Debian-Security";
     "origin=Debian,codename=${DEBIAN_CODENAME}-security,label=Debian-Security";
 };
 Unattended-Upgrade::Automatic-Reboot "false";
@@ -289,24 +299,50 @@ install_docker() {
     info "Installation de Docker depuis les dépôts officiels Debian..."
     apt-get update
 
-    install_package_list docker.io docker-compose
+    if ! package_available docker.io; then
+        error "Le paquet obligatoire docker.io est introuvable dans les dépôts APT configurés."
+        return 1
+    fi
+
+    local -a docker_packages=(docker.io)
+
+    if package_available docker-compose; then
+        docker_packages+=(docker-compose)
+    else
+        warn "Le paquet docker-compose est indisponible ; Compose ne sera pas installé par APT."
+    fi
 
     if package_available docker-buildx; then
-        apt-get install -y docker-buildx
+        docker_packages+=(docker-buildx)
     else
-        warn "docker-buildx n'est pas disponible dans les dépôts de cette version Debian ; il ne sera pas installé."
+        warn "docker-buildx est indisponible dans les dépôts de cette version Debian."
     fi
 
-    systemctl enable --now docker
-    success "Docker est installé et son service est activé."
+    apt-get install -y "${docker_packages[@]}"
 
-    if command -v docker >/dev/null 2>&1; then
-        docker --version || true
+    if ! command -v docker >/dev/null 2>&1; then
+        error "Le paquet docker.io a été traité, mais la commande docker reste introuvable."
+        return 1
     fi
-    if command -v docker-compose >/dev/null 2>&1; then
-        docker-compose version || true
-    elif docker compose version >/dev/null 2>&1; then
+
+    if ! systemctl enable --now docker; then
+        error "Impossible d'activer ou de démarrer le service Docker."
+        return 1
+    fi
+    if ! systemctl is-active --quiet docker; then
+        error "Le service Docker n'est pas actif après son installation."
+        return 1
+    fi
+
+    success "Docker est installé et son service est actif."
+    docker --version || true
+
+    if docker compose version >/dev/null 2>&1; then
         docker compose version || true
+    elif command -v docker-compose >/dev/null 2>&1; then
+        docker-compose version || true
+    else
+        warn "Docker fonctionne, mais aucune commande Compose n'a été détectée."
     fi
 
     if ask_yes_no "Souhaites-tu installer Portainer Agent sur cette VM maintenant ?" "n"; then
@@ -318,7 +354,7 @@ install_portainer_agent() {
     echo
     if ! command -v docker >/dev/null 2>&1 || ! systemctl is-active --quiet docker; then
         warn "Docker n'est pas installé ou son service n'est pas actif. Installe Docker avant Portainer Agent."
-        return 1
+        return 0
     fi
 
     local agent_version existing_state
@@ -329,7 +365,7 @@ install_portainer_agent() {
     fi
     if [[ ! "$agent_version" =~ ^[A-Za-z0-9._-]+$ ]]; then
         error "Format de version invalide. Exemple attendu : 2.33.6"
-        return 1
+        return 0
     fi
 
     info "Portainer Agent sera installé avec le tag portainer/agent:$agent_version."
@@ -355,9 +391,15 @@ install_portainer_agent() {
         -v /:/host \
         "portainer/agent:$agent_version"
 
+    if ! docker container inspect -f '{{.State.Running}}' portainer_agent 2>/dev/null | grep -qx true; then
+        error "Le conteneur Portainer Agent a été créé, mais il n'est pas en cours d'exécution."
+        return 1
+    fi
+
     success "Portainer Agent est démarré sur le port TCP 9001."
     info "Ajoute cette VM dans Portainer avec l'adresse IP/DNS de cette machine et le port 9001."
-    warn "Aucune règle de pare-feu n'a été modifiée. Vérifie que le port 9001 est joignable depuis le serveur Portainer."
+    warn "Docker publie par défaut le port 9001 sur toutes les interfaces. Ne l'expose pas sur Internet ; limite son accès au réseau d'administration ou au VPN."
+    warn "Aucune règle de pare-feu n'a été modifiée."
 }
 
 # -----------------------------------------------------------------------------
@@ -365,6 +407,11 @@ install_portainer_agent() {
 # /etc/fstab. Le mode automount évite de bloquer le démarrage si le serveur NFS
 # est éteint ; le montage se déclenche au premier accès.
 # -----------------------------------------------------------------------------
+valid_nfs_server() {
+    local server="$1"
+    [[ "$server" =~ ^[A-Za-z0-9._-]+$ || "$server" =~ ^\[[0-9A-Fa-f:]+\]$ ]]
+}
+
 valid_simple_path() {
     local path="$1"
     [[ "$path" =~ ^/[A-Za-z0-9._/-]+$ ]] || return 1
@@ -390,6 +437,8 @@ refresh_docker_nfs_dependency() {
         {
             echo "[Unit]"
             echo "# Généré par $SCRIPT_NAME : monter les partages NFS avant Docker."
+            echo "Wants=network-online.target"
+            echo "After=network-online.target"
             local path
             for path in "${docker_mounts[@]}"; do
                 printf 'RequiresMountsFor=%s\n' "$path"
@@ -426,6 +475,23 @@ add_nfs_share() {
 
     source="${server}:${export_path}"
 
+    if ! valid_nfs_server "$server"; then
+        error "Adresse du serveur invalide. Utilise une IP ou un nom DNS (IPv6 entre crochets)."
+        return 1
+    fi
+    case "$mode" in
+        automount|boot) ;;
+        *) error "Mode de montage interne invalide : $mode"; return 1 ;;
+    esac
+    case "$docker_used" in
+        yes|no) ;;
+        *) error "Choix Docker interne invalide : $docker_used"; return 1 ;;
+    esac
+    if [[ ! -f /etc/fstab || ! -r /etc/fstab || ! -w /etc/fstab ]]; then
+        error "/etc/fstab est absent, illisible ou non modifiable."
+        return 1
+    fi
+
     if ! valid_simple_path "$export_path"; then
         error "Chemin exporté invalide. Il doit être absolu et sans espace (ex. /DATAS/Media)."
         return 1
@@ -434,24 +500,13 @@ add_nfs_share() {
         error "Point de montage invalide. Utilise un chemin absolu différent de /, sans espace (ex. /mnt/Media)."
         return 1
     fi
-    if [[ ! "$server" =~ ^[A-Za-z0-9._-]+$ && ! "$server" =~ ^\[[0-9A-Fa-f:]+\]$ ]]; then
-        error "Adresse du serveur invalide. Utilise une IP ou un nom DNS (IPv6 entre crochets)."
-        return 1
-    fi
-
     mkdir -p "$mountpoint"
     old_state="$(state_get_mount "$mountpoint")"
 
     if [[ -n "$old_state" ]]; then
         IFS=$'\t' read -r old_source old_docker old_managed old_mode <<< "$old_state"
-        if [[ "$old_source" == "$source" ]]; then
-            if [[ "$docker_used" == "yes" && "$old_docker" != "yes" ]]; then
-                tmp="$(mktemp)"
-                awk -F '\t' -v mp="$mountpoint" 'BEGIN{OFS="\t"} $1==mp {$3="yes"} {print}' "$NFS_STATE_FILE" > "$tmp"
-                cat "$tmp" > "$NFS_STATE_FILE"
-                rm -f "$tmp"
-            fi
-            success "Ce partage NFS est déjà enregistré pour $mountpoint."
+        if [[ "$old_source" == "$source" && "$old_docker" == "$docker_used" && "$old_mode" == "$mode" ]]; then
+            success "Ce partage NFS est déjà enregistré avec les mêmes paramètres pour $mountpoint."
             refresh_docker_nfs_dependency
             return 0
         fi
@@ -461,8 +516,15 @@ add_nfs_share() {
             return 1
         fi
 
+        local matching_lines
+        matching_lines="$(awk -v src="$old_source" -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $1 == src && $2 == mp && $3 == "nfs" { count++ } END { print count + 0 }' /etc/fstab)"
+        if [[ "$matching_lines" -ne 1 ]]; then
+            error "L'état NFS du script ne correspond plus à une entrée unique dans /etc/fstab. Aucun remplacement automatique n'a été effectué."
+            return 1
+        fi
+
         warn "Un partage géré par ce script existe déjà sur $mountpoint : $old_source"
-        if ! ask_yes_no "Le remplacer par $source ?" "n"; then
+        if ! ask_yes_no "Reconfigurer ce montage avec les nouveaux paramètres ?" "n"; then
             info "Ancien montage conservé."
             return 0
         fi
@@ -550,23 +612,35 @@ configure_nfs() {
 
     while true; do
         echo
-        read -r -p "Adresse IP/nom DNS du serveur NFS [${default_server:-à saisir}] : " server || true
+        if ! read -r -p "Adresse IP/nom DNS du serveur NFS [${default_server:-à saisir}] : " server; then
+            break
+        fi
         server="${server:-$default_server}"
         if [[ -z "$server" ]]; then
             warn "Adresse du serveur NFS obligatoire."
             continue
         fi
+        if ! valid_nfs_server "$server"; then
+            warn "Adresse invalide. Utilise une IP ou un nom DNS (IPv6 entre crochets)."
+            continue
+        fi
         printf '%s\n' "$server" > "$NFS_SERVER_FILE"
         chmod 600 "$NFS_SERVER_FILE"
 
-        read -r -p "Chemin exporté sur l'hôte (ex. /DATAS/Media) : " export_path || true
-        read -r -p "Point de montage local sur cette VM (ex. /mnt/Media) : " mountpoint || true
+        if ! read -r -p "Chemin exporté sur l'hôte (ex. /DATAS/Media) : " export_path; then
+            break
+        fi
+        if ! read -r -p "Point de montage local sur cette VM (ex. /mnt/Media) : " mountpoint; then
+            break
+        fi
 
         echo
         echo "Mode de montage :"
         echo "  1. Automontage au premier accès (recommandé, évite de bloquer le démarrage)"
         echo "  2. Tentative de montage au démarrage"
-        read -r -p "Choix [1] : " mode_choice || true
+        if ! read -r -p "Choix [1] : " mode_choice; then
+            break
+        fi
         mode_choice="${mode_choice:-1}"
         case "$mode_choice" in
             1) mode="automount" ;;
@@ -580,7 +654,11 @@ configure_nfs() {
             docker_used="no"
         fi
 
-        add_nfs_share "$server" "$export_path" "$mountpoint" "$mode" "$docker_used" || true
+        if add_nfs_share "$server" "$export_path" "$mountpoint" "$mode" "$docker_used"; then
+            :
+        else
+            warn "Ce partage n'a pas été ajouté. Vérifie les paramètres et le journal avant de continuer."
+        fi
 
         if ! ask_yes_no "Ajouter un autre partage NFS sur cette VM ?" "n"; then
             break
@@ -589,8 +667,7 @@ configure_nfs() {
     done
 
     refresh_docker_nfs_dependency
-    success "Configuration NFS terminée."
-    info "Les montages sont persistants dans /etc/fstab."
+    success "Configuration NFS terminée. Les montages enregistrés sont persistants dans /etc/fstab."
 }
 
 # -----------------------------------------------------------------------------
@@ -601,8 +678,13 @@ install_qemu_guest_agent() {
     info "Installation de QEMU Guest Agent..."
     apt-get update
     apt-get install -y qemu-guest-agent
-    systemctl enable --now qemu-guest-agent || true
-    success "QEMU Guest Agent installé. Active également l'option QEMU Guest Agent dans les paramètres de la VM Proxmox."
+    systemctl enable qemu-guest-agent
+    if systemctl start qemu-guest-agent && systemctl is-active --quiet qemu-guest-agent; then
+        success "QEMU Guest Agent est installé et actif."
+    else
+        warn "Le paquet est installé, mais le service n'est pas actif. Vérifie que le périphérique QEMU Guest Agent est activé dans les paramètres de la VM Proxmox."
+    fi
+    info "L'option QEMU Guest Agent doit également être activée dans les paramètres de la VM Proxmox."
 }
 
 # -----------------------------------------------------------------------------
@@ -626,6 +708,18 @@ configure_hostname() {
     fi
 
     hostnamectl set-hostname "$new_name"
+
+    if [[ -f /etc/hosts ]]; then
+        cp -a /etc/hosts "/etc/hosts.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+        if grep -Eq '^[[:space:]]*127\.0\.1\.1[[:space:]]+[^#[:space:]]+' /etc/hosts; then
+            sed -i -E "/^[[:space:]]*127\\.0\\.1\\.1[[:space:]]+/ s/^([[:space:]]*127\\.0\\.1\\.1[[:space:]]+)[^#[:space:]]+/\\1${new_name}/" /etc/hosts
+        else
+            printf '\n127.0.1.1\t%s\n' "$new_name" >> /etc/hosts
+        fi
+    else
+        warn "/etc/hosts est absent ; le nom d'hôte a été changé, mais aucune entrée locale n'a pu être ajoutée."
+    fi
+
     success "Nom d'hôte configuré : $new_name"
 }
 
