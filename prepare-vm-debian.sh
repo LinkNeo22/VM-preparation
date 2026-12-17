@@ -526,7 +526,7 @@ add_nfs_share() {
             local existing_source existing_type
             existing_source="$(awk '{print $1}' <<< "$existing_line")"
             existing_type="$(awk '{print $3}' <<< "$existing_line")"
-            if [[ "$existing_source" != "$source" || "$existing_type" != "nfs" ]]; then
+            if [[ "$existing_source" != "$source" || ( "$existing_type" != "nfs" && "$existing_type" != "nfs4" ) ]]; then
                 error "Le point $mountpoint est déjà utilisé dans /etc/fstab par une autre entrée : $existing_line"
                 return 1
             fi
