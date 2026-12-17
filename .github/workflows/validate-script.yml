@@ -1,0 +1,26 @@
+name: Validate Bash preparation script
+
+on:
+  push:
+    paths:
+      - "prepare-vm-debian.sh"
+      - ".github/workflows/validate-script.yml"
+  pull_request:
+    paths:
+      - "prepare-vm-debian.sh"
+      - ".github/workflows/validate-script.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check Bash syntax
+        run: bash -n prepare-vm-debian.sh
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y shellcheck
+      - name: Run ShellCheck
+        run: shellcheck --severity=error prepare-vm-debian.sh
