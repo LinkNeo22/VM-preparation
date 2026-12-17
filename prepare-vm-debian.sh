@@ -504,22 +504,357 @@ add_nfs_share() {
     old_state="$(state_get_mount "$mountpoint")"
 
     if [[ -n "$old_state" ]]; then
-        IFS=$'\t' read -r old_source old_docker old_managed old_mode <<< "$old_state"
-        if [[ "$old_source" == "$source" && "$old_docker" == "$docker_used" && "$old_mode" == "$mode" ]]; then
-            success "Ce partage NFS est déjà enregistré avec les mêmes paramètres pour $mountpoint."
+        IFS=
+        if ! ask_yes_no "Reconfigurer ce montage avec les nouveaux paramètres ?" "n"; then
+            info "Ancien montage conservé."
+            return 0
+        fi
+
+        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+        mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
+        automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
+        systemctl stop "$automount_unit" 2>/dev/null || true
+        systemctl stop "$mount_unit" 2>/dev/null || true
+        tmp="$(mktemp)"
+        awk -v src="$old_source" -v mp="$mountpoint" 'BEGIN{removed=0} { if (!removed && $1==src && $2==mp && $3=="nfs") {removed=1; next} print }' /etc/fstab > "$tmp"
+        cat "$tmp" > /etc/fstab
+        rm -f "$tmp"
+        state_remove_mount "$mountpoint"
+    else
+        existing_line="$(awk -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $2==mp {print; exit}' /etc/fstab)"
+        if [[ -n "$existing_line" ]]; then
+            local existing_source existing_type
+            existing_source="$(awk '{print $1}' <<< "$existing_line")"
+            existing_type="$(awk '{print $3}' <<< "$existing_line")"
+            if [[ "$existing_source" != "$source" || "$existing_type" != "nfs" ]]; then
+                error "Le point $mountpoint est déjà utilisé dans /etc/fstab par une autre entrée : $existing_line"
+                return 1
+            fi
+            info "Le même partage existe déjà dans /etc/fstab ; le script ne modifie pas cette entrée."
+            printf '%s\t%s\t%s\tno\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
             refresh_docker_nfs_dependency
             return 0
         fi
 
-        if [[ "$old_managed" != "yes" ]]; then
-            error "Le point $mountpoint correspond à une entrée fstab existante que le script ne gère pas. Modifie-la manuellement pour éviter de supprimer une configuration existante."
+        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+    fi
+
+    local options
+    if [[ "$mode" == "automount" ]]; then
+        options="defaults,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=30s"
+    else
+        options="defaults,_netdev,nofail,x-systemd.mount-timeout=30s"
+    fi
+
+    printf '%s\t%s\t%s\tyes\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
+    printf '%s %s nfs %s 0 0\n' "$source" "$mountpoint" "$options" >> /etc/fstab
+
+    systemctl daemon-reload
+    refresh_docker_nfs_dependency
+
+    mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
+    automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
+
+    if [[ "$mode" == "automount" ]]; then
+        if systemctl start "$automount_unit"; then
+            success "Automontage NFS activé : $mountpoint sera monté au premier accès."
+        else
+            warn "L'entrée fstab est créée, mais l'unité $automount_unit n'a pas pu démarrer."
+        fi
+    else
+        info "Tentative de montage immédiat..."
+        if timeout 35s mount "$mountpoint"; then
+            success "Partage NFS monté sur $mountpoint."
+        else
+            warn "Le partage n'a pas pu être monté maintenant. L'entrée persistante reste en place pour les prochains démarrages."
+        fi
+    fi
+
+    if [[ "$docker_used" == "yes" ]]; then
+        info "Docker sera configuré pour attendre le montage de $mountpoint avant de démarrer."
+        if [[ "$mode" == "automount" ]]; then
+            info "Vérification du partage requis par Docker (délai maximal : 35 secondes)..."
+            timeout 35s mount "$mountpoint" || warn "Le montage n'est pas accessible actuellement. Le démarrage de Docker dépendra de la disponibilité de ce partage."
+        fi
+    fi
+
+    success "Configuration NFS enregistrée pour $mountpoint."
+}
+
+configure_nfs() {
+    echo
+    info "Configuration des montages NFS pour $(hostname)."
+    apt-get update
+    apt-get install -y nfs-common
+
+    local default_server server export_path mountpoint mode_choice mode docker_choice docker_used again
+    default_server=""
+    [[ -f "$NFS_SERVER_FILE" ]] && default_server="$(cat "$NFS_SERVER_FILE")"
+
+    while true; do
+        echo
+        if ! read -r -p "Adresse IP/nom DNS du serveur NFS [${default_server:-à saisir}] : " server; then
+            break
+        fi
+        server="${server:-$default_server}"
+        if [[ -z "$server" ]]; then
+            warn "Adresse du serveur NFS obligatoire."
+            continue
+        fi
+        if ! valid_nfs_server "$server"; then
+            warn "Adresse invalide. Utilise une IP ou un nom DNS (IPv6 entre crochets)."
+            continue
+        fi
+        printf '%s\n' "$server" > "$NFS_SERVER_FILE"
+        chmod 600 "$NFS_SERVER_FILE"
+
+        if ! read -r -p "Chemin exporté sur l'hôte (ex. /DATAS/Media) : " export_path; then
+            break
+        fi
+        if ! read -r -p "Point de montage local sur cette VM (ex. /mnt/Media) : " mountpoint; then
+            break
+        fi
+
+        echo
+        echo "Mode de montage :"
+        echo "  1. Automontage au premier accès (recommandé, évite de bloquer le démarrage)"
+        echo "  2. Tentative de montage au démarrage"
+        if ! read -r -p "Choix [1] : " mode_choice; then
+            break
+        fi
+        mode_choice="${mode_choice:-1}"
+        case "$mode_choice" in
+            1) mode="automount" ;;
+            2) mode="boot" ;;
+            *) warn "Choix invalide ; automontage sélectionné."; mode="automount" ;;
+        esac
+
+        if ask_yes_no "Ce partage sera-t-il utilisé par Docker (bind mounts/volumes) ?" "n"; then
+            docker_used="yes"
+        else
+            docker_used="no"
+        fi
+
+        if add_nfs_share "$server" "$export_path" "$mountpoint" "$mode" "$docker_used"; then
+            :
+        else
+            warn "Ce partage n'a pas été ajouté. Vérifie les paramètres et le journal avant de continuer."
+        fi
+
+        if ! ask_yes_no "Ajouter un autre partage NFS sur cette VM ?" "n"; then
+            break
+        fi
+        default_server="$server"
+    done
+
+    refresh_docker_nfs_dependency
+    success "Configuration NFS terminée. Les montages enregistrés sont persistants dans /etc/fstab."
+}
+
+# -----------------------------------------------------------------------------
+# Agent invité QEMU pour les VM hébergées sous Proxmox.
+# -----------------------------------------------------------------------------
+install_qemu_guest_agent() {
+    echo
+    info "Installation de QEMU Guest Agent..."
+    apt-get update
+    apt-get install -y qemu-guest-agent
+    systemctl enable qemu-guest-agent
+    if systemctl start qemu-guest-agent && systemctl is-active --quiet qemu-guest-agent; then
+        success "QEMU Guest Agent est installé et actif."
+    else
+        warn "Le paquet est installé, mais le service n'est pas actif. Vérifie que le périphérique QEMU Guest Agent est activé dans les paramètres de la VM Proxmox."
+    fi
+    info "L'option QEMU Guest Agent doit également être activée dans les paramètres de la VM Proxmox."
+}
+
+# -----------------------------------------------------------------------------
+# Nom d'hôte
+# -----------------------------------------------------------------------------
+configure_hostname() {
+    local current_name new_name
+    current_name="$(hostname)"
+    echo
+    read -r -p "Nouveau nom d'hôte [$current_name] : " new_name || true
+    new_name="${new_name:-$current_name}"
+
+    if [[ ! "$new_name" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$ ]]; then
+        error "Nom d'hôte invalide. Utilise des lettres, chiffres, points et tirets."
+        return 0
+    fi
+
+    if [[ "$new_name" == "$current_name" ]]; then
+        info "Le nom d'hôte ne change pas."
+        return 0
+    fi
+
+    hostnamectl set-hostname "$new_name"
+
+    if [[ -f /etc/hosts ]]; then
+        cp -a /etc/hosts "/etc/hosts.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+        if grep -Eq '^[[:space:]]*127\.0\.1\.1[[:space:]]+[^#[:space:]]+' /etc/hosts; then
+            sed -i -E "/^[[:space:]]*127\\.0\\.1\\.1[[:space:]]+/ s/^([[:space:]]*127\\.0\\.1\\.1[[:space:]]+)[^#[:space:]]+/\\1${new_name}/" /etc/hosts
+        else
+            printf '\n127.0.1.1\t%s\n' "$new_name" >> /etc/hosts
+        fi
+    else
+        warn "/etc/hosts est absent ; le nom d'hôte a été changé, mais aucune entrée locale n'a pu être ajoutée."
+    fi
+
+    success "Nom d'hôte configuré : $new_name"
+}
+
+# -----------------------------------------------------------------------------
+# Informations de la machine
+# -----------------------------------------------------------------------------
+show_system_info() {
+    echo
+    echo "============== INFORMATIONS VM =============="
+    printf 'Nom d’hôte : %s\n' "$(hostname)"
+    printf 'Debian     : %s (%s)\n' "$DEBIAN_VERSION" "$DEBIAN_CODENAME"
+    printf 'Noyau      : %s\n' "$(uname -r)"
+    printf 'Architecture : %s\n' "$(dpkg --print-architecture)"
+    echo
+    if command -v docker >/dev/null 2>&1; then
+        docker --version || true
+        systemctl is-active docker 2>/dev/null || true
+    else
+        echo "Docker : non installé"
+    fi
+    if command -v docker-compose >/dev/null 2>&1; then
+        docker-compose version || true
+    elif command -v docker >/dev/null 2>&1; then
+        docker compose version 2>/dev/null || true
+    fi
+    echo
+    if [[ -s "$NFS_STATE_FILE" ]]; then
+        echo "Montages NFS enregistrés :"
+        awk -F '\t' '{printf "- %s <= %s (Docker : %s, mode : %s)\n", $1, $2, $3, $5}' "$NFS_STATE_FILE"
+    else
+        echo "Montages NFS enregistrés : aucun"
+    fi
+    echo "============================================="
+}
+
+# -----------------------------------------------------------------------------
+# Installation complète
+# -----------------------------------------------------------------------------
+full_setup() {
+    echo
+    warn "La préparation complète va mettre à niveau Debian et installer les outils sélectionnés."
+    if ! ask_yes_no "Continuer ?" "n"; then
+        return 0
+    fi
+
+    apt_update_upgrade
+    install_essential_tools
+    configure_automatic_updates
+
+    if ask_yes_no "Installer Docker et Docker Compose depuis APT Debian ?" "o"; then
+        install_docker
+    fi
+
+    if ask_yes_no "Configurer un ou plusieurs partages NFS pour cette VM ?" "n"; then
+        configure_nfs
+    fi
+
+    if ask_yes_no "Installer QEMU Guest Agent (VM Proxmox) ?" "n"; then
+        install_qemu_guest_agent
+    fi
+
+    if ask_yes_no "Modifier le nom d'hôte de cette VM ?" "n"; then
+        configure_hostname
+    fi
+
+    success "Préparation complète terminée. Vérifie les opérations ci-dessus avant de déployer tes services."
+}
+
+# -----------------------------------------------------------------------------
+# Menu
+# -----------------------------------------------------------------------------
+show_menu() {
+    clear 2>/dev/null || true
+    echo "============================================================"
+    echo "             PREPARATION VM - DEBIAN"
+    echo "============================================================"
+    printf 'Machine : %s | Debian %s (%s)\n' "$(hostname)" "$DEBIAN_VERSION" "$DEBIAN_CODENAME"
+    echo "------------------------------------------------------------"
+    echo "  1. Mise à jour complète du système"
+    echo "  2. Installer les outils essentiels"
+    echo "  3. Installer Docker + Compose (APT Debian)"
+    echo "  4. Installer Portainer Agent"
+    echo "  5. Configurer un ou plusieurs montages NFS"
+    echo "  6. Activer les mises à jour automatiques (tous paquets Debian)"
+    echo "  7. Installer QEMU Guest Agent (Proxmox)"
+    echo "  8. Modifier le nom d'hôte de la VM"
+    echo "  9. Informations système et montages"
+    echo " 10. Préparation complète"
+    echo "  0. Quitter"
+    echo "============================================================"
+}
+
+main() {
+    echo
+    info "$SCRIPT_NAME démarré en root sur $PRETTY_NAME."
+    ensure_sudo_user
+
+    while true; do
+        show_menu
+        local choice
+        read -r -p "Choisis une option : " choice || choice="0"
+        case "$choice" in
+            1) apt_update_upgrade; pause ;;
+            2) install_essential_tools; pause ;;
+            3) install_docker; pause ;;
+            4) install_portainer_agent; pause ;;
+            5) configure_nfs; pause ;;
+            6) configure_automatic_updates; pause ;;
+            7) install_qemu_guest_agent; pause ;;
+            8) configure_hostname; pause ;;
+            9) show_system_info; pause ;;
+            10) full_setup; pause ;;
+            0) echo "Fin du script."; exit 0 ;;
+            *) warn "Option inconnue."; pause ;;
+        esac
+    done
+}
+
+main
+\t' read -r old_source old_docker old_managed old_mode <<< "$old_state"
+
+        local matching_lines
+        if [[ "$old_managed" == "yes" ]]; then
+            matching_lines="$(awk -v src="$old_source" -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $1 == src && $2 == mp && $3 == "nfs" { count++ } END { print count + 0 }' /etc/fstab)"
+        else
+            matching_lines="$(awk -v src="$old_source" -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $1 == src && $2 == mp && ($3 == "nfs" || $3 == "nfs4") { count++ } END { print count + 0 }' /etc/fstab)"
+        fi
+        if [[ "$matching_lines" -ne 1 ]]; then
+            error "L'état NFS du script ne correspond plus à une entrée unique dans /etc/fstab. Vérifie le fichier avant de continuer."
             return 1
         fi
 
-        local matching_lines
-        matching_lines="$(awk -v src="$old_source" -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $1 == src && $2 == mp && $3 == "nfs" { count++ } END { print count + 0 }' /etc/fstab)"
-        if [[ "$matching_lines" -ne 1 ]]; then
-            error "L'état NFS du script ne correspond plus à une entrée unique dans /etc/fstab. Aucun remplacement automatique n'a été effectué."
+        if [[ "$old_source" == "$source" && "$old_docker" == "$docker_used" && "$old_mode" == "$mode" ]]; then
+            refresh_docker_nfs_dependency
+            if [[ "$old_managed" == "yes" && "$mode" == "automount" ]]; then
+                local automount_unit
+                automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
+                systemctl start "$automount_unit"
+            fi
+            success "Ce partage NFS est déjà enregistré avec les mêmes paramètres pour $mountpoint."
+            return 0
+        fi
+
+        if [[ "$old_managed" != "yes" ]]; then
+            if [[ "$old_source" == "$source" && "$old_mode" == "$mode" ]]; then
+                tmp="$(mktemp)"
+                awk -F '\t' -v mp="$mountpoint" -v docker="$docker_used" 'BEGIN{OFS="\t"} $1 == mp {$3=docker} {print}' "$NFS_STATE_FILE" > "$tmp"
+                cat "$tmp" > "$NFS_STATE_FILE"
+                rm -f "$tmp"
+                refresh_docker_nfs_dependency
+                success "Le partage NFS existant est conservé ; son utilisation par Docker a été mise à jour."
+                return 0
+            fi
+            error "Le point $mountpoint correspond à une entrée fstab que le script ne gère pas. La source et le mode de montage doivent être modifiés manuellement."
             return 1
         fi
 
