@@ -699,7 +699,7 @@ configure_hostname() {
 
     if [[ ! "$new_name" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$ ]]; then
         error "Nom d'hôte invalide. Utilise des lettres, chiffres, points et tirets."
-        return 1
+        return 0
     fi
 
     if [[ "$new_name" == "$current_name" ]]; then
