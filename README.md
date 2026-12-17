@@ -18,9 +18,9 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 | Mise à jour | Actualisation APT, `full-upgrade`, suppression des paquets inutiles et nettoyage |
 | Outils essentiels | Outils système, réseau et client NFS |
 | Utilisateur | Installation de `sudo` si nécessaire et ajout du compte appelant au groupe `sudo` |
-| Docker | Installation du paquet `docker.io` depuis les dépôts Debian |
-| Docker Compose | Installation du paquet Debian `docker-compose` |
-| Buildx | Installation de `docker-buildx` si disponible dans les dépôts configurés |
+| Docker | Installation obligatoire de `docker.io` depuis les dépôts Debian, puis vérification du service |
+| Docker Compose | Installation de `docker-compose` si disponible et vérification de la commande Compose |
+| Buildx | Installation facultative de `docker-buildx` si disponible dans les dépôts configurés |
 | Portainer Agent | Installation facultative après Docker |
 | NFS | Ajout de plusieurs partages NFS par VM |
 | Montage persistant | Enregistrement dans `/etc/fstab` |
@@ -51,13 +51,13 @@ Les paquets absents des dépôts configurés sont signalés et ignorés.
 
 ## 5. Docker et Portainer Agent
 
-Docker est installé avec les paquets disponibles dans les dépôts officiels Debian configurés sur la machine :
+Docker est installé depuis les dépôts officiels Debian configurés sur la machine :
 
-- `docker.io`
-- `docker-compose`
-- `docker-buildx`, si disponible.
+- `docker.io` est obligatoire. Le script s'arrête avec une erreur claire si le paquet n'est pas disponible.
+- `docker-compose` est installé s'il est disponible.
+- `docker-buildx` est installé s'il est disponible.
 
-Le script active et démarre le service Docker.
+Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il détecte les deux formes de commande Compose (`docker compose` et `docker-compose`) et signale explicitement l'absence de Compose.
 
 Après l'installation de Docker, il propose d'installer Portainer Agent.
 
@@ -106,6 +106,10 @@ Si un partage est déclaré comme utilisé par Docker, le script crée une dépe
 
 Cela réduit le risque que les conteneurs écrivent dans le répertoire local sous-jacent lorsque le partage réseau n'est pas monté. Il reste important de vérifier que le serveur NFS est joignable et que le montage fonctionne avant de déployer les conteneurs.
 
+Lorsqu'un partage déjà géré par le script est saisi de nouveau, les paramètres demandés (source, mode de montage et utilisation par Docker) sont comparés à l'état enregistré. En cas de différence, le script demande confirmation et reconfigure le montage. Une entrée fstab préexistante que le script ne gère pas reste protégée et doit être modifiée manuellement.
+
+Pour les partages déclarés comme utilisés par Docker, le drop-in systemd ajoute une dépendance sur les points de montage NFS ainsi qu'un ordre après `network-online.target`. Le service Docker ne doit donc pas démarrer avant les montages requis.
+
 Le script ne configure pas le serveur NFS lui-même : l'export doit déjà exister et autoriser l'adresse de la VM.
 
 ## 7. QEMU Guest Agent et nom d'hôte
@@ -116,7 +120,7 @@ L'option correspondante installe et active `qemu-guest-agent` dans Debian. Il fa
 
 ### Nom d'hôte
 
-Le menu permet de modifier le nom de la machine, par exemple `VM-Divertissement` ou `VM-Productivite`.
+Le menu permet de modifier le nom de la machine, par exemple `VM-Divertissement` ou `VM-Productivite`. Le script met également à jour le nom associé à `127.0.1.1` dans `/etc/hosts` (avec sauvegarde du fichier) afin d'éviter de conserver une ancienne résolution locale.
 
 ## 8. Transférer le script depuis le PC vers une VM avec Proxmox
 
@@ -172,7 +176,7 @@ Les redémarrages automatiques sont désactivés.
 
 Fichiers et journaux utiles :
 
-- Journal du script : `/var/log/prepare-vm-debian.log`
+- Journal du script : `/var/log/prepare-vm-debian.log` (les erreurs de commande indiquent aussi le code de retour et la ligne concernée)
 - Journaux unattended-upgrades : `/var/log/unattended-upgrades/`
 - Configuration du script : `/etc/prepare-vm-debian/`
 - Montages persistants : `/etc/fstab`
@@ -189,7 +193,7 @@ systemctl status docker
 findmnt
 ```
 
-Selon la version Debian, Compose peut être exposé sous la forme de la commande `docker-compose` ou du plugin `docker compose`. Vérifier celle qui est effectivement installée.
+Selon la version Debian, Compose peut être exposé sous la forme de la commande `docker-compose` ou du plugin `docker compose`. Le script teste les deux formes et affiche un avertissement si aucune n'est installée.
 
 Pour contrôler les montages NFS :
 
@@ -208,7 +212,9 @@ docker ps --filter name=portainer_agent
 
 - Le script ne configure pas les exports NFS côté serveur.
 - Les chemins NFS acceptés doivent être absolus et ne pas contenir d'espaces.
-- La disponibilité du paquet `docker-buildx` dépend des dépôts de la version Debian.
+- La disponibilité des paquets `docker-compose` et `docker-buildx` dépend des dépôts de la version Debian ; le moteur `docker.io`, lui, est obligatoire pour l'option Docker.
+- L'installation de Portainer Agent publie le port TCP 9001 sur toutes les interfaces via Docker. Ce port ne doit pas être exposé à Internet et doit être limité au réseau d'administration ou au VPN.
+- Si le service QEMU Guest Agent ne démarre pas, vérifier que le périphérique correspondant est activé dans la configuration de la VM Proxmox.
 - Le paquet Debian `docker-compose` n'est pas nécessairement la même version ni le même mode de distribution que le plugin Compose proposé par le dépôt Docker.
 - L'ajout au groupe `sudo` ne prend effet dans les sessions existantes qu'après reconnexion.
 - Les mises à jour automatiques peuvent modifier les versions des logiciels installés depuis les dépôts Debian.
@@ -217,3 +223,13 @@ docker ps --filter name=portainer_agent
 ---
 
 **Document de référence :** documentation du script `prepare-vm-debian.sh` fourni dans cette conversation.  
+
+
+## 13. Validation du script
+
+Le dépôt exécute automatiquement une vérification à chaque modification de `prepare-vm-debian.sh` :
+
+- `bash -n prepare-vm-debian.sh` pour contrôler la syntaxe Bash.
+- `shellcheck --severity=error prepare-vm-debian.sh` pour détecter les erreurs statiques de niveau bloquant.
+
+Cette validation ne remplace pas un essai d'installation sur une VM Debian 12 ou Debian 13 réelle.
