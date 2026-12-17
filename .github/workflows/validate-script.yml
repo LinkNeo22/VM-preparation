@@ -24,3 +24,22 @@ jobs:
           sudo apt-get install --no-install-recommends -y shellcheck
       - name: Run ShellCheck
         run: shellcheck --severity=error prepare-vm-debian.sh
+
+  startup-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    runs-on: ubuntu-latest
+    container:
+      image: debian:${{ matrix.debian }}-slim
+      options: --user 0:0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start the script and exit from its menu
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '\\n0\\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
