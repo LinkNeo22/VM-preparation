@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="prepare-vm-debian.sh"
-SCRIPT_VERSION="2.0.0"
+SCRIPT_VERSION="2.0.1"
 CHECK_ONLY=0
 LOG_FILE="/var/log/prepare-vm-debian.log"
 CONFIG_DIR="/etc/prepare-vm-debian"
@@ -586,7 +586,7 @@ install_portainer_agent() {
             continue
         fi
 
-        if ip -o -4 addr show | awk '{sub(/\\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
+        if ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
             break
         fi
         warn "L'adresse $agent_bind_address n'est pas configurée sur cette VM. Essaie une IP LAN ou Tailscale locale."
@@ -875,14 +875,14 @@ add_nfs_share() {
         fi
     fi
 
-    if ! awk -F '\\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
+    if ! awk -F '\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
         rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
         error "Impossible de préparer le fichier d'état NFS."
         return 1
     fi
 
-    printf '%s %s nfs %s 0 0\\n' "$source" "$mountpoint" "$options" >> "$fstab_tmp"
-    printf '%s\\t%s\\t%s\\tyes\\t%s\\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$state_tmp"
+    printf '%s %s nfs %s 0 0\n' "$source" "$mountpoint" "$options" >> "$fstab_tmp"
+    printf '%s\t%s\t%s\tyes\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$state_tmp"
 
     if ! findmnt --verify --tab-file "$fstab_tmp" >/dev/null 2>&1; then
         rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
@@ -899,6 +899,7 @@ add_nfs_share() {
     if [[ "$replace_existing" -eq 1 ]]; then
         if systemctl is-active --quiet "$automount_unit"; then
             if ! systemctl stop "$automount_unit"; then
+                restore_previous_nfs_mount "$mountpoint" "$old_mode"
                 rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
                 error "Impossible d'arrêter l'ancien automontage ; l'ancienne configuration est conservée."
                 return 1
@@ -950,10 +951,6 @@ add_nfs_share() {
         return 1
     fi
 
-    # Sauvegarde horodatée conservée pour une restauration manuelle.
-    cp -a "$fstab_backup" "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
-    rm -f "$state_backup" "$fstab_backup"
-
     mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
     automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
 
@@ -961,7 +958,13 @@ add_nfs_share() {
         if systemctl start "$automount_unit"; then
             success "Automontage NFS activé : $mountpoint sera monté au premier accès."
         else
-            warn "L'entrée fstab est créée, mais l'unité $automount_unit n'a pas pu démarrer."
+            cp -a "$fstab_backup" /etc/fstab
+            cp -a "$state_backup" "$NFS_STATE_FILE"
+            refresh_docker_nfs_dependency || true
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "L'unité $automount_unit n'a pas pu démarrer ; l'ancienne configuration a été restaurée."
+            return 1
         fi
     else
         info "Tentative de montage immédiat..."
@@ -979,6 +982,12 @@ add_nfs_share() {
             timeout 35s mount "$mountpoint" || warn "Le montage n'est pas accessible actuellement. Le démarrage de Docker dépendra de la disponibilité de ce partage."
         fi
     fi
+
+    # Sauvegarde horodatée conservée pour une restauration manuelle.
+    if ! cp -a "$fstab_backup" "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"; then
+        warn "La configuration NFS est appliquée, mais sa sauvegarde horodatée n'a pas pu être créée."
+    fi
+    rm -f "$state_backup" "$fstab_backup"
 
     success "Configuration NFS enregistrée pour $mountpoint."
 }
