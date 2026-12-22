@@ -28,9 +28,19 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 - IPv4 LAN de la VM : recommandée pour limiter la publication des ports à cette interface. Si elle est omise, le script exige une confirmation explicite avant d'exposer les ports sur toutes les interfaces.
 - Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
-Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant tout déploiement. L'installation de Portainer Server sur une VM de gestion désignée et le provisionnement/attachement automatique d'un Agent distant restent le seul point non automatisé du profil : ils nécessitent de connaître la VM de gestion et la topologie réseau. Le profil ne choisit jamais cette VM à la place de l'administrateur et ne remplace jamais une instance existante.
+Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne fait jamais partie de la gestion de l'infrastructure Portainer : il n'installe, ne met à jour, ne supprime et ne reconfigure ni Portainer Server ni Portainer Agent. Cette responsabilité appartient au profil spécialisé « Portainer » (serveur central et rattachement des Agents). Divertissement vérifie uniquement que l'URL du serveur central et l'endpoint correspondant à cette VM sont accessibles, puis déploie ses stacks via l'API officielle. Si le serveur ou l'endpoint est absent/injoignable, le déploiement s'arrête avec un diagnostic ; il ne tente aucune installation de secours.
 
-## 3. Préparer Portainer
+## 3. Dépendance au profil Portainer
+
+Avant d'utiliser Divertissement, exécuter le profil spécialisé Portainer sur les VM concernées :
+- installer/configurer Portainer Server sur la VM centrale ;
+- connecter l'environnement Docker local de cette VM ;
+- installer et rattacher les Portainer Agents (classique ou Edge selon le réseau) sur les autres VM ;
+- vérifier que l'endpoint de cette VM apparaît en ligne dans Portainer.
+
+Divertissement ne crée pas d'endpoint, ne déploie aucun Agent et ne modifie pas la configuration du serveur central. Il demande uniquement l'URL HTTPS du serveur, l'identifiant de l'endpoint de la VM locale et un jeton API autorisé sur cet endpoint.
+
+## 4. Préparer l'accès API Portainer
 
 1. Dans Portainer, ouvrir My account > Access tokens > Add access token.
 2. Créer un jeton réservé à ce script, avec les droits limités à l'environnement Docker cible et à la gestion des stacks.
@@ -41,7 +51,7 @@ Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Doc
 
 La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portainer-api-key avec des permissions root-only (0600). Elle n'est jamais intégrée au dépôt, aux fichiers Compose, aux variables de stack ou aux journaux.
 
-## 4. Choisir les stockages des services
+## 5. Choisir les stockages des services
 
 Pendant l'installation, un ou plusieurs chemins sont demandés séparément pour chaque service sélectionné. Les bibliothèques peuvent résider sur plusieurs volumes indépendants ; chaque chemin hôte est monté dans le conteneur à un point distinct. Immich dispose d'un stockage d'import, d'une base locale et de bibliothèques externes facultatives :
 
@@ -59,7 +69,7 @@ Les dossiers sont montés en lecture seule : le premier conserve le chemin histo
 
 La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Son dossier parent doit déjà exister ; le profil ne crée que DATA_DIR et ses sous-dossiers applicatifs après confirmation. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Les options de bibliothèques peuvent être répétées pour monter plusieurs dossiers indépendants dans un même service. Les chemins sont enregistrés et les Compose locaux sont générés avec les montages correspondants. Si tu ajoutes ou modifies des chemins sur une installation existante, utiliser --force-config pour sauvegarder puis remplacer les Compose locaux générés ; les modifications distantes faites manuellement dans Portainer restent protégées par --force-update. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (UID:GID de l'utilisateur qui lance sudo, sinon 1000:1000), dont les droits sont vérifiés avant le déploiement.
 
-## 5. Installation et déploiement automatique
+## 6. Installation et déploiement automatique
 
 Depuis la racine du dépôt :
 
@@ -122,7 +132,7 @@ Options disponibles :
 
 Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Une stack est créée pour chaque service sélectionné via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
 
-## 6. Déploiement Portainer, édition et idempotence
+## 7. Déploiement Portainer, édition et idempotence
 
 Chaque application est une stack Compose autonome, avec un nom stable et un contenu Compose enregistré dans Portainer. Les stacks restent visibles dans Stacks et leur Compose et leurs variables peuvent être consultés et modifiés depuis Portainer.
 
@@ -145,7 +155,7 @@ Avant ce remplacement forcé, le Compose distant et les variables sont sauvegard
 
 L'état de suivi (identifiants de stack et empreintes SHA-256, sans secrets) est stocké dans /etc/vm-preparation/profiles/divertissement/deployments.json.
 
-## 7. Stockage, permissions et réseau
+## 8. Stockage, permissions et réseau
 
 Données persistantes :
 
@@ -175,7 +185,7 @@ Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette in
 | Kavita | http://adresse-de-la-VM:5000 |
 | Immich | http://adresse-de-la-VM:2283 |
 
-## 8. Vérification
+## 9. Vérification
 
 Après le déploiement, l'installateur attend jusqu'à 180 secondes que les stacks existent dans Portainer, que les conteneurs soient en état running et que les interfaces répondent en HTTP 2xx/3xx depuis la VM. Pour Immich, le contrôle vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). La sélection des services est conservée dans la configuration : `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière installation.
 
@@ -186,7 +196,7 @@ sudo bash check.sh --services jellyfin,navidrome --wait 120
 
 Cette vérification ne remplace pas un test depuis un autre appareil du LAN ni un test fonctionnel de lecture des médias.
 
-## 9. Sauvegarde et restauration
+## 10. Sauvegarde et restauration
 
 Sauvegarder régulièrement :
 - les dossiers de configuration, cache et métadonnées sous $DATA_DIR ;
@@ -205,7 +215,7 @@ sudo bash -c 'umask 077; source /etc/vm-preparation/profiles/divertissement/conf
 
 Pour restaurer, arrêter les stacks depuis Portainer, restaurer les dossiers de configuration avec leurs propriétaires et permissions, puis redémarrer les stacks. Restaurer les bibliothèques médias depuis leur propre sauvegarde si nécessaire. Pour une restauration complète du serveur de gestion, restaurer également la sauvegarde Portainer selon sa documentation.
 
-## 10. Mise à jour
+## 11. Mise à jour
 
 Avant une mise à jour d'image :
 1. lire les notes de version officielles ;
@@ -216,7 +226,7 @@ Avant une mise à jour d'image :
 
 Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich est épinglé sur v4.0.1 (et non sur le tag flottant v4), avec PostgreSQL 19 / VectorChord 1.5.0 et Valkey. Toute mise à jour de version doit être volontaire après lecture des notes de version et sauvegarde. Immich v4 est une migration majeure : le profil refuse de réutiliser automatiquement un dossier PostgreSQL existant si sa version ou la version Immich précédente ne correspond pas au couple attendu. Pour migrer une base v3, effectuer d'abord une sauvegarde et suivre le [guide officiel de migration v4](https://immich.app/blog/v4-migration), notamment le passage à PostgreSQL 19 avec l'image `19-vectorchord1.5.0-upgrade` si nécessaire ; relancer ensuite le profil une fois la migration terminée.
 
-## 11. Dépannage
+## 12. Dépannage
 
 - HTTP 401/403 : jeton invalide, expiré ou droits insuffisants sur l'environnement/les stacks.
 - Erreur TLS : installer la CA appropriée et relancer avec --ca-cert. Ne pas désactiver la validation TLS.
@@ -227,14 +237,14 @@ Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effe
 - Stack divergente : comparer le Compose dans Portainer ; ne pas utiliser --force-update avant d'avoir sauvegardé les modifications.
 - Conteneur arrêté : consulter les logs du conteneur depuis Portainer et vérifier les permissions des dossiers.
 
-## 12. Désinstallation et retour arrière
+## 13. Désinstallation et retour arrière
 
 La suppression n'est pas automatisée afin d'éviter toute perte de données. Depuis Portainer, arrêter puis supprimer uniquement la stack concernée. Ne pas cocher la suppression des volumes. Conserver son dossier de configuration jusqu'à validation de la sauvegarde. Les dossiers médias ne sont jamais supprimés par le profil.
 
-## 13. Limites et options futures
+## 14. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- **Point restant à finaliser pour Portainer :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Cette étape ne peut être automatisée sans connaître la VM centrale, son rôle (Server local ou distant) et la topologie réseau. Ne pas considérer le profil totalement conforme tant que cette intégration n'est pas faite.
+- La gestion du cycle de vie Portainer Server/Agent est volontairement hors périmètre : elle sera assurée par le profil dédié Portainer. Cette séparation est intentionnelle et ne constitue pas une fonctionnalité manquante de Divertissement.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
