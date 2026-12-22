@@ -84,7 +84,7 @@ API_KEY_FILE="$PROFILE_STATE_DIR/portainer-api-key"
 env_content="$(printf 'MEDIA_DIR=%s\nDATA_DIR=%s\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$MEDIA_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
 config_content=""
 for key in PORTAINER_URL ENDPOINT_ID CA_CERT MEDIA_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
-  value="\${!key:-}"
+  value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"
 install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
@@ -156,7 +156,7 @@ preflight_target() {
 }
 preflight_target "$DATA_DIR/.env" "$env_content"
 preflight_target "$CONFIG_FILE" "$config_content"
-for service in \${SERVICES//,/ }; do
+for service in ${SERVICES//,/ }; do
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
   if [[ -e "$target_file" ]] && ! cmp -s "$SCRIPT_DIR/stacks/$service/compose.yaml" "$target_file" && (( FORCE_CONFIG == 0 )); then
     die "$target_file diffère du dépôt. Utiliser --force-config après vérification."
