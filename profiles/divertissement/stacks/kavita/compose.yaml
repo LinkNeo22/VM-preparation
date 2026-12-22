@@ -12,7 +12,5 @@ services:
       - ${MEDIA_DIR:-/srv/media}/BD:/comics:ro
       - ${MEDIA_DIR:-/srv/media}/Livres-numeriques:/books:ro
     ports:
-      - target: 5000
-        published: "5000"
-        host_ip: "${BIND_ADDRESS:-}"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}5000:5000"
     restart: unless-stopped
