@@ -13,3 +13,8 @@ Il prépare le système, les outils essentiels, Docker en option, Portainer Agen
 Le dépôt conserve également `/prepare-vm-debian.sh` à sa racine : l'installateur, le workflow de validation et le workflow de publication utilisent encore ce chemin. Le fichier présent ici est donc une copie synchronisée à ce stade, et non un remplacement du point d'entrée historique.
 
 Lors d'une évolution ultérieure, les workflows et l'installateur pourront être adaptés pour faire de ce dossier l'emplacement canonique, puis supprimer la duplication en toute sécurité.
+
+
+## Marqueur de socle terminé
+
+Lorsque l'utilisateur choisit l'option 10 (Préparation complète) et que toutes les étapes sélectionnées se terminent correctement, le script crée `/etc/prepare-vm-debian/standards-completed`. Les profils spécialisés utilisent ce marqueur pour vérifier que le socle a été exécuté. Si le marqueur est absent, le profil Divertissement lance le menu standards avant de continuer. Le marqueur ne remplace pas les contrôles individuels : chaque profil spécialisé vérifie aussi ses propres dépendances, notamment Docker et Portainer.
