@@ -8,8 +8,8 @@ services:
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/config:/config
-      - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/metadata:/metadata
+      - ${DATA_DIR:?DATA_DIR must be set}/audiobookshelf/config:/config
+      - ${DATA_DIR:?DATA_DIR must be set}/audiobookshelf/metadata:/metadata
       - type: bind
         source: ${AUDIOBOOKSHELF_LIBRARY_DIR:?AUDIOBOOKSHELF_LIBRARY_DIR must be set}
         target: /library
