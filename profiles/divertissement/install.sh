@@ -193,7 +193,7 @@ if (( DRY_RUN == 0 )); then
       [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
     fi
   done
-  if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
+  if [[ "$SERVICES" == *immich* && -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
     IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
     for library_path in "${external_paths[@]}"; do
       [[ "$library_path" = /* && -d "$library_path" ]] || die "Chaque bibliothèque externe Immich doit être un dossier absolu existant : $library_path"
