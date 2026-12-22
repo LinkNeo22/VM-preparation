@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="1.2.0"
+
+VERSION="1.3.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MEDIA_DIR="/srv/media"
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
 SERVICES="jellyfin"
 FORCE=0
-usage() { cat <<'EOF'
+
+usage() {
+  cat <<'EOF'
 Usage: sudo bash configure.sh [--media-dir PATH] [--data-dir PATH] [--bind IPv4] [--services LIST] [--force]
 Prépare une stack Portainer indépendante par service sélectionné.
 EOF
 }
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 die() { log "ERREUR : $*"; exit 1; }
+
 while (($#)); do
   case "$1" in
     --media-dir) (($# >= 2)) || die "Valeur manquante"; MEDIA_DIR="$2"; shift 2 ;;
@@ -25,32 +29,55 @@ while (($#)); do
     *) die "Option inconnue : $1" ;;
   esac
 done
+
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 [[ "$MEDIA_DIR" = /* && "$DATA_DIR" = /* ]] || die "Les chemins doivent être absolus."
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
-if [[ -z "$BIND_ADDRESS" ]]; then
-  command -v ip >/dev/null 2>&1 || die "Commande ip absente : fournir --bind."
-  BIND_ADDRESS="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
-fi
-[[ -n "$BIND_ADDRESS" ]] || die "Impossible de détecter l'IPv4 LAN : fournir --bind."
+[[ -n "$BIND_ADDRESS" ]] || die "BIND_ADDRESS est obligatoire : fournir --bind avec l'IPv4 LAN de la VM."
 command -v python3 >/dev/null 2>&1 || die "python3 est requis."
+command -v ip >/dev/null 2>&1 || die "La commande ip est requise."
+
 python3 - "$BIND_ADDRESS" <<'PY'
 import ipaddress, sys
 try:
-    ip = ipaddress.ip_address(sys.argv[1])
-    if ip.version != 4 or ip.is_unspecified or ip.is_multicast:
+    address = ipaddress.ip_address(sys.argv[1])
+    if address.version != 4 or address.is_unspecified or address.is_multicast or address.is_loopback:
         raise ValueError()
 except ValueError:
-    raise SystemExit("Adresse IPv4 invalide ou non utilisable.")
+    raise SystemExit("Adresse IPv4 invalide : fournir une IPv4 LAN utilisable.")
 PY
+if ! ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS"; then
+  die "L'adresse $BIND_ADDRESS n'est pas attribuée à cette VM. Vérifier l'IP ou l'interface réseau."
+fi
+
 PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 [[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ ]] || die "PUID/PGID invalides."
+getent passwd "$PUID" >/dev/null || die "Aucun utilisateur local ne correspond à PUID=$PUID."
+getent group "$PGID" >/dev/null || die "Aucun groupe local ne correspond à PGID=$PGID."
+
+selected=()
 for service in ${SERVICES//,/ }; do
   [[ -f "$SCRIPT_DIR/stacks/$service/compose.yaml" ]] || die "Définition de stack absente : $service"
+  selected+=("$service")
 done
-install -d -m 0755 "$MEDIA_DIR/Films" "$MEDIA_DIR/Series" "$MEDIA_DIR/Musique" "$MEDIA_DIR/Livres-audio" "$MEDIA_DIR/Mangas"
+
+# Pré-vérifier toutes les destinations avant toute modification pour éviter une préparation partielle.
+for service in "${selected[@]}"; do
+  target="$DATA_DIR/stacks/$service/compose.yaml"
+  source="$SCRIPT_DIR/stacks/$service/compose.yaml"
+  if [[ -e "$target" ]]; then
+    if cmp -s "$source" "$target"; then
+      log "Stack $service : définition déjà identique, aucune réécriture nécessaire."
+    elif (( FORCE == 0 )); then
+      die "$target existe et diffère. Relancer avec --force pour sauvegarder puis remplacer."
+    fi
+  fi
+done
+
+install -d -m 0755 "$MEDIA_DIR/Films" "$MEDIA_DIR/Series" "$MEDIA_DIR/Musique" "$MEDIA_DIR/Livres-audio" "$MEDIA_DIR/Podcasts" "$MEDIA_DIR/Mangas" "$MEDIA_DIR/BD" "$MEDIA_DIR/Livres-numeriques"
 install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
+
 if [[ ! -e "$DATA_DIR/.env" ]]; then
   cat > "$DATA_DIR/.env" <<EOF
 MEDIA_DIR=$MEDIA_DIR
@@ -67,25 +94,38 @@ EOF
   chmod 0640 "$DATA_DIR/.env"
 else
   log "Fichier .env existant conservé sans modification."
-  log "Vérifier manuellement chemins, adresse LAN, PUID/PGID et tags d'images."
+  log "Vérifier ses valeurs et recopier les variables nécessaires dans Portainer."
 fi
-for service in ${SERVICES//,/ }; do
+
+for service in "${selected[@]}"; do
   stack_dir="$DATA_DIR/stacks/$service"
   install -d -m 0750 "$stack_dir"
-  if [[ -e "$stack_dir/compose.yaml" ]]; then
-    (( FORCE == 1 )) || die "$stack_dir/compose.yaml existe. Vérifier le fichier ou relancer avec --force."
-    cp -a "$stack_dir/compose.yaml" "$stack_dir/compose.yaml.$(date +%Y%m%d-%H%M%S).bak"
+  source="$SCRIPT_DIR/stacks/$service/compose.yaml"
+  target="$stack_dir/compose.yaml"
+
+  if [[ -e "$target" ]] && cmp -s "$source" "$target"; then
+    log "Stack $service : fichier déjà à jour, conservé."
+  else
+    if [[ -e "$target" ]]; then
+      backup="$target.$(date +%Y%m%d-%H%M%S).$$.bak"
+      cp -a "$target" "$backup"
+      log "Ancienne définition sauvegardée : $backup"
+    fi
+    temp="$(mktemp "$stack_dir/.compose.yaml.XXXXXX")"
+    install -m 0640 "$source" "$temp"
+    mv -f "$temp" "$target"
+    log "Définition $service installée."
   fi
-  install -m 0640 "$SCRIPT_DIR/stacks/$service/compose.yaml" "$stack_dir/compose.yaml"
+
   case "$service" in
     jellyfin) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache" ;;
     navidrome) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/navidrome" ;;
     audiobookshelf) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata" ;;
     kavita) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/kavita" ;;
   esac
-  log "Stack $service préparée dans $stack_dir"
 done
+
 chmod 0750 "$DATA_DIR" "$DATA_DIR/stacks"
 chmod 0640 "$DATA_DIR/.env"
-log "Fichiers préparés. Les stacks non sélectionnées et les données existantes ne sont pas modifiées."
-log "Copier les variables de $DATA_DIR/.env dans l'environnement de chaque stack Portainer."
+log "Préparation terminée. Aucun conteneur ni fichier de données n'a été supprimé."
+log "Les stacks identiques sont laissées intactes ; les définitions différentes exigent --force."
