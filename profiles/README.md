@@ -1,40 +1,19 @@
 # Scripts de profils de VM
 
-Ce répertoire accueille les scripts qui configurent une VM selon son rôle, **après** la préparation Debian générique.
+Ce répertoire contient les scripts propres aux rôles des VM, après la préparation Debian générique. Le socle commun se trouve dans \`standards/\`.
 
-La préparation commune se trouve dans `standards/`. Les autres sous-répertoires contiennent les scripts propres aux rôles des VM.
+## Profils disponibles
+- [Divertissement](divertissement/README.md) : Jellyfin par défaut, Navidrome, Audiobookshelf et Kavita en option.
 
 ## Organisation
-
-```text
+\`\`\`text
 profiles/
-├── README.md
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
-├── divertissement/
-│   └── install.sh
-├── productivite/
-│   └── install.sh
-├── serveur-jeux/
-│   └── install.sh
-├── interface/
-│   └── install.sh
-└── reseau/
-    └── install.sh
-```
+└── divertissement/
+    ├── install.sh
+    └── README.md
+\`\`\`
 
-Les profils spécialisés seront ajoutés lorsque leurs services et choix techniques auront été définis.
-
-## Conventions des futurs scripts
-
-- Compatibilité Debian 12 et 13, ou restriction explicitement documentée.
-- Aide `--help` et, si pertinent, diagnostic sans modification.
-- Vérification des privilèges, dépendances, espace disque et connectivité avant installation.
-- Exécution relançable sans doublons ni écrasement silencieux.
-- Confirmation avant toute opération destructive.
-- Aucun secret en dur.
-- Journalisation claire des opérations et erreurs.
-- Documentation des ports, volumes, ressources, dépendances et sauvegardes.
-
-Les scripts de profils sont indépendants et ne seront pas exécutés automatiquement par le préparateur standard.
+Les profils restent indépendants et ne sont pas exécutés automatiquement par le préparateur standard. Chaque profil doit documenter prérequis, dépendances, ports, sauvegardes et vérifications.
