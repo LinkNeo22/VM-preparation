@@ -11,5 +11,5 @@ services:
       - ${MEDIA_DIR:-/srv/media}/Mangas:/manga:ro
       - ${DATA_DIR:-/opt/homelab/divertissement}/kavita:/kavita/config
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:5000:5000"
+      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:5000:5000"
     restart: unless-stopped
