@@ -242,6 +242,34 @@ instance existante sans validation.
 Par défaut, les interfaces et services destinés à être utilisés par
 l'utilisateur doivent être accessibles depuis le réseau local (LAN).
 
+9.1. ADRESSES IP ET NOMS DE DOMAINE
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Aucun script, fichier Compose, fichier de configuration ou modèle généré
+ne doit imposer ni coder en dur une adresse IP ou un nom de domaine
+correspondant à l'environnement de l'utilisateur.
+
+Règles obligatoires :
+- Ne jamais inventer, supposer ou réutiliser arbitrairement une adresse IP,
+  un nom de domaine ou un nom DNS propre à l'installation.
+- Lorsqu'une adresse IP, un nom de domaine, un nom DNS ou une autre
+  information d'adressage est nécessaire, demander sa valeur à la personne
+  qui exécute le script.
+- La saisie doit pouvoir être laissée vide lorsque le paramètre est
+  facultatif. Dans ce cas, conserver une configuration neutre et ne pas
+  fabriquer de valeur de remplacement.
+- Si l'information est indispensable au fonctionnement d'une fonctionnalité,
+  expliquer pourquoi et demander explicitement sa valeur. L'utilisateur
+  doit pouvoir annuler cette fonctionnalité ou l'installation concernée
+  plutôt que de fournir une valeur inventée.
+- En mode non interactif, accepter ces paramètres par arguments, variables
+  d'environnement ou fichier de configuration prévu à cet effet. Si une
+  valeur obligatoire manque, arrêter proprement avec un message explicite ;
+  ne jamais la deviner.
+- Les exemples de documentation et les valeurs par défaut ne doivent pas
+  être présentés comme des paramètres réels de l'installation.
+- Ne pas remplacer une adresse ou un domaine déjà configuré sans avertir
+  l'utilisateur et obtenir sa validation.
+
 Pour chaque service, documenter :
 - le nom ou l'adresse d'accès (IP/nom DNS local) ;
 - le ou les ports publiés et les protocoles utilisés ;
