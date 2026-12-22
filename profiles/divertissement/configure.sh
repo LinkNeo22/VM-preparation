@@ -306,7 +306,11 @@ if (("${#dirs_to_create[@]}" > 0)); then
     fi
   fi
 fi
-[[ -d "$DATA_DIR" ]] || install -d -m 0750 "$DATA_DIR"
+if [[ ! -d "$DATA_DIR" ]]; then
+  install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR"
+else
+  check_directory_access "$PUID" "$PGID" read "$DATA_DIR" "racine DATA_DIR"
+fi
 [[ -d "$DATA_DIR/stacks" ]] || install -d -m 0750 "$DATA_DIR/stacks"
 for service in ${SERVICES//,/ }; do
   [[ -d "$DATA_DIR/stacks/$service" ]] || install -d -m 0750 "$DATA_DIR/stacks/$service"
