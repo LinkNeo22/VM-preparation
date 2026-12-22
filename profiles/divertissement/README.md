@@ -43,7 +43,7 @@ La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portaine
 
 ## 4. Choisir les stockages des services
 
-Pendant l'installation, un chemin est demandé séparément pour chaque service sélectionné. Les quatre chemins peuvent être différents ou pointer vers le même stockage :
+Pendant l'installation, un chemin est demandé séparément pour chaque service sélectionné. Les chemins des bibliothèques peuvent être différents ou pointer vers le même stockage ; Immich a deux emplacements dédiés :
 
 | Service | Chemin demandé | Dossier visible dans le conteneur |
 |---|---|---|
@@ -56,7 +56,7 @@ Pendant l'installation, un chemin est demandé séparément pour chaque service 
 
 Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
-Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Tous les stockages médias sont montés en lecture seule dans les conteneurs.
+Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation et être sur un système de fichiers local. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
 
 ## 5. Installation et déploiement automatique
 
