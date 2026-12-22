@@ -332,9 +332,10 @@ if [[ ! -d "$DATA_DIR" ]]; then
 else
   check_directory_access "$PUID" "$PGID" read "$DATA_DIR" "racine DATA_DIR"
 fi
-[[ -d "$DATA_DIR/stacks" ]] || install -d -m 0750 "$DATA_DIR/stacks"
+[[ -d "$DATA_DIR/stacks" ]] || install -d -m 0750 -g "$PGID" "$DATA_DIR/stacks"
 for service in ${SERVICES//,/ }; do
-  [[ -d "$DATA_DIR/stacks/$service" ]] || install -d -m 0750 "$DATA_DIR/stacks/$service"
+  [[ -d "$DATA_DIR/stacks/$service" ]] || install -d -m 0750 -g "$PGID" "$DATA_DIR/stacks/$service"
+  check_directory_access "$PUID" "$PGID" read "$DATA_DIR/stacks/$service" "fichiers Compose $service"
   case "$service" in
     jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
     navidrome) dirs=("$DATA_DIR/navidrome") ;;
@@ -371,6 +372,8 @@ for service in ${SERVICES//,/ }; do
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   write_file "$target_file" "$compose_content" 0640 "$FORCE_CONFIG"
+  chgrp "$PGID" "$target_file"
+  chmod 0640 "$target_file"
 done
 write_file "$CONFIG_FILE" "$config_content" 0600 "$FORCE_CONFIG"
 chmod 0750 "$PROFILE_STATE_DIR"
