@@ -7,7 +7,7 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${DATA_DIR:-/opt/homelab/divertissement}/kavita:/kavita/config
+      - ${DATA_DIR:?DATA_DIR must be set}/kavita:/kavita/config
       - type: bind
         source: ${KAVITA_LIBRARY_DIR:?KAVITA_LIBRARY_DIR must be set}
         target: /library
