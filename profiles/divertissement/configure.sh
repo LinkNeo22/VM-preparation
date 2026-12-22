@@ -67,6 +67,7 @@ if not path.startswith("/") or any(not (char.isalnum() or char in allowed) for c
 PY
 }
 validate_simple_path "$DATA_DIR" DATA_DIR
+[[ -d "$(dirname "$DATA_DIR")" ]] || die "Le dossier parent de DATA_DIR doit déjà exister ; le profil ne crée pas les ancêtres."
 for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR; do
   value="${!key}"
   [[ -z "$value" ]] && continue
