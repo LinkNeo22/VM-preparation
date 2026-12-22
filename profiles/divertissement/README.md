@@ -18,7 +18,7 @@ Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et K
 ## 2. Prérequis
 
 - Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les quatre services.
-- Le profil commun profiles/standards/ doit avoir été exécuté avant ce profil. Le script vérifie la présence de /etc/prepare-vm-debian.
+- Le socle profiles/standards/ est obligatoire. Si son marqueur de réussite est absent, install.sh lance automatiquement son menu avant toute préparation spécialisée ; choisir l'option 10 (Préparation complète). En mode non interactif, le socle doit avoir été terminé auparavant.
 - Docker Engine installé et daemon actif sur la VM cible.
 - Portainer Server opérationnel et joignable en HTTPS. Il peut être sur une autre VM.
 - Environnement Docker Portainer (Local, Agent ou Edge Agent Docker) correspondant à la VM sur laquelle le script est lancé. Le script compare le nom de l'hôte Docker au nom de la VM locale et refuse un mauvais endpoint.
@@ -27,7 +27,7 @@ Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et K
 - Une IPv4 LAN stable attribuée à la VM.
 - Stockage monté et répertoires médias déjà présents.
 
-Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Si Portainer Server n'existe pas encore, il doit être installé sur la VM de gestion désignée et initialisé avant le déploiement. Le profil ne choisit pas lui-même cette VM centrale et ne remplace jamais une instance Portainer existante.
+Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant toute modification. Si aucun Portainer Server n'existe, la VM de gestion doit d'abord être désignée et son installation/initialisation effectuée ; le profil ne peut pas choisir cette VM centrale à la place de l'administrateur et ne remplace jamais une instance existante.
 
 ## 3. Préparer Portainer
 
@@ -120,6 +120,8 @@ Chaque application est une stack Compose autonome, avec un nom stable et un cont
 - une stack modifiée par le script depuis son dernier déploiement est mise à jour ;
 - si le Compose ou les variables ont été modifiés manuellement dans Portainer, le script détecte l'écart et refuse de les écraser ;
 - une stack existante sans état de suivi local (par exemple une ancienne installation) est également protégée.
+
+Pour une migration depuis l'ancienne version 1.x du profil, sauvegarder d'abord les données et le Compose actuel. Les fichiers locaux et les stacks déjà existantes ne sont pas remplacés implicitement : lancer la migration avec --force-config et --force-update. Ces deux options sont indépendantes.
 
 Pour forcer volontairement le remplacement d'une stack divergente, après avoir examiné les changements et effectué une sauvegarde :
 
@@ -218,7 +220,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 13. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- Le profil n'installe pas Portainer Server : le serveur central doit être désigné et initialisé avant l'exécution. Il ne remplace pas un Portainer Server existant.
+- Le profil ne bootstrappe pas Portainer Server : la VM de gestion centrale doit être désignée et initialisée avant le déploiement. Il ne remplace pas un Portainer Server existant.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
