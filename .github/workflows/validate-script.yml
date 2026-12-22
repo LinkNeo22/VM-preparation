@@ -44,7 +44,7 @@ jobs:
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.0.0"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.0.1"
           bash ./profiles/divertissement/configure.sh --help | grep -q -- "--endpoint-id"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
