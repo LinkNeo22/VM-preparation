@@ -11,5 +11,5 @@ services:
       - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/cache:/cache
       - ${MEDIA_DIR:-/srv/media}:/media:ro
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:8096:8096"
+      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:8096:8096"
     restart: unless-stopped
