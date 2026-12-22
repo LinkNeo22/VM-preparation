@@ -41,6 +41,8 @@ jobs:
           find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
       - name: Validate entertainment profile CLI
         run: |
+          bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
+          bash ./profiles/install-profile.sh --profile divertissement --dry-run --bind 192.0.2.10 --portainer-url https://portainer.example --endpoint-id 1 --services jellyfin
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
           test "$(bash ./profiles/divertissement/install.sh --version)" = "2.0.0"
           bash ./profiles/divertissement/configure.sh --help | grep -q -- "--endpoint-id"
