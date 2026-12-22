@@ -103,7 +103,71 @@ Toute action qui modifie sensiblement la sécurité, l'exposition réseau,
 le pare-feu, le routage ou les accès doit être expliquée et soumise à
 confirmation lorsqu'elle n'a pas été explicitement demandée.
 
-7. OPTIONS ET INTERACTIONS
+7. DÉPLOIEMENT DES SERVICES AVEC PORTAINER
+---------------------------------------------
+Portainer doit être la méthode de déploiement et de gestion privilégiée
+pour tous les services qui peuvent raisonnablement fonctionner en conteneur.
+
+Règles :
+- Privilégier Docker Engine et Docker Compose, avec déploiement des
+  applications sous forme de stacks gérées par Portainer.
+- Fournir, pour chaque service conteneurisable, les fichiers nécessaires
+  à son déploiement (Compose, variables d'environnement d'exemple,
+  volumes et réseaux) et documenter leur utilisation dans Portainer.
+- Organiser les stacks et leurs ressources de façon claire, avec des noms
+  explicites et cohérents avec le profil.
+- Persister les données et configurations dans des volumes ou dossiers
+  dédiés ; ne pas dépendre du système de fichiers éphémère d'un conteneur.
+- Épingler ou encadrer les versions des images lorsque c'est pertinent,
+  éviter `latest` en production et documenter la procédure de mise à jour.
+- Ne jamais stocker de secrets en clair dans les fichiers versionnés.
+- Vérifier l'état des conteneurs, leurs journaux, leurs volumes et leurs
+  mécanismes de redémarrage après déploiement.
+
+Si un service ne peut pas être déployé correctement ou de manière fiable
+avec Docker/Portainer (par exemple un agent système, un composant noyau,
+un service étroitement lié à l'hôte ou une fonction réseau nécessitant
+l'accès direct au système), une installation native Debian est autorisée.
+Cette exception doit être justifiée dans le README.md du profil et sa
+procédure de gestion doit être documentée.
+
+Portainer et Docker constituent un prérequis commun lorsqu'un profil repose
+sur des stacks. Le profil doit vérifier leur disponibilité et expliquer
+comment les installer ou les rendre disponibles, sans réinstaller ni
+remplacer une instance existante sans validation.
+
+8. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
+------------------------------------
+Par défaut, les interfaces et services destinés à être utilisés par
+l'utilisateur doivent être accessibles depuis le réseau local (LAN).
+
+Pour chaque service, documenter :
+- le nom ou l'adresse d'accès (IP/nom DNS local) ;
+- le ou les ports publiés et les protocoles utilisés ;
+- les éventuelles règles de pare-feu nécessaires ;
+- les dépendances éventuelles à un DNS local ou à un reverse proxy.
+
+Règles :
+- Publier uniquement les ports nécessaires à l'utilisation du service.
+- Configurer l'écoute et les publications Docker pour permettre l'accès
+  depuis les machines du LAN, et pas uniquement depuis localhost, lorsque
+  l'accès réseau local est attendu.
+- Limiter si possible les règles de pare-feu au sous-réseau local concerné ;
+  ne pas ouvrir automatiquement l'accès depuis Internet.
+- Ne pas exposer les interfaces d'administration ou les services sur
+  Internet par défaut.
+- Ne pas supposer le sous-réseau LAN : le détecter de manière fiable ou
+  demander sa valeur à l'utilisateur si elle est nécessaire.
+- Signaler les conflits de ports et proposer une solution documentée.
+- Vérifier réellement l'accessibilité depuis le réseau local lorsque
+  l'environnement de test le permet.
+
+L'accès LAN ne signifie pas un accès sans authentification : conserver
+l'authentification, les contrôles d'accès et les protections propres à
+chaque service. Toute exposition hors du LAN doit faire l'objet d'une
+demande et d'une validation explicites.
+
+9. OPTIONS ET INTERACTIONS
 -------------------------
 - Distinguer clairement les composants obligatoires des options facultatives.
 - Ne pas installer les options facultatives sans choix explicite de
