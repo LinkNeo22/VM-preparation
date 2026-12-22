@@ -46,7 +46,8 @@ jobs:
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
           test "$(bash ./profiles/divertissement/install.sh --version)" = "2.4.0"
-          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--immich-db-dir"
+          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--confirm-create-data-dirs"
+          bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-create-data-dirs"
@@ -55,13 +56,16 @@ jobs:
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
       - name: Validate Compose files
         run: |
-          mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-db /tmp/test-profile-data
+          mkdir -p /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
+          sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external
+          sudo chown 999:999 /tmp/test-immich-db
           export JELLYFIN_MEDIA_DIR=/tmp/test-jellyfin
           export NAVIDROME_MUSIC_DIR=/tmp/test-music
           export AUDIOBOOKSHELF_LIBRARY_DIR=/tmp/test-audiobooks
           export KAVITA_LIBRARY_DIR=/tmp/test-kavita
           export IMMICH_UPLOAD_DIR=/tmp/test-immich-upload
           export IMMICH_DB_DIR=/tmp/test-immich-db
+          export IMMICH_EXTERNAL_LIBRARY_DIR=/tmp/test-immich-external
           export DATA_DIR=/tmp/test-profile-data
           export DB_PASSWORD=ciTestPassword0123456789abcdef
           for file in profiles/divertissement/stacks/*/compose.yaml; do
