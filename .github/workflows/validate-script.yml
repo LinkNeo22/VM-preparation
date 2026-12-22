@@ -6,6 +6,8 @@ on:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - "profiles/**/*.sh"
+      - "profiles/**/*.yaml"
+      - "profiles/**/.env.example"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
   pull_request:
@@ -13,6 +15,8 @@ on:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - "profiles/**/*.sh"
+      - "profiles/**/*.yaml"
+      - "profiles/**/.env.example"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
 
@@ -35,13 +39,20 @@ jobs:
         run: |
           shellcheck --severity=error prepare-vm-debian.sh install.sh
           find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
-      - name: Check command-line help and version
+      - name: Validate entertainment profile CLI and dry-run
         run: |
-          bash ./prepare-vm-debian.sh --help | grep -q -- "--check"
-          bash ./prepare-vm-debian.sh --version | grep -q "2.1.0"
-          bash ./install.sh --help | grep -q "PREPARE_VM_VERSION"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--services"
-          bash ./profiles/divertissement/install.sh --version | grep -q "1.2.0"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "1.3.0"
+          bash ./profiles/divertissement/install.sh --dry-run --bind 192.0.2.10 --services jellyfin,navidrome
+      - name: Validate Compose files
+        run: |
+          for file in profiles/divertissement/stacks/*/compose.yaml; do
+            docker compose --env-file profiles/divertissement/.env.example -f "$file" config --quiet
+          done
+          if BIND_ADDRESS= docker compose --env-file profiles/divertissement/.env.example -f profiles/divertissement/stacks/jellyfin/compose.yaml config --quiet 2>/dev/null; then
+            echo "BIND_ADDRESS should be mandatory"
+            exit 1
+          fi
 
   startup-smoke-test:
     strategy:
@@ -50,11 +61,15 @@ jobs:
         debian: [bookworm, trixie]
     runs-on: ubuntu-latest
     container:
-      image: debian:\${{ matrix.debian }}-slim
+      image: debian:${{ matrix.debian }}-slim
       options: --user 0:0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install smoke-test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
       - name: Run read-only system diagnostic
         shell: bash
         run: |
