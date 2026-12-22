@@ -1,0 +1,16 @@
+name: divertissement-audiobookshelf
+services:
+  audiobookshelf:
+    image: ${AUDIOBOOKSHELF_IMAGE:-ghcr.io/advplyr/audiobookshelf:2.19.5}
+    container_name: divertissement-audiobookshelf
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ${MEDIA_DIR:-/srv/media}/Livres-audio:/audiobooks:ro
+      - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/config:/config
+      - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/metadata:/metadata
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:13378:80"
+    restart: unless-stopped
