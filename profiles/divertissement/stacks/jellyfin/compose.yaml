@@ -9,7 +9,10 @@ services:
     volumes:
       - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/config:/config
       - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/cache:/cache
-      - ${MEDIA_DIR:-/srv/media}:/media:ro
+      - type: bind
+        source: ${JELLYFIN_MEDIA_DIR:?JELLYFIN_MEDIA_DIR must be set}
+        target: /media
+        read_only: true
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}8096:8096"
     restart: unless-stopped
