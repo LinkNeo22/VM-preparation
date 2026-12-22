@@ -102,7 +102,7 @@ Options disponibles :
 | --check | Vérifier les stacks existantes |
 | --non-interactive | Interdire les questions interactives |
 
-Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les cinq stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
+Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Une stack est créée pour chaque service sélectionné via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
 
 ## 6. Déploiement Portainer, édition et idempotence
 
