@@ -88,8 +88,8 @@ jobs:
             --jellyfin-media-dir /tmp/test-jellyfin-extra \
             --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config
-          grep -Fq 'target: /media/library-2' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
-          grep -Fq 'source: "/tmp/test-jellyfin-extra"' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
+          sudo grep -Fq 'target: /media/library-2' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
+          sudo grep -Fq 'source: "/tmp/test-jellyfin-extra"' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/jellyfin/compose.yaml config --quiet
           sudo bash profiles/divertissement/configure.sh \
             --portainer-url https://localhost --endpoint-id 1 --services immich \
@@ -97,8 +97,8 @@ jobs:
             --immich-external-library-dir /tmp/test-immich-external \
             --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config
-          grep -Fq 'target: /external/library-1' /tmp/test-profile-data/stacks/immich/compose.yaml
-          grep -Fq 'source: "/tmp/test-immich-external"' /tmp/test-profile-data/stacks/immich/compose.yaml
+          sudo grep -Fq 'target: /external/library-1' /tmp/test-profile-data/stacks/immich/compose.yaml
+          sudo grep -Fq 'source: "/tmp/test-immich-external"' /tmp/test-profile-data/stacks/immich/compose.yaml
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/immich/compose.yaml config --quiet
       - name: Validate Portainer API payload JSON
         run: |
