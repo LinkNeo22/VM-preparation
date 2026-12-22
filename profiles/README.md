@@ -44,8 +44,7 @@ bash profiles/install-profile.sh --list-profiles
 Lancer le profil Divertissement et transmettre ses paramètres :
 
 ~~~bash
-sudo bash profiles/install-profile.sh --profile divertissement \\
-
+sudo bash profiles/install-profile.sh --profile divertissement
 ~~~
 
 Sans option --profile, le sélecteur affiche un menu interactif. Les options après le nom du profil sont transmises à son installateur.
