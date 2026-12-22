@@ -45,7 +45,7 @@ jobs:
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.2.0"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.3.0"
           bash ./profiles/divertissement/configure.sh --help | grep -q -- "--immich-db-dir"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
