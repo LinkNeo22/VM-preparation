@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.2.0"
+VERSION="2.3.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -28,7 +28,7 @@ FORCE_UPDATE=0
 NON_INTERACTIVE=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.2.0 — déploiement automatique via l'API Portainer.
+Profil Divertissement v2.3.0 — déploiement automatique via l'API Portainer.
 Usage: sudo bash install.sh [options]
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (jellyfin par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
