@@ -4,7 +4,7 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 
 ## Profils disponibles
 
-- [Divertissement](divertissement/README.md) : Jellyfin, Navidrome, Audiobookshelf, Kavita et Immich, déployés automatiquement comme cinq stacks Portainer indépendantes via l'API officielle.
+- [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
 
 ## Organisation
 
