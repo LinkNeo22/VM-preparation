@@ -69,13 +69,12 @@ sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita
 L'installateur demande l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande aussi éventuellement l'IPv4 locale à utiliser pour publier les services : laisser ce champ vide pour ne pas imposer d'adresse et écouter sur toutes les interfaces réseau.
 ~~~
 
-Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il détecte l'IPv4 LAN par défaut. Pour limiter l'écoute à une interface précise, renseigner l'adresse IPv4 de cette VM avec `--bind`. Cette option est facultative ; sans elle, Docker publie les ports sur toutes les interfaces.
+Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Cette option est facultative ; laisser le champ vide publie les ports sur toutes les interfaces.
 
 Pour un jeton conservé dans un fichier sécurisé :
 
 ~~~bash
-sudo bash install.sh --portainer-url https://portainer.lan:9443 \
-  --endpoint-id 2 --api-key-file /root/portainer-api-key
+sudo bash install.sh --endpoint-id ID --api-key-file /chemin/vers/le-fichier-de-cle
 ~~~
 
 Options disponibles :
