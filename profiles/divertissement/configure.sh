@@ -5,7 +5,10 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
 API_KEY_FILE="$PROFILE_STATE_DIR/portainer-api-key"
-MEDIA_DIR="/srv/media"
+JELLYFIN_MEDIA_DIR=""
+NAVIDROME_MUSIC_DIR=""
+AUDIOBOOKSHELF_LIBRARY_DIR=""
+KAVITA_LIBRARY_DIR=""
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
 PORTAINER_URL=""
@@ -18,14 +21,17 @@ TZ="Europe/Paris"
 FORCE_CONFIG=0
 
 usage() {
-  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--bind IPv4] [options]"
+  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--jellyfin-media-dir PATH] [--navidrome-music-dir PATH] [--audiobookshelf-library-dir PATH] [--kavita-library-dir PATH] [options]"
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
 
 while (($#)); do
   case "$1" in
-    --media-dir) (($# >= 2)) || die "Valeur manquante"; MEDIA_DIR="$2"; shift 2 ;;
+    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; JELLYFIN_MEDIA_DIR="$2"; shift 2 ;;
+    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
+    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
+    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -42,8 +48,11 @@ while (($#)); do
 done
 
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
-[[ "$MEDIA_DIR" = /* && "$DATA_DIR" = /* ]] || die "MEDIA_DIR et DATA_DIR doivent être absolus."
-[[ "$MEDIA_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$DATA_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "Les chemins ne doivent contenir ni espaces ni caractères spéciaux."
+[[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "DATA_DIR doit être absolu et ne contenir que des caractères simples."
+for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR; do
+  value="${!key}"
+  [[ -z "$value" || ( "$value" = /* && "$value" =~ ^/[A-Za-z0-9_./ -]+$ ) ]] || die "$key doit être un chemin absolu (lettres, chiffres, /, _, ., - et espaces)."
+done
 [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
 PORTAINER_URL="${PORTAINER_URL%/}"
 [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
@@ -53,7 +62,15 @@ PORTAINER_URL="${PORTAINER_URL%/}"
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
 command -v python3 >/dev/null 2>&1 || die "python3 est requis."
 
-[[ -d "$MEDIA_DIR" ]] || die "Le répertoire médias $MEDIA_DIR n'existe pas. Vérifier le montage de stockage."
+for service in ${SERVICES//,/ }; do
+  case "$service" in
+    jellyfin) value="$JELLYFIN_MEDIA_DIR" ;;
+    navidrome) value="$NAVIDROME_MUSIC_DIR" ;;
+    audiobookshelf) value="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
+    kavita) value="$KAVITA_LIBRARY_DIR" ;;
+  esac
+  [[ -n "$value" && -d "$value" ]] || die "Le stockage de $service est absent ou non monté : $value"
+done
 
 if [[ -n "$BIND_ADDRESS" ]]; then
   python3 - "$BIND_ADDRESS" <<'PY'
@@ -69,22 +86,9 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
 fi
 
-media_paths=()
-for service in ${SERVICES//,/ }; do
-  case "$service" in
-    jellyfin) media_paths+=("$MEDIA_DIR/Films" "$MEDIA_DIR/Series") ;;
-    navidrome) media_paths+=("$MEDIA_DIR/Musique") ;;
-    audiobookshelf) media_paths+=("$MEDIA_DIR/Livres-audio" "$MEDIA_DIR/Podcasts") ;;
-    kavita) media_paths+=("$MEDIA_DIR/Mangas" "$MEDIA_DIR/BD" "$MEDIA_DIR/Livres-numeriques") ;;
-  esac
-done
-for path in "${media_paths[@]}"; do
-  [[ -d "$path" ]] || die "Bibliothèque média absente : $path. Créer le dossier ou corriger MEDIA_DIR."
-done
-
-env_content="$(printf 'MEDIA_DIR=%s\nDATA_DIR=%s\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$MEDIA_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
+env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nDATA_DIR=%s\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
 config_content=""
-for key in PORTAINER_URL ENDPOINT_ID CA_CERT MEDIA_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
+for key in PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
   value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"$'\n'
