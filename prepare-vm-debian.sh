@@ -6,6 +6,8 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="prepare-vm-debian.sh"
+SCRIPT_VERSION="2.0.0"
+CHECK_ONLY=0
 LOG_FILE="/var/log/prepare-vm-debian.log"
 CONFIG_DIR="/etc/prepare-vm-debian"
 NFS_STATE_FILE="$CONFIG_DIR/nfs-mounts.tsv"
@@ -61,6 +63,32 @@ pause() {
     read -r -p "Appuie sur Entrée pour revenir au menu..." _ || true
 }
 
+usage() {
+    cat <<EOF_USAGE
+${SCRIPT_NAME} v${SCRIPT_VERSION}
+
+Usage :
+  ./${SCRIPT_NAME}           Ouvre le menu interactif
+  ./${SCRIPT_NAME} --check   Effectue un diagnostic sans modifier la VM
+  ./${SCRIPT_NAME} --help    Affiche cette aide
+  ./${SCRIPT_NAME} --version Affiche la version
+EOF_USAGE
+}
+
+for argument in "$@"; do
+    case "$argument" in
+        --check) CHECK_ONLY=1 ;;
+        --help|-h) usage; exit 0 ;;
+        --version|-V) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0 ;;
+        *)
+            error "Option inconnue : $argument"
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+
 # -----------------------------------------------------------------------------
 # Élévation de privilèges : le script peut être démarré par un utilisateur
 # standard. Il se relance en root avec sudo, ou demande le mot de passe root
@@ -92,18 +120,38 @@ become_root() {
     exit 1
 }
 
-become_root "$@"
+if [[ "$CHECK_ONLY" -eq 0 ]]; then
+    become_root "$@"
 
-# Le journal est créé après l'élévation en root.
-mkdir -p /var/log
- touch "$LOG_FILE"
-chmod 600 "$LOG_FILE"
-exec > >(tee -a "$LOG_FILE") 2>&1
+    # Empêche deux exécutions concurrentes de modifier APT/fstab simultanément.
+    if command -v flock >/dev/null 2>&1; then
+        exec 9>/run/lock/prepare-vm-debian.lock
+        if ! flock -n 9; then
+            error "Une autre instance de $SCRIPT_NAME est déjà en cours."
+            exit 1
+        fi
+    else
+        warn "flock est indisponible : aucune protection contre les exécutions simultanées."
+    fi
+
+    # Le journal est créé après l'élévation en root.
+    umask 077
+    mkdir -p /var/log
+    touch "$LOG_FILE"
+    chmod 600 "$LOG_FILE"
+    exec > >(tee -a "$LOG_FILE") 2>&1
+else
+    info "Mode diagnostic : aucune modification ne sera effectuée."
+fi
 
 on_error() {
     local exit_code=$?
     local error_line="${BASH_LINENO[0]:-$LINENO}"
-    error "Une commande a échoué (code ${exit_code}, ligne ${error_line}). Consulte ${LOG_FILE}."
+    if [[ "$CHECK_ONLY" -eq 0 ]]; then
+        error "Une commande a échoué (code ${exit_code}, ligne ${error_line}). Consulte ${LOG_FILE}."
+    else
+        error "Une commande de diagnostic a échoué (code ${exit_code}, ligne ${error_line})."
+    fi
     exit "$exit_code"
 }
 trap on_error ERR
@@ -131,17 +179,19 @@ if [[ -z "$DEBIAN_CODENAME" ]]; then
 fi
 
 case "$DEBIAN_VERSION" in
-    12*|13*) ;;
+    12|13) ;;
     *)
         error "Versions prises en charge : Debian 12 et Debian 13. Version détectée : $DEBIAN_VERSION"
         exit 1
         ;;
 esac
 
-mkdir -p "$CONFIG_DIR"
-touch "$NFS_STATE_FILE"
-chmod 700 "$CONFIG_DIR"
-chmod 600 "$NFS_STATE_FILE"
+if [[ "$CHECK_ONLY" -eq 0 ]]; then
+    mkdir -p "$CONFIG_DIR"
+    touch "$NFS_STATE_FILE"
+    chmod 700 "$CONFIG_DIR"
+    chmod 600 "$NFS_STATE_FILE"
+fi
 
 # -----------------------------------------------------------------------------
 # Utilisateur appelant : installation de sudo et ajout au groupe sudo.
@@ -294,59 +344,179 @@ EOF_PERIODIC
 # Docker depuis les dépôts officiels Debian (APT), sans ajouter le dépôt Docker.
 # Le paquet docker-buildx est ajouté uniquement s'il existe pour cette version.
 # -----------------------------------------------------------------------------
-install_docker() {
-    echo
-    info "Installation de Docker depuis les dépôts officiels Debian..."
+package_installed() {
+    local package="$1"
+    dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx 'installed'
+}
+
+docker_start_and_verify() {
+    if ! command -v docker >/dev/null 2>&1; then
+        error "La commande docker est introuvable après l'installation."
+        return 1
+    fi
+
+    if ! systemctl enable --now docker || ! systemctl is-active --quiet docker; then
+        error "Impossible d'activer ou de démarrer le service Docker."
+        return 1
+    fi
+
+    success "Docker est installé et son service est actif."
+    docker --version
+
+    if docker compose version >/dev/null 2>&1; then
+        docker compose version
+    elif command -v docker-compose >/dev/null 2>&1; then
+        docker-compose version
+    else
+        warn "Docker fonctionne, mais aucune commande Compose n'a été détectée."
+    fi
+}
+
+install_docker_debian() {
+    info "Installation de Docker depuis les dépôts Debian..."
     apt-get update
 
+    if package_installed docker-ce; then
+        error "Docker CE est déjà installé. Ne mélange pas le dépôt Docker avec les paquets Debian."
+        return 1
+    fi
     if ! package_available docker.io; then
         error "Le paquet obligatoire docker.io est introuvable dans les dépôts APT configurés."
         return 1
     fi
 
     local -a docker_packages=(docker.io)
-
     if package_available docker-compose; then
         docker_packages+=(docker-compose)
     else
-        warn "Le paquet docker-compose est indisponible ; Compose ne sera pas installé par APT."
+        warn "docker-compose est indisponible dans les dépôts Debian configurés."
     fi
-
     if package_available docker-buildx; then
         docker_packages+=(docker-buildx)
     else
-        warn "docker-buildx est indisponible dans les dépôts de cette version Debian."
+        warn "docker-buildx est indisponible dans les dépôts Debian configurés."
     fi
 
     apt-get install -y "${docker_packages[@]}"
+    docker_start_and_verify
+}
 
-    if ! command -v docker >/dev/null 2>&1; then
-        error "Le paquet docker.io a été traité, mais la commande docker reste introuvable."
+backup_config_file() {
+    local file="$1"
+    if [[ -e "$file" ]]; then
+        cp -a "$file" "${file}.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+    fi
+}
+
+install_docker_official() {
+    local architecture keyring sources_file temporary_key
+    local -a conflicting_packages=()
+    local package
+    architecture="$(dpkg --print-architecture)"
+    keyring="/etc/apt/keyrings/docker.asc"
+    sources_file="/etc/apt/sources.list.d/docker.sources"
+
+    case "$architecture" in
+        amd64|armhf|arm64|ppc64el|s390x) ;;
+        *)
+            error "Architecture non prise en charge par le dépôt Docker officiel : $architecture"
+            return 1
+            ;;
+    esac
+
+    info "Préparation du dépôt APT officiel Docker pour Debian ${DEBIAN_CODENAME} (${architecture})."
+    apt-get update
+    apt-get install -y ca-certificates curl
+
+    # Docker demande de retirer les paquets Debian/tiers en conflit avant
+    # l'installation de docker-ce. Les données /var/lib/docker ne sont pas supprimées.
+    for package in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
+        if package_installed "$package"; then
+            conflicting_packages+=("$package")
+        fi
+    done
+
+    if (("${#conflicting_packages[@]}" > 0)); then
+        warn "Paquets en conflit détectés : ${conflicting_packages[*]}"
+        warn "Ils seront retirés avec APT ; les données de /var/lib/docker ne seront pas supprimées."
+        if ! ask_yes_no "Retirer ces paquets pour installer Docker CE ?" "n"; then
+            info "Installation Docker officielle annulée."
+            return 0
+        fi
+        apt-get remove -y "${conflicting_packages[@]}"
+    fi
+
+    install -d -m 0755 /etc/apt/keyrings
+    temporary_key="$(mktemp)"
+    if ! curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 \
+        https://download.docker.com/linux/debian/gpg -o "$temporary_key"; then
+        rm -f "$temporary_key"
+        error "Impossible de télécharger la clé GPG du dépôt Docker."
         return 1
     fi
 
-    if ! systemctl enable --now docker; then
-        error "Impossible d'activer ou de démarrer le service Docker."
+    backup_config_file "$keyring"
+    install -m 0644 "$temporary_key" "$keyring"
+    rm -f "$temporary_key"
+
+    backup_config_file "$sources_file"
+    cat > "${sources_file}.prepare-vm.tmp" <<EOF_DOCKER_SOURCE
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: ${DEBIAN_CODENAME}
+Components: stable
+Architectures: ${architecture}
+Signed-By: ${keyring}
+EOF_DOCKER_SOURCE
+    install -m 0644 "${sources_file}.prepare-vm.tmp" "$sources_file"
+    rm -f "${sources_file}.prepare-vm.tmp"
+
+    apt-get update
+
+    local -a required_packages=(
+        docker-ce docker-ce-cli containerd.io
+        docker-buildx-plugin docker-compose-plugin
+    )
+    for package in "${required_packages[@]}"; do
+        if ! package_available "$package"; then
+            error "Paquet requis absent du dépôt Docker : $package"
+            return 1
+        fi
+    done
+
+    apt-get install -y "${required_packages[@]}"
+    docker_start_and_verify
+
+    if ! docker compose version >/dev/null 2>&1; then
+        error "Le moteur Docker fonctionne, mais le plugin Docker Compose V2 n'est pas disponible."
         return 1
     fi
-    if ! systemctl is-active --quiet docker; then
-        error "Le service Docker n'est pas actif après son installation."
-        return 1
+    if ! docker buildx version >/dev/null 2>&1; then
+        warn "Le plugin Buildx n'a pas répondu après son installation."
     fi
+}
 
-    success "Docker est installé et son service est actif."
-    docker --version || true
-
-    if docker compose version >/dev/null 2>&1; then
-        docker compose version || true
-    elif command -v docker-compose >/dev/null 2>&1; then
-        docker-compose version || true
-    else
-        warn "Docker fonctionne, mais aucune commande Compose n'a été détectée."
+install_docker() {
+    echo
+    echo "Source d'installation de Docker :"
+    echo "  1. Dépôts Debian (choix conservateur, versions maintenues par Debian)"
+    echo "  2. Dépôt officiel Docker (Docker CE + Compose V2 + Buildx)"
+    local source_choice
+    if ! read -r -p "Choix [1] : " source_choice; then
+        return 0
     fi
+    source_choice="${source_choice:-1}"
 
-    if ask_yes_no "Souhaites-tu installer Portainer Agent sur cette VM maintenant ?" "n"; then
-        install_portainer_agent
+    case "$source_choice" in
+        1) install_docker_debian ;;
+        2) install_docker_official ;;
+        *) warn "Choix invalide ; aucune installation Docker effectuée."; return 1 ;;
+    esac
+
+    if command -v docker >/dev/null 2>&1 && systemctl is-active --quiet docker; then
+        if ask_yes_no "Souhaites-tu installer Portainer Agent sur cette VM maintenant ?" "n"; then
+            install_portainer_agent
+        fi
     fi
 }
 
@@ -357,49 +527,80 @@ install_portainer_agent() {
         return 0
     fi
 
-    local agent_version existing_state
-    read -r -p "Version exacte de ton Portainer Server (ex. 2.33.6) : " agent_version || true
+    local agent_version existing_state agent_bind_address agent_secret
+    read -r -p "Version exacte de ton Portainer Server (ex. 2.x.y ou lts) : " agent_version || true
     if [[ -z "$agent_version" ]]; then
         warn "Aucune version saisie ; installation de Portainer Agent annulée."
         return 0
     fi
     if [[ ! "$agent_version" =~ ^[A-Za-z0-9._-]+$ ]]; then
-        error "Format de version invalide. Exemple attendu : 2.33.6"
-        return 0
+        error "Format de version invalide. Exemple attendu : 2.x.y"
+        return 1
     fi
 
-    info "Portainer Agent sera installé avec le tag portainer/agent:$agent_version."
-    warn "La documentation Portainer recommande de faire correspondre la version de l'Agent à celle du serveur Portainer."
+    agent_bind_address="0.0.0.0"
+    read -r -p "Adresse IPv4 d'écoute de l'Agent [0.0.0.0 = toutes les interfaces] : " agent_bind_address || true
+    agent_bind_address="${agent_bind_address:-0.0.0.0}"
+    if [[ "$agent_bind_address" != "0.0.0.0" ]]; then
+        if ! ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
+            error "L'adresse $agent_bind_address n'est pas configurée sur cette VM."
+            return 1
+        fi
+    fi
+
+    agent_secret=""
+    if ask_yes_no "Le Portainer Server utilise-t-il AGENT_SECRET ?" "n"; then
+        read -r -s -p "Saisis le même AGENT_SECRET que sur Portainer Server : " agent_secret || true
+        printf '\n'
+        if [[ -z "$agent_secret" ]]; then
+            error "Le secret ne peut pas être vide."
+            return 1
+        fi
+    fi
+
+    info "Téléchargement de portainer/agent:$agent_version avant tout remplacement éventuel."
+    docker pull "portainer/agent:$agent_version"
 
     existing_state="$(docker container inspect -f '{{.State.Status}}' portainer_agent 2>/dev/null || true)"
     if [[ -n "$existing_state" ]]; then
         warn "Un conteneur nommé portainer_agent existe déjà (état : $existing_state)."
-        if ! ask_yes_no "Le supprimer et le recréer avec la version $agent_version ?" "n"; then
+        if ! ask_yes_no "Le supprimer et le recréer avec la configuration demandée ?" "n"; then
+            unset agent_secret
             info "Conteneur Portainer Agent existant conservé."
             return 0
         fi
         docker rm -f portainer_agent
     fi
 
-    docker pull "portainer/agent:$agent_version"
-    docker run -d \
-        --name portainer_agent \
-        --restart=always \
-        -p 9001:9001 \
-        -v /var/run/docker.sock:/var/run/docker.sock \
-        -v /var/lib/docker/volumes:/var/lib/docker/volumes \
-        -v /:/host \
-        "portainer/agent:$agent_version"
+    local -a agent_args=(
+        run -d
+        --name portainer_agent
+        --restart=always
+        -p "${agent_bind_address}:9001:9001"
+        -v /var/run/docker.sock:/var/run/docker.sock
+        -v /var/lib/docker/volumes:/var/lib/docker/volumes
+        -v /:/host
+    )
+    if [[ -n "$agent_secret" ]]; then
+        agent_args+=(-e "AGENT_SECRET=$agent_secret")
+    fi
+
+    docker "${agent_args[@]}" "portainer/agent:$agent_version"
+    unset agent_secret
 
     if ! docker container inspect -f '{{.State.Running}}' portainer_agent 2>/dev/null | grep -qx true; then
         error "Le conteneur Portainer Agent a été créé, mais il n'est pas en cours d'exécution."
         return 1
     fi
 
-    success "Portainer Agent est démarré sur le port TCP 9001."
-    info "Ajoute cette VM dans Portainer avec l'adresse IP/DNS de cette machine et le port 9001."
-    warn "Docker publie par défaut le port 9001 sur toutes les interfaces. Ne l'expose pas sur Internet ; limite son accès au réseau d'administration ou au VPN."
-    warn "Aucune règle de pare-feu n'a été modifiée."
+    success "Portainer Agent est démarré sur ${agent_bind_address}:9001."
+    if [[ "$agent_bind_address" == "0.0.0.0" ]]; then
+        warn "Le port 9001 écoute sur toutes les interfaces. Ne l'expose jamais directement sur Internet."
+    else
+        info "L'Agent n'écoute que sur l'adresse $agent_bind_address."
+    fi
+    info "Si AGENT_SECRET est activé sur Portainer Server, la même valeur doit être configurée sur cet Agent."
+    warn "Si le serveur ne peut pas joindre le port 9001 (NAT ou filtrage), étudie Portainer Edge Agent : il ne nécessite pas de port entrant sur la VM."
 }
 
 # -----------------------------------------------------------------------------
@@ -500,6 +701,17 @@ add_nfs_share() {
         error "Point de montage invalide. Utilise un chemin absolu différent de /, sans espace (ex. /mnt/Media)."
         return 1
     fi
+    if [[ -d "$mountpoint" ]] && ! mountpoint -q "$mountpoint"; then
+        local existing_content
+        existing_content="$(find "$mountpoint" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true)"
+        if [[ -n "$existing_content" ]]; then
+            warn "Le répertoire $mountpoint contient déjà des fichiers. Le montage NFS les masquera tant qu'il sera actif."
+            if ! ask_yes_no "Continuer malgré la présence de données locales dans $mountpoint ?" "n"; then
+                return 1
+            fi
+        fi
+    fi
+
     mkdir -p "$mountpoint"
     old_state="$(state_get_mount "$mountpoint")"
 
@@ -742,6 +954,76 @@ configure_hostname() {
     success "Nom d'hôte configuré : $new_name"
 }
 
+check_system() {
+    echo
+    echo "============== DIAGNOSTIC DE PRÉPARATION =============="
+    printf 'Système       : %s\n' "$PRETTY_NAME"
+    printf 'Version       : Debian %s (%s)\n' "$DEBIAN_VERSION" "$DEBIAN_CODENAME"
+    printf 'Architecture  : %s\n' "$(dpkg --print-architecture)"
+    printf 'Nom d’hôte    : %s\n' "$(hostname)"
+    printf 'Noyau         : %s\n' "$(uname -r)"
+    echo
+
+    local warnings=0 available_mb available_kb command_name
+    available_mb="$(df -Pm / | awk 'NR == 2 {print $4}')"
+    if [[ "$available_mb" =~ ^[0-9]+$ ]] && ((available_mb < 2048)); then
+        warn "Espace libre sur / : ${available_mb} Mio (moins de 2 Gio)."
+        warnings=$((warnings + 1))
+    else
+        success "Espace libre sur / : ${available_mb:-inconnu} Mio."
+    fi
+
+    available_kb="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || true)"
+    if [[ "$available_kb" =~ ^[0-9]+$ ]] && ((available_kb < 524288)); then
+        warn "Mémoire disponible : $((available_kb / 1024)) Mio (moins de 512 Mio)."
+        warnings=$((warnings + 1))
+    elif [[ "$available_kb" =~ ^[0-9]+$ ]]; then
+        success "Mémoire disponible : $((available_kb / 1024)) Mio."
+    else
+        warn "Impossible de déterminer la mémoire disponible."
+        warnings=$((warnings + 1))
+    fi
+
+    if [[ -d /run/systemd/system ]]; then
+        success "systemd est actif."
+    else
+        warn "systemd ne semble pas actif ; ce script dépend de systemd pour Docker/NFS/QEMU."
+        warnings=$((warnings + 1))
+    fi
+
+    for command_name in apt-get dpkg-query systemctl findmnt mount timeout; do
+        if command -v "$command_name" >/dev/null 2>&1; then
+            success "Commande disponible : $command_name"
+        else
+            warn "Commande manquante : $command_name"
+            warnings=$((warnings + 1))
+        fi
+    done
+
+    if getent ahosts deb.debian.org >/dev/null 2>&1; then
+        success "Résolution DNS de deb.debian.org fonctionnelle."
+    else
+        warn "Impossible de résoudre deb.debian.org ; vérifie le réseau et le DNS."
+        warnings=$((warnings + 1))
+    fi
+
+    if [[ -d /var/lib/apt/lists ]] && find /var/lib/apt/lists -maxdepth 1 -type f -name '*Packages*' -print -quit | grep -q .; then
+        success "Index APT déjà présents."
+    else
+        warn "Aucun index APT Packages détecté ; une actualisation APT sera nécessaire."
+        warnings=$((warnings + 1))
+    fi
+
+    echo
+    if ((warnings == 0)); then
+        success "Diagnostic terminé : aucun avertissement détecté."
+    else
+        warn "Diagnostic terminé avec $warnings avertissement(s). Corrige-les avant le déploiement des services."
+    fi
+    echo "======================================================="
+    return 0
+}
+
 # -----------------------------------------------------------------------------
 # Informations de la machine
 # -----------------------------------------------------------------------------
@@ -827,6 +1109,7 @@ show_menu() {
     echo "  8. Modifier le nom d'hôte de la VM"
     echo "  9. Informations système et montages"
     echo " 10. Préparation complète"
+    echo " 11. Diagnostic système (sans modification)"
     echo "  0. Quitter"
     echo "============================================================"
 }
@@ -851,10 +1134,15 @@ main() {
             8) configure_hostname; pause ;;
             9) show_system_info; pause ;;
             10) full_setup; pause ;;
+            11) check_system; pause ;;
             0) echo "Fin du script."; exit 0 ;;
             *) warn "Option inconnue."; pause ;;
         esac
     done
 }
 
-main
+if [[ "$CHECK_ONLY" -eq 1 ]]; then
+    check_system
+else
+    main
+fi
