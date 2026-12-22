@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.0.1"
+VERSION="2.1.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
 API_KEY_FILE="$PROFILE_STATE_DIR/portainer-api-key"
-MEDIA_DIR="/srv/media"
+JELLYFIN_MEDIA_DIR=""
+NAVIDROME_MUSIC_DIR=""
+AUDIOBOOKSHELF_LIBRARY_DIR=""
+KAVITA_LIBRARY_DIR=""
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
 PORTAINER_URL=""
@@ -26,7 +29,10 @@ usage() {
 Profil Divertissement v2.0.0 — déploiement automatique via l'API Portainer.
 Usage: sudo bash install.sh [options]
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita (tous par défaut)
-  --media-dir PATH      Racine des bibliothèques médias
+  --jellyfin-media-dir PATH         Dossier médias de Jellyfin
+  --navidrome-music-dir PATH        Dossier musical de Navidrome
+  --audiobookshelf-library-dir PATH Dossier bibliothèques d’Audiobookshelf
+  --kavita-library-dir PATH         Dossier bibliothèques de Kavita
   --data-dir PATH       Données persistantes
   --bind IPv4           IPv4 LAN de cette VM (facultatif ; vide = toutes interfaces)
   --portainer-url URL   URL HTTPS de Portainer Server
@@ -53,7 +59,10 @@ fi
 while (($#)); do
   case "$1" in
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
-    --media-dir) (($# >= 2)) || die "Valeur manquante"; MEDIA_DIR="$2"; shift 2 ;;
+    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; JELLYFIN_MEDIA_DIR="$2"; shift 2 ;;
+    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
+    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
+    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --portainer-url) (($# >= 2)) || die "Valeur manquante"; PORTAINER_URL="$2"; shift 2 ;;
@@ -74,7 +83,7 @@ while (($#)); do
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
-[[ "$MEDIA_DIR" = /* && "$DATA_DIR" = /* ]] || die "Les chemins doivent être absolus."
+[[ "$DATA_DIR" = /* ]] || die "DATA_DIR doit être un chemin absolu."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
   read -r -p "IPv4 locale à utiliser pour publier les services (laisser vide pour toutes les interfaces) : " BIND_ADDRESS
@@ -92,6 +101,25 @@ except ValueError:
 PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "L'adresse fournie n'est pas attribuée à cette VM."
 fi
+for service in ${SERVICES//,/ }; do
+  case "$service" in
+    jellyfin) [[ -n "$JELLYFIN_MEDIA_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier multimédia à monter dans Jellyfin : " JELLYFIN_MEDIA_DIR ;;
+    navidrome) [[ -n "$NAVIDROME_MUSIC_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier musical à monter dans Navidrome : " NAVIDROME_MUSIC_DIR ;;
+    audiobookshelf) [[ -n "$AUDIOBOOKSHELF_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier livres audio et podcasts à monter dans Audiobookshelf : " AUDIOBOOKSHELF_LIBRARY_DIR ;;
+    kavita) [[ -n "$KAVITA_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier mangas, BD et livres numériques à monter dans Kavita : " KAVITA_LIBRARY_DIR ;;
+  esac
+done
+if (( DRY_RUN == 0 )); then
+  for service in ${SERVICES//,/ }; do
+    case "$service" in
+      jellyfin) path="$JELLYFIN_MEDIA_DIR" ;;
+      navidrome) path="$NAVIDROME_MUSIC_DIR" ;;
+      audiobookshelf) path="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
+      kavita) path="$KAVITA_LIBRARY_DIR" ;;
+    esac
+    [[ "$path" = /* && -d "$path" ]] || die "Le chemin de stockage de $service doit être un dossier absolu existant : $path"
+  done
+fi
 if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
   else die "Fournir --portainer-url avec l'URL HTTPS de Portainer Server."; fi
@@ -105,7 +133,8 @@ PORTAINER_URL="${PORTAINER_URL%/}"
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
   log "VM=$(hostname), liaison réseau=${BIND_ADDRESS:-toutes les interfaces}, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
-  log "Médias=$MEDIA_DIR ; données=$DATA_DIR"
+  log "Stockages : Jellyfin=$JELLYFIN_MEDIA_DIR ; Navidrome=$NAVIDROME_MUSIC_DIR ; Audiobookshelf=$AUDIOBOOKSHELF_LIBRARY_DIR ; Kavita=$KAVITA_LIBRARY_DIR"
+  log "Données persistantes=$DATA_DIR"
   for service in ${SERVICES//,/ }; do log "Stack à déployer : divertissement-$service"; done
   log "Aucune connexion API et aucune modification effectuées."
   exit 0
@@ -191,7 +220,9 @@ if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 2097152 )); then log "AVERTISSEMEN
 if [[ -d "$(dirname "$DATA_DIR")" ]]; then free_mb="$(df -Pm "$(dirname "$DATA_DIR")" | awk 'NR==2 {print $4}')"; else free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"; fi
 if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 10240 )); then log "AVERTISSEMENT : moins de 10 Gio libres sur le stockage des données."; fi
 args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
-      --media-dir "$MEDIA_DIR" --data-dir "$DATA_DIR" --services "$SERVICES"
+      --jellyfin-media-dir "$JELLYFIN_MEDIA_DIR" --navidrome-music-dir "$NAVIDROME_MUSIC_DIR"
+      --audiobookshelf-library-dir "$AUDIOBOOKSHELF_LIBRARY_DIR" --kavita-library-dir "$KAVITA_LIBRARY_DIR"
+      --data-dir "$DATA_DIR" --services "$SERVICES"
       --puid "$PUID" --pgid "$PGID" --tz "$TZ")
 [[ -n "$CA_CERT" ]] && args+=(--ca-cert "$CA_CERT")
 (( FORCE_CONFIG )) && args+=(--force-config)
