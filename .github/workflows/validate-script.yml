@@ -114,7 +114,7 @@ jobs:
         debian: [bookworm, trixie]
     runs-on: ubuntu-latest
     container:
-      image: debian:\${{ matrix.debian }}-slim
+      image: debian:${{ matrix.debian }}-slim
       options: --user 0:0
     steps:
       - name: Checkout
@@ -136,5 +136,5 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          printf '\\n0\\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
           grep -q "Fin du script." /tmp/prepare-vm-menu.log
