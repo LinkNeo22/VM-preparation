@@ -50,8 +50,8 @@ if ! ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND
   die "L'adresse $BIND_ADDRESS n'est pas attribuée à cette VM. Vérifier l'IP ou l'interface réseau."
 fi
 
-PUID="${SUDO_UID:-1000}"
-PGID="${SUDO_GID:-1000}"
+PUID="${SUDO_UID:-$(id -u nobody)}"
+PGID="${SUDO_GID:-$(id -g nobody)}"
 [[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ ]] || die "PUID/PGID invalides."
 getent passwd "$PUID" >/dev/null || die "Aucun utilisateur local ne correspond à PUID=$PUID."
 getent group "$PGID" >/dev/null || die "Aucun groupe local ne correspond à PGID=$PGID."
