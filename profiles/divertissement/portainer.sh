@@ -56,10 +56,17 @@ env_for() {
   local service="$1" image_key image_value
   image_key="$(image_variable "$service")"
   image_value="${!image_key}"
-  jq -n --arg media "$MEDIA_DIR" --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" \
+  local storage_key storage_value
+  case "$service" in
+    jellyfin) storage_key=JELLYFIN_MEDIA_DIR; storage_value="$JELLYFIN_MEDIA_DIR" ;;
+    navidrome) storage_key=NAVIDROME_MUSIC_DIR; storage_value="$NAVIDROME_MUSIC_DIR" ;;
+    audiobookshelf) storage_key=AUDIOBOOKSHELF_LIBRARY_DIR; storage_value="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
+    kavita) storage_key=KAVITA_LIBRARY_DIR; storage_value="$KAVITA_LIBRARY_DIR" ;;
+  esac
+  jq -n --arg storage_key "$storage_key" --arg storage_value "$storage_value" --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" \
     --arg puid "$PUID" --arg pgid "$PGID" --arg tz "$TZ" \
     --arg image_key "$image_key" --arg image_value "$image_value" \
-    '[{name:"MEDIA_DIR",value:$media},{name:"DATA_DIR",value:$data},
+    '[{name:$storage_key,value:$storage_value},{name:"DATA_DIR",value:$data},
       {name:"BIND_ADDRESS",value:$bind},{name:"PUID",value:$puid},
       {name:"PGID",value:$pgid},{name:"TZ",value:$tz},
       {name:$image_key,value:$image_value}]'
