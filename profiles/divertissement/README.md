@@ -24,7 +24,7 @@ Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et K
 - Environnement Docker Portainer (Local, Agent ou Edge Agent Docker) correspondant à la VM sur laquelle le script est lancé. Le script compare le nom de l'hôte Docker au nom de la VM locale et refuse un mauvais endpoint.
 - Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
 - curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
-- Une IPv4 LAN stable attribuée à la VM.
+- Facultatif : une IPv4 LAN attribuée à la VM si l'on souhaite limiter l'écoute réseau à cette seule interface.
 - Stockage monté et répertoires médias déjà présents.
 
 Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant toute modification. Si aucun Portainer Server n'existe, la VM de gestion doit d'abord être désignée et son installation/initialisation effectuée ; le profil ne peut pas choisir cette VM centrale à la place de l'administrateur et ne remplace jamais une instance existante.
@@ -35,7 +35,7 @@ Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent
 2. Créer un jeton réservé à ce script, avec les droits limités à l'environnement Docker cible et à la gestion des stacks.
 3. Copier le jeton : Portainer ne l'affiche plus après fermeture de la fenêtre.
 4. Relever l'identifiant numérique de l'environnement Docker (endpoint ID).
-5. Utiliser l'URL HTTPS du serveur, par exemple https://portainer.lan:9443.
+5. Saisir l'adresse HTTPS réelle du serveur Portainer lors de l'exécution ; aucun nom d'hôte ni aucune adresse n'est prédéfini dans le profil.
 6. Si le serveur utilise une autorité de certification privée, exporter le certificat CA et le fournir avec --ca-cert. La vérification TLS n'est jamais désactivée.
 
 La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portainer-api-key avec des permissions root-only (0600). Elle n'est jamais intégrée au dépôt, aux fichiers Compose, aux variables de stack ou aux journaux.
@@ -64,22 +64,12 @@ Depuis la racine du dépôt :
 
 ~~~bash
 cd profiles/divertissement
-sudo bash install.sh \
-  --portainer-url https://portainer.lan:9443 \
-  --endpoint-id 2 \
-  --services jellyfin,navidrome,audiobookshelf,kavita
+sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita
+
+L'installateur demande l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande aussi éventuellement l'IPv4 locale à utiliser pour publier les services : laisser ce champ vide pour ne pas imposer d'adresse et écouter sur toutes les interfaces réseau.
 ~~~
 
-Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il détecte l'IPv4 LAN par défaut. Pour la définir explicitement :
-
-~~~bash
-sudo bash install.sh \
-  --portainer-url https://portainer.lan:9443 \
-  --endpoint-id 2 \
-  --bind 192.168.1.50 \
-  --media-dir /srv/media \
-  --data-dir /opt/homelab/divertissement
-~~~
+Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il détecte l'IPv4 LAN par défaut. Pour limiter l'écoute à une interface précise, renseigner l'adresse IPv4 de cette VM avec `--bind`. Cette option est facultative ; sans elle, Docker publie les ports sur toutes les interfaces.
 
 Pour un jeton conservé dans un fichier sécurisé :
 
@@ -95,7 +85,7 @@ Options disponibles :
 | --services LIST | Choisir un ou plusieurs services (tous par défaut) |
 | --media-dir PATH | Racine des bibliothèques médias |
 | --data-dir PATH | Racine des configurations et données persistantes |
-| --bind IPv4 | Adresse LAN de cette VM |
+| --bind IPv4 | Adresse LAN de cette VM (facultatif ; vide = toutes les interfaces) |
 | --portainer-url URL | URL HTTPS de Portainer Server |
 | --endpoint-id ID | Environnement Docker Portainer cible |
 | --api-key-file FILE | Fichier contenant le jeton API |
@@ -108,7 +98,7 @@ Options disponibles :
 | --check | Vérifier les stacks existantes |
 | --non-interactive | Interdire les questions interactives |
 
-Le script vérifie Debian, Docker, le daemon, l'adresse IP, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les quatre stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
+Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les quatre stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
 
 ## 6. Déploiement Portainer, édition et idempotence
 
@@ -153,14 +143,14 @@ Données persistantes :
 
 Les dossiers de configuration sont créés pour les services sélectionnés et appartiennent à PUID:PGID (1000:1000 par défaut). Le profil ne fait aucun chown -R. Les médias sont montés en lecture seule. Vérifier que l'identité choisie peut lire les bibliothèques et écrire dans les dossiers persistants.
 
-Les ports sont publiés uniquement sur BIND_ADDRESS, jamais sur 0.0.0.0 par défaut. Le script ne modifie pas le pare-feu. Autoriser uniquement les ports nécessaires depuis le LAN de confiance et ne pas créer de redirection Internet. L'accès distant doit passer par un VPN ou un reverse proxy HTTPS correctement sécurisé.
+Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette interface. Si elle est vide, Docker écoute sur toutes les interfaces réseau : vérifier le pare-feu et l'isolation du LAN avant de poursuivre. Le script ne modifie pas le pare-feu. Autoriser uniquement les ports nécessaires depuis le LAN de confiance et ne pas créer de redirection Internet. L'accès distant doit passer par un VPN ou un reverse proxy HTTPS correctement sécurisé.
 
 | Service | Adresse |
 |---|---|
-| Jellyfin | http://IP_LAN_VM:8096 |
-| Navidrome | http://IP_LAN_VM:4533 |
-| Audiobookshelf | http://IP_LAN_VM:13378 |
-| Kavita | http://IP_LAN_VM:5000 |
+| Jellyfin | http://adresse-de-la-VM:8096 |
+| Navidrome | http://adresse-de-la-VM:4533 |
+| Audiobookshelf | http://adresse-de-la-VM:13378 |
+| Kavita | http://adresse-de-la-VM:5000 |
 
 ## 8. Vérification
 
