@@ -17,7 +17,7 @@ BIND_ADDRESS=""
 PORTAINER_URL=""
 ENDPOINT_ID=""
 CA_CERT=""
-SERVICES="jellyfin,navidrome,audiobookshelf,kavita,immich"
+SERVICES="jellyfin"
 PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
@@ -83,6 +83,16 @@ for service in ${SERVICES//,/ }; do
     command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
     db_fs="$(findmnt -n -o FSTYPE -T "$db_value" 2>/dev/null || true)"
     [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
+    python3 - "$value" "$db_value" "$DATA_DIR" <<'PY'
+import os, sys
+upload, database, data = map(os.path.realpath, sys.argv[1:])
+def overlaps(a, b):
+    return os.path.commonpath((a, b)) in (a, b)
+if overlaps(upload, database):
+    raise SystemExit("Les dossiers Immich upload et PostgreSQL doivent être distincts et ne pas être imbriqués.")
+if overlaps(data, database):
+    raise SystemExit("Le dossier PostgreSQL Immich doit être séparé du dossier DATA_DIR du profil.")
+PY
   fi
 done
 
@@ -117,7 +127,7 @@ IMMICH_VERSION=v4
   env_mode=0600
 else env_mode=0640; fi
 config_content=""
-for key in PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
+for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
   value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"$'\n'
