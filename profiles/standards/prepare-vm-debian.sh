@@ -8,6 +8,7 @@ set -Eeuo pipefail
 SCRIPT_NAME="prepare-vm-debian.sh"
 SCRIPT_VERSION="2.1.0"
 CHECK_ONLY=0
+PROFILE_BOOTSTRAP=0
 LOG_FILE="/var/log/prepare-vm-debian.log"
 CONFIG_DIR="/etc/prepare-vm-debian"
 NFS_STATE_FILE="$CONFIG_DIR/nfs-mounts.tsv"
@@ -70,6 +71,7 @@ ${SCRIPT_NAME} v${SCRIPT_VERSION}
 Usage :
   ./${SCRIPT_NAME}           Ouvre le menu interactif
   ./${SCRIPT_NAME} --check   Effectue un diagnostic sans modifier la VM
+  ./${SCRIPT_NAME} --profile-bootstrap Prépare le socle commun pour un profil spécialisé
   ./${SCRIPT_NAME} --help    Affiche cette aide
   ./${SCRIPT_NAME} --version Affiche la version
 EOF_USAGE
@@ -78,6 +80,7 @@ EOF_USAGE
 for argument in "$@"; do
     case "$argument" in
         --check) CHECK_ONLY=1 ;;
+        --profile-bootstrap) PROFILE_BOOTSTRAP=1 ;;
         --help|-h) usage; exit 0 ;;
         --version|-V) printf '%s %s\n' "$SCRIPT_NAME" "$SCRIPT_VERSION"; exit 0 ;;
         *)
@@ -1295,6 +1298,33 @@ full_setup() {
     success "Le socle standards est marqué comme terminé."
 }
 
+# Préparation non interactive appelée par un profil spécialisé.
+# Le profil demande le consentement avant d'appeler ce mode.
+profile_bootstrap() {
+    [[ "$EUID" -eq 0 ]] || { error "Le bootstrap Standards doit être exécuté en root."; return 1; }
+    if [[ -f "$CONFIG_DIR/standards-completed" ]]; then
+        success "Le socle Standards est déjà terminé ; aucune action commune répétée."
+        return 0
+    fi
+
+    warn "Bootstrap Standards : mise à niveau Debian, outils communs, mises à jour automatiques et Docker si absent."
+    apt_update_upgrade
+    install_essential_tools
+    configure_automatic_updates
+
+    if command -v docker >/dev/null 2>&1; then
+        info "Docker existe déjà : aucune réinstallation ni remplacement."
+        docker_start_and_verify
+    else
+        install_docker_debian
+    fi
+    docker info >/dev/null 2>&1 || { error "Docker n'est pas opérationnel après le bootstrap Standards."; return 1; }
+
+    printf 'completed_at=%s\n' "$(date --iso-8601=seconds)" > "$CONFIG_DIR/standards-completed"
+    chmod 600 "$CONFIG_DIR/standards-completed"
+    success "Bootstrap Standards terminé et enregistré."
+}
+
 # -----------------------------------------------------------------------------
 # Menu
 # -----------------------------------------------------------------------------
@@ -1347,7 +1377,9 @@ main() {
     done
 }
 
-if [[ "$CHECK_ONLY" -eq 1 ]]; then
+if [[ "$PROFILE_BOOTSTRAP" -eq 1 ]]; then
+    profile_bootstrap
+elif [[ "$CHECK_ONLY" -eq 1 ]]; then
     check_system
 else
     main
