@@ -60,7 +60,45 @@ Les scripts doivent :
   provoquer de doublons ni dégrader une installation existante ;
 - ne pas effectuer de suppression destructive sans confirmation explicite.
 
-4. INTÉGRATION AU SOCLE COMMUN
+4. EXÉCUTION OBLIGATOIRE DU PROFIL STANDARDS
+----------------------------------------------
+Chaque VM doit obligatoirement passer par le profil commun
+`profiles/standards/` avant l'installation de tout profil spécialisé.
+
+Le profil `standards` constitue la base commune de préparation Debian.
+Il doit être exécuté une seule fois par VM, avant le ou les profils
+spécialisés sélectionnés.
+
+Ordre d'exécution obligatoire :
+1. Détecter l'état de la VM et vérifier les prérequis.
+2. Exécuter le profil `standards` pour préparer et mettre à niveau
+   le socle commun de la VM.
+3. Vérifier que le profil `standards` s'est terminé correctement.
+4. Exécuter ensuite le ou les profils spécialisés demandés.
+5. Effectuer les vérifications finales du socle et des services spécialisés.
+
+Règles :
+- Aucun profil spécialisé ne doit réimplémenter ou réinstaller les éléments
+  déjà pris en charge par `standards`, sauf nécessité technique documentée.
+- Chaque profil spécialisé doit considérer le socle `standards` comme
+  un prérequis et vérifier que les composants communs nécessaires sont
+  disponibles avant de poursuivre.
+- Si le profil `standards` échoue, interrompre l'installation des profils
+  spécialisés. Ne pas continuer sur une VM dans un état incomplet.
+- Le mécanisme principal de sélection/exécution des profils doit garantir
+  cet ordre automatiquement ; l'utilisateur ne doit pas avoir à lancer
+  manuellement le profil `standards` avant chaque profil spécialisé.
+- Si plusieurs profils spécialisés sont sélectionnés, exécuter le socle
+  commun une seule fois, puis les profils spécialisés dans un ordre
+  déterminé par leurs dépendances.
+- Le profil `standards` doit rester générique : il installe et configure
+  uniquement les composants communs à toutes les VM. Les services propres
+  à un usage (DNS, multimédia, supervision, base de données, etc.) doivent
+  être installés uniquement par le profil spécialisé correspondant.
+- Documenter clairement les responsabilités du socle commun afin d'éviter
+  les doublons et les conflits entre profils.
+
+5. INTÉGRATION AU SOCLE COMMUN
 ------------------------------
 - Réutiliser les fonctions, variables, journaux et mécanismes déjà fournis
   par le socle commun du projet.
@@ -73,7 +111,7 @@ Les scripts doivent :
 - Respecter les conventions de nommage, de style et de gestion des erreurs
   déjà utilisées dans le projet.
 
-5. DÉPENDANCES, CONFLITS ET COMPATIBILITÉ
+6. DÉPENDANCES, CONFLITS ET COMPATIBILITÉ
 -----------------------------------------
 Avant l'installation, identifier et documenter :
 - les dépendances obligatoires et facultatives ;
@@ -86,7 +124,7 @@ Le profil doit contrôler ses prérequis avant de modifier le système.
 En cas de conflit ou de prérequis manquant, expliquer le problème et arrêter
 proprement plutôt que de poursuivre dans un état incohérent.
 
-6. SERVICES, RÉSEAU ET SÉCURITÉ
+7. SERVICES, RÉSEAU ET SÉCURITÉ
 -------------------------------
 Documenter les ports, protocoles, interfaces d'écoute et flux réseau
 nécessaires.
@@ -103,7 +141,7 @@ Toute action qui modifie sensiblement la sécurité, l'exposition réseau,
 le pare-feu, le routage ou les accès doit être expliquée et soumise à
 confirmation lorsqu'elle n'a pas été explicitement demandée.
 
-7. DÉPLOIEMENT AUTOMATIQUE ET GESTION AVEC PORTAINER
+8. DÉPLOIEMENT AUTOMATIQUE ET GESTION AVEC PORTAINER
 -------------------------------------------------------
 Portainer est la plateforme centrale privilégiée pour déployer et gérer
 tous les services qui peuvent raisonnablement fonctionner en conteneur.
@@ -199,7 +237,7 @@ des stacks. Le profil doit vérifier leur disponibilité et expliquer leur
 installation ou leur rattachement sans réinstaller ni remplacer une
 instance existante sans validation.
 
-8. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
+9. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
 ------------------------------------
 Par défaut, les interfaces et services destinés à être utilisés par
 l'utilisateur doivent être accessibles depuis le réseau local (LAN).
@@ -230,7 +268,7 @@ l'authentification, les contrôles d'accès et les protections propres à
 chaque service. Toute exposition hors du LAN doit faire l'objet d'une
 demande et d'une validation explicites.
 
-9. OPTIONS ET INTERACTIONS
+10. OPTIONS ET INTERACTIONS
 -------------------------
 - Distinguer clairement les composants obligatoires des options facultatives.
 - Ne pas installer les options facultatives sans choix explicite de
@@ -241,7 +279,7 @@ demande et d'une validation explicites.
 - Ne jamais demander interactivement une information en mode automatisé
   sans mécanisme de valeur ou d'erreur explicite.
 
-10. DOCUMENTATION OBLIGATOIRE
+11. DOCUMENTATION OBLIGATOIRE
 -----------------------------
 Chaque profil doit avoir un README.md contenant au minimum :
 1. Objectif et cas d'utilisation.
@@ -262,7 +300,7 @@ La documentation doit être mise à jour dans le même changement que les script
 lorsqu'un service, une dépendance, un port, un prérequis ou un comportement
 évolue.
 
-11. VÉRIFICATIONS AVANT VALIDATION
+12. VÉRIFICATIONS AVANT VALIDATION
 ---------------------------------
 Avant de considérer un profil comme terminé :
 - vérifier la syntaxe des scripts (notamment avec bash -n) ;
@@ -279,7 +317,7 @@ Quand un test réel n'est pas possible, le signaler clairement dans la
 documentation ou le compte rendu. Ne jamais prétendre qu'un test a réussi
 s'il n'a pas été exécuté.
 
-12. AJOUT ET MAINTENANCE D'UN PROFIL
+13. AJOUT ET MAINTENANCE D'UN PROFIL
 ------------------------------------
 Pour chaque nouveau profil :
 1. Vérifier qu'un profil existant ne couvre pas déjà le même besoin.
@@ -296,7 +334,7 @@ Pour chaque nouveau profil :
 Toute modification ultérieure doit préserver ces règles et mettre à jour
 les tests et la documentation concernés.
 
-13. PRINCIPES GÉNÉRAUX
+14. PRINCIPES GÉNÉRAUX
 ----------------------
 - Privilégier la simplicité, la lisibilité et la maintenance.
 - Préférer les paquets Debian ou les dépôts officiels des éditeurs.
