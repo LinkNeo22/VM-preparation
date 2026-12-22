@@ -14,7 +14,7 @@ Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne
 | divertissement-kavita | Mangas, BD et livres numériques | 5000 | Dossier de bibliothèques choisi à l'installation |
 | divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import Immich, accessible en écriture ; base PostgreSQL sur stockage local |
 
-Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich v4 avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
+Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich sur la branche de version majeure v4, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
 ## 2. Prérequis
 
@@ -56,7 +56,7 @@ Pendant l'installation, un chemin est demandé séparément pour chaque service 
 
 Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
-Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation et être sur un système de fichiers local. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
+Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
 
 ## 5. Installation et déploiement automatique
 
@@ -171,7 +171,9 @@ Cette vérification ne remplace pas un test depuis un autre appareil du LAN ni u
 ## 9. Sauvegarde et restauration
 
 Sauvegarder régulièrement :
-- les dossiers de configuration et métadonnées sous $DATA_DIR ;
+- les dossiers de configuration, cache et métadonnées sous $DATA_DIR ;
+- le dossier de base PostgreSQL indiqué par IMMICH_DB_DIR, avec une sauvegarde cohérente de la base Immich ;
+- le dossier d’import Immich indiqué par IMMICH_UPLOAD_DIR ;
 - le fichier $DATA_DIR/.env ;
 - le contenu des bibliothèques médias selon la politique de stockage ;
 - la configuration Portainer et son volume de données sur le serveur de gestion ;
