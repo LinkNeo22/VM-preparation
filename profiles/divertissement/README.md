@@ -1,6 +1,6 @@
 # Profil Divertissement
 
-Version 2.3.0 — profil multimédia Debian 12/13. Il prépare les données et déploie dans Portainer, via son API officielle, une stack Compose indépendante pour chaque service explicitement sélectionné. Chaque application reste visible, modifiable et redéployable depuis l'interface Web Portainer.
+Version 2.4.0 — profil multimédia Debian 12/13. Il prépare les données et déploie dans Portainer, via son API officielle, une stack Compose indépendante pour chaque service explicitement sélectionné. Chaque application reste visible, modifiable et redéployable depuis l'interface Web Portainer.
 
 Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita et Immich sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
 
@@ -19,16 +19,16 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 ## 2. Prérequis
 
 - Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les cinq services. Immich recommande au moins 6 Gio de RAM et 2 cœurs CPU (8 Gio et 4 cœurs conseillés).
-- Le socle profiles/standards/ est obligatoire. Si son marqueur de réussite est absent, install.sh lance automatiquement son menu avant toute préparation spécialisée ; choisir l'option 10 (Préparation complète). En mode non interactif, le socle doit avoir été terminé auparavant.
+- Le socle profiles/standards/ est obligatoire et lancé automatiquement avant le profil spécialisé si son marqueur est absent. Le script demande confirmation en mode interactif. En mode non interactif, ajouter --confirm-standards pour autoriser la mise à niveau Debian, l'installation des outils communs, l'activation des mises à jour automatiques et l'installation de Docker depuis les dépôts Debian si Docker est absent. Si Docker est déjà présent, il n'est pas réinstallé ni remplacé.
 - Docker Engine installé et daemon actif sur la VM cible.
 - Portainer Server opérationnel et joignable en HTTPS. Il peut être sur une autre VM.
 - Environnement Docker Portainer (Local, Agent ou Edge Agent Docker) correspondant à la VM sur laquelle le script est lancé. Le script compare le nom de l'hôte Docker au nom de la VM locale et refuse un mauvais endpoint.
 - Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
 - curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
-- Facultatif : une IPv4 LAN attribuée à la VM si l'on souhaite limiter l'écoute réseau à cette seule interface.
+- IPv4 LAN de la VM : recommandée pour limiter la publication des ports à cette interface. Si elle est omise, le script exige une confirmation explicite avant d'exposer les ports sur toutes les interfaces.
 - Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
-Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant toute modification. Si aucun Portainer Server n'existe, la VM de gestion doit d'abord être désignée et son installation/initialisation effectuée ; le profil ne peut pas choisir cette VM centrale à la place de l'administrateur et ne remplace jamais une instance existante.
+Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant tout déploiement. L'installation de Portainer Server sur une VM de gestion désignée et le provisionnement/attachement automatique d'un Agent distant restent le seul point non automatisé du profil : ils nécessitent de connaître la VM de gestion et la topologie réseau. Le profil ne choisit jamais cette VM à la place de l'administrateur et ne remplace jamais une instance existante.
 
 ## 3. Préparer Portainer
 
@@ -54,22 +54,22 @@ Pendant l'installation, un chemin est demandé séparément pour chaque service 
 | Immich — imports | Dossier de destination des photos et vidéos importées (écriture requise) | `/data` |
 | Immich — base | Dossier local pour PostgreSQL, idéalement SSD ; NFS/SMB interdits | `/var/lib/postgresql/data` |
 
-Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
+Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. Le serveur Immich utilise PUID:PGID configuré et le script vérifie cet accès en écriture. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
-Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
+La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (1000:1000 par défaut), dont les droits sont vérifiés avant le déploiement.
 
 ## 5. Installation et déploiement automatique
 
 Depuis la racine du dépôt :
 
-L'installateur demande les chemins de stockage pour chaque service choisi, puis l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande aussi éventuellement l'IPv4 locale à utiliser pour publier les services : laisser ce champ vide pour ne pas imposer d'adresse et écouter sur toutes les interfaces réseau.
+L'installateur demande la racine des configurations et données persistantes, les chemins de stockage des services sélectionnés, puis l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande ensuite l'IPv4 locale à utiliser pour publier les services. Si ce champ est laissé vide, il affiche un avertissement et demande une confirmation explicite avant de publier sur toutes les interfaces.
 
 ~~~bash
 cd profiles/divertissement
-sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita,immich
+sudo bash install.sh --data-dir "/chemin/que-tu-choisis" --services jellyfin,navidrome,audiobookshelf,kavita,immich
 ~~~
 
-Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Cette option est facultative ; laisser le champ vide publie les ports sur toutes les interfaces.
+Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Si le champ est vide, la publication sur toutes les interfaces n'est activée qu'après confirmation explicite ; en mode non interactif, utiliser --allow-all-interfaces pour donner cet accord.
 
 Pour un jeton conservé dans un fichier sécurisé :
 
@@ -88,8 +88,11 @@ Options disponibles :
 | --kavita-library-dir PATH | Dossier mangas, BD et livres numériques |
 | --immich-upload-dir PATH | Dossier photos/vidéos importées par Immich (écriture requise) |
 | --immich-db-dir PATH | Dossier local existant pour PostgreSQL Immich (pas de NFS/SMB) |
-| --data-dir PATH | Racine des configurations et données persistantes |
-| --bind IPv4 | Adresse LAN de cette VM (facultatif ; vide = toutes les interfaces) |
+| --data-dir PATH | Racine des configurations et données persistantes (obligatoire, à choisir) |
+| --confirm-create-data-dirs | Confirmer la création des répertoires applicatifs manquants en mode non interactif |
+| --confirm-standards | Autoriser l'exécution non interactive du socle Standards si nécessaire |
+| --allow-all-interfaces | Confirmer la publication sur toutes les interfaces si --bind est omis |
+| --bind IPv4 | Adresse LAN de cette VM ; sans cette option, une confirmation explicite est requise pour toutes les interfaces |
 | --portainer-url URL | URL HTTPS de Portainer Server |
 | --endpoint-id ID | Environnement Docker Portainer cible |
 | --api-key-file FILE | Fichier contenant le jeton API |
@@ -132,7 +135,7 @@ L'état de suivi (identifiants de stack et empreintes SHA-256, sans secrets) est
 Données persistantes :
 
 ~~~text
-/opt/homelab/divertissement/
+DATA_DIR/
 ├── .env
 ├── jellyfin/config/
 ├── jellyfin/cache/
@@ -145,9 +148,9 @@ Données persistantes :
 └── backups/portainer/
 ~~~
 
-Les dossiers de configuration sont créés pour les services sélectionnés et appartiennent à PUID:PGID (1000:1000 par défaut). Le profil ne fait aucun chown -R. Les médias sont montés en lecture seule. Vérifier que l'identité choisie peut lire les bibliothèques et écrire dans les dossiers persistants.
+Les dossiers de configuration manquants sont créés uniquement après confirmation et appartiennent à PUID:PGID (1000:1000 par défaut). Les dossiers existants ne sont ni déplacés, ni supprimés, ni réattribués à un autre propriétaire. Le profil ne fait aucun chown -R. Les bibliothèques sont montées en lecture seule. Le script teste les droits réels de PUID:PGID pour les bibliothèques et les données applicatives, de PUID:PGID pour le stockage d'import Immich, et de 999:999 pour la base PostgreSQL Immich.
 
-Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette interface. Si elle est vide, Docker écoute sur toutes les interfaces réseau : vérifier le pare-feu et l'isolation du LAN avant de poursuivre. Le script ne modifie pas le pare-feu. Autoriser uniquement les ports nécessaires depuis le LAN de confiance et ne pas créer de redirection Internet. L'accès distant doit passer par un VPN ou un reverse proxy HTTPS correctement sécurisé.
+Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette interface. Si elle est vide, Docker écoute sur toutes les interfaces réseau, mais uniquement après confirmation explicite ; vérifier le pare-feu et l'isolation du LAN avant de poursuivre. Le script ne modifie pas le pare-feu. Autoriser uniquement les ports nécessaires depuis le LAN de confiance et ne pas créer de redirection Internet. L'accès distant doit passer par un VPN ou un reverse proxy HTTPS correctement sécurisé.
 
 | Service | Adresse |
 |---|---|
@@ -217,7 +220,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 13. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- **Limite de conformité à la règle Portainer 8.1 :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Cette étape reste à intégrer au mécanisme d'infrastructure du dépôt avant de considérer la conformité complète aux règles de création des profils.
+- **Point restant à finaliser pour Portainer :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Il faut définir la VM centrale et la topologie réseau avant d'automatiser cette étape sans supposition.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
