@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.1.0"
+VERSION="2.2.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -9,13 +9,15 @@ JELLYFIN_MEDIA_DIR=""
 NAVIDROME_MUSIC_DIR=""
 AUDIOBOOKSHELF_LIBRARY_DIR=""
 KAVITA_LIBRARY_DIR=""
+IMMICH_UPLOAD_DIR=""
+IMMICH_DB_DIR=""
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
 PORTAINER_URL=""
 ENDPOINT_ID=""
 API_KEY_SOURCE=""
 CA_CERT=""
-SERVICES="jellyfin,navidrome,audiobookshelf,kavita"
+SERVICES="jellyfin,navidrome,audiobookshelf,kavita,immich"
 PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
@@ -28,11 +30,13 @@ usage() {
   cat <<'EOF'
 Profil Divertissement v2.1.0 — déploiement automatique via l'API Portainer.
 Usage: sudo bash install.sh [options]
-  --services LIST       jellyfin,navidrome,audiobookshelf,kavita (tous par défaut)
+  --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (tous par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
   --navidrome-music-dir PATH        Dossier musical de Navidrome
   --audiobookshelf-library-dir PATH Dossier bibliothèques d’Audiobookshelf
   --kavita-library-dir PATH         Dossier bibliothèques de Kavita
+  --immich-upload-dir PATH           Stockage photos/vidéos importées par Immich
+  --immich-db-dir PATH               Stockage local de la base PostgreSQL Immich (SSD)
   --data-dir PATH       Données persistantes
   --bind IPv4           IPv4 LAN de cette VM (facultatif ; vide = toutes interfaces)
   --portainer-url URL   URL HTTPS de Portainer Server
@@ -63,6 +67,8 @@ while (($#)); do
     --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
     --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
     --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
+    --immich-upload-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_UPLOAD_DIR="$2"; shift 2 ;;
+    --immich-db-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_DB_DIR="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --portainer-url) (($# >= 2)) || die "Valeur manquante"; PORTAINER_URL="$2"; shift 2 ;;
@@ -82,7 +88,7 @@ while (($#)); do
     *) die "Option inconnue : $1" ;;
   esac
 done
-[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
+[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$DATA_DIR" = /* ]] || die "DATA_DIR doit être un chemin absolu."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
@@ -107,6 +113,9 @@ for service in ${SERVICES//,/ }; do
     navidrome) [[ -n "$NAVIDROME_MUSIC_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier musical à monter dans Navidrome : " NAVIDROME_MUSIC_DIR ;;
     audiobookshelf) [[ -n "$AUDIOBOOKSHELF_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier livres audio et podcasts à monter dans Audiobookshelf : " AUDIOBOOKSHELF_LIBRARY_DIR ;;
     kavita) [[ -n "$KAVITA_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier mangas, BD et livres numériques à monter dans Kavita : " KAVITA_LIBRARY_DIR ;;
+    immich)
+      [[ -n "$IMMICH_UPLOAD_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier de stockage des photos et vidéos importées par Immich (écriture requise) : " IMMICH_UPLOAD_DIR
+      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR ;;
   esac
 done
 if (( DRY_RUN == 0 )); then
@@ -116,8 +125,17 @@ if (( DRY_RUN == 0 )); then
       navidrome) path="$NAVIDROME_MUSIC_DIR" ;;
       audiobookshelf) path="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
       kavita) path="$KAVITA_LIBRARY_DIR" ;;
+      immich) path="$IMMICH_UPLOAD_DIR"; db_path="$IMMICH_DB_DIR" ;;
     esac
     [[ "$path" = /* && -d "$path" ]] || die "Le chemin de stockage de $service doit être un dossier absolu existant : $path"
+    if [[ "$service" == "immich" ]]; then
+      [[ "$db_path" = /* ]] || die "IMMICH_DB_DIR doit être un chemin absolu."
+      [[ -d "$db_path" || -d "$(dirname "$db_path")" ]] || die "Le dossier parent de IMMICH_DB_DIR doit exister."
+      [[ -w "$path" ]] || die "Le stockage Immich doit être accessible en écriture : $path"
+      command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
+      db_fs="$(findmnt -n -o FSTYPE -T "$db_path" 2>/dev/null || true)"
+      [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
+    fi
   done
 fi
 if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
@@ -133,7 +151,7 @@ PORTAINER_URL="${PORTAINER_URL%/}"
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
   log "VM=$(hostname), liaison réseau=${BIND_ADDRESS:-toutes les interfaces}, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
-  log "Stockages : Jellyfin=$JELLYFIN_MEDIA_DIR ; Navidrome=$NAVIDROME_MUSIC_DIR ; Audiobookshelf=$AUDIOBOOKSHELF_LIBRARY_DIR ; Kavita=$KAVITA_LIBRARY_DIR"
+  log "Stockages : Jellyfin=$JELLYFIN_MEDIA_DIR ; Navidrome=$NAVIDROME_MUSIC_DIR ; Audiobookshelf=$AUDIOBOOKSHELF_LIBRARY_DIR ; Kavita=$KAVITA_LIBRARY_DIR ; Immich uploads=$IMMICH_UPLOAD_DIR ; Immich DB=$IMMICH_DB_DIR"
   log "Données persistantes=$DATA_DIR"
   for service in ${SERVICES//,/ }; do log "Stack à déployer : divertissement-$service"; done
   log "Aucune connexion API et aucune modification effectuées."
@@ -208,7 +226,7 @@ remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
 [[ -n "$remote_host" && "${remote_host,,}" == "$(hostname | tr '[:upper:]' '[:lower:]')" ]] || die "L'endpoint $ENDPOINT_ID ne correspond pas à cette VM. Hôte Portainer : ${remote_host:-inconnu} ; VM locale : $(hostname)."
 [[ "$(jq -r '.Swarm.LocalNodeState // "inactive"' <<< "$docker_info")" != "active" ]] || die "Le profil prend en charge Docker standalone, pas Swarm."
 for service in ${SERVICES//,/ }; do
-  case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; esac
+  case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; esac
   if ss -H -ltn "sport = :$port" | grep -q .; then
     if ! docker ps --format '{{.Names}}' | grep -Fxq "divertissement-$service"; then
       die "Le port TCP $port est déjà utilisé par un autre service. Résoudre le conflit avant le déploiement."
@@ -217,11 +235,13 @@ for service in ${SERVICES//,/ }; do
 done
 mem_kb="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 2097152 )); then log "AVERTISSEMENT : moins de 2 Gio de mémoire disponible ; vérifier les ressources de la VM."; fi
+if [[ "$SERVICES" == *immich* && "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 6291456 )); then log "AVERTISSEMENT : Immich recommande au moins 6 Gio de RAM (8 Gio conseillés)."; fi
 if [[ -d "$(dirname "$DATA_DIR")" ]]; then free_mb="$(df -Pm "$(dirname "$DATA_DIR")" | awk 'NR==2 {print $4}')"; else free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"; fi
 if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 10240 )); then log "AVERTISSEMENT : moins de 10 Gio libres sur le stockage des données."; fi
 args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
       --jellyfin-media-dir "$JELLYFIN_MEDIA_DIR" --navidrome-music-dir "$NAVIDROME_MUSIC_DIR"
       --audiobookshelf-library-dir "$AUDIOBOOKSHELF_LIBRARY_DIR" --kavita-library-dir "$KAVITA_LIBRARY_DIR"
+      --immich-upload-dir "$IMMICH_UPLOAD_DIR" --immich-db-dir "$IMMICH_DB_DIR"
       --data-dir "$DATA_DIR" --services "$SERVICES"
       --puid "$PUID" --pgid "$PGID" --tz "$TZ")
 [[ -n "$CA_CERT" ]] && args+=(--ca-cert "$CA_CERT")
