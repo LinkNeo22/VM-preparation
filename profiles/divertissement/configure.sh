@@ -11,6 +11,7 @@ AUDIOBOOKSHELF_LIBRARY_DIR=""
 KAVITA_LIBRARY_DIR=""
 IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
+IMMICH_EXTERNAL_LIBRARY_DIR=""
 IMMICH_DB_PASSWORD=""
 DATA_DIR=""
 BIND_ADDRESS=""
@@ -32,12 +33,13 @@ log() { echo "[INFO] $*"; }
 
 while (($#)); do
   case "$1" in
-    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; JELLYFIN_MEDIA_DIR="$2"; shift 2 ;;
-    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
-    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
-    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
+    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${JELLYFIN_MEDIA_DIR}" ]]; then JELLYFIN_MEDIA_DIR+=";$2"; else JELLYFIN_MEDIA_DIR="$2"; fi; shift 2 ;;
+    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${NAVIDROME_MUSIC_DIR}" ]]; then NAVIDROME_MUSIC_DIR+=";$2"; else NAVIDROME_MUSIC_DIR="$2"; fi; shift 2 ;;
+    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${AUDIOBOOKSHELF_LIBRARY_DIR}" ]]; then AUDIOBOOKSHELF_LIBRARY_DIR+=";$2"; else AUDIOBOOKSHELF_LIBRARY_DIR="$2"; fi; shift 2 ;;
+    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${KAVITA_LIBRARY_DIR}" ]]; then KAVITA_LIBRARY_DIR+=";$2"; else KAVITA_LIBRARY_DIR="$2"; fi; shift 2 ;;
     --immich-upload-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_UPLOAD_DIR="$2"; shift 2 ;;
     --immich-db-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_DB_DIR="$2"; shift 2 ;;
+    --immich-external-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$2"; else IMMICH_EXTERNAL_LIBRARY_DIR="$2"; fi; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -57,9 +59,13 @@ done
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 [[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./ -]+$ ]] || die "DATA_DIR doit être choisi et être un chemin absolu avec des caractères simples."
 path_regex='^/[A-Za-z0-9_./ -]+$'
-for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR; do
+for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR; do
   value="${!key}"
-  [[ -z "$value" || "$value" =~ $path_regex ]] || die "$key doit être un chemin absolu (lettres, chiffres, /, _, ., - et espaces)."
+  [[ -z "$value" ]] && continue
+  IFS=';' read -r -a path_list <<< "$value"
+  for library_path in "${path_list[@]}"; do
+    [[ "$library_path" =~ $path_regex ]] || die "$key contient un chemin invalide : $library_path"
+  done
 done
 [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
 PORTAINER_URL="${PORTAINER_URL%/}"
