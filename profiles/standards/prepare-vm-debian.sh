@@ -382,7 +382,7 @@ docker_start_and_verify() {
 }
 
 ensure_docker_compose_plugin() {
-    local compose_version architecture asset_arch url temporary_dir checksum expected plugin_dir
+    local compose_version asset_arch expected url temporary_dir plugin_dir
     if compose_version="$(docker compose version --short 2>/dev/null)" &&
        [[ "$compose_version" =~ ^v?([2-9]|[1-9][0-9])[.][0-9] ]]; then
         info "Docker Compose CLI plugin déjà disponible : $compose_version."
@@ -390,8 +390,14 @@ ensure_docker_compose_plugin() {
     fi
 
     case "$(dpkg --print-architecture)" in
-        amd64) asset_arch="x86_64" ;;
-        arm64) asset_arch="aarch64" ;;
+        amd64)
+            asset_arch="x86_64"
+            expected="cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359"
+            ;;
+        arm64)
+            asset_arch="aarch64"
+            expected="e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce"
+            ;;
         *)
             error "Docker Compose plugin épinglé non pris en charge pour cette architecture."
             return 1
@@ -401,16 +407,13 @@ ensure_docker_compose_plugin() {
     command -v curl >/dev/null 2>&1 || apt-get install -y curl ca-certificates
     temporary_dir="$(mktemp -d)"
     url="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-${asset_arch}"
-    if ! curl -fsSL --retry 3 "$url" -o "$temporary_dir/docker-compose" ||
-       ! curl -fsSL --retry 3 "$url.sha256" -o "$temporary_dir/checksum"; then
+    if ! curl -fsSL --retry 3 "$url" -o "$temporary_dir/docker-compose"; then
         rm -rf "$temporary_dir"
         error "Téléchargement de Docker Compose plugin v5.8.1 impossible."
         return 1
     fi
 
-    expected="$(awk 'NR == 1 {print $1}' "$temporary_dir/checksum")"
-    if [[ ! "$expected" =~ ^[A-Fa-f0-9]{64}$ ]] ||
-       ! printf '%s  %s\n' "$expected" "$temporary_dir/docker-compose" | sha256sum -c -; then
+    if ! printf '%s  %s\n' "$expected" "$temporary_dir/docker-compose" | sha256sum -c -; then
         rm -rf "$temporary_dir"
         error "La vérification SHA-256 de Docker Compose plugin a échoué."
         return 1
