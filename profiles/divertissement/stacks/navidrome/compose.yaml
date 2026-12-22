@@ -12,5 +12,7 @@ services:
       - ${DATA_DIR:-/opt/homelab/divertissement}/navidrome:/data
       - ${MEDIA_DIR:-/srv/media}/Musique:/music:ro
     ports:
-      - "${BIND_ADDRESS:?BIND_ADDRESS est obligatoire}:4533:4533"
+      - target: 4533
+        published: "4533"
+        host_ip: "${BIND_ADDRESS:-}"
     restart: unless-stopped
