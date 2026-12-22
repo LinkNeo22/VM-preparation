@@ -238,6 +238,14 @@ done
 mem_kb="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 2097152 )); then log "AVERTISSEMENT : moins de 2 Gio de mémoire disponible ; vérifier les ressources de la VM."; fi
 if [[ "$SERVICES" == *immich* && "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 6291456 )); then log "AVERTISSEMENT : Immich recommande au moins 6 Gio de RAM (8 Gio conseillés)."; fi
+if [[ "$SERVICES" == *immich* ]]; then
+  cpu_count="$(nproc)"
+  if (( cpu_count < 2 )); then
+    log "AVERTISSEMENT : Immich recommande au moins 2 cœurs CPU ; 4 cœurs sont conseillés."
+  elif (( cpu_count < 4 )); then
+    log "AVERTISSEMENT : Immich fonctionnera avec $cpu_count cœurs, mais 4 cœurs sont conseillés."
+  fi
+fi
 if [[ -d "$(dirname "$DATA_DIR")" ]]; then free_mb="$(df -Pm "$(dirname "$DATA_DIR")" | awk 'NR==2 {print $4}')"; else free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"; fi
 if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 10240 )); then log "AVERTISSEMENT : moins de 10 Gio libres sur le stockage des données."; fi
 args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
