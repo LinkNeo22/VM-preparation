@@ -12,7 +12,7 @@ KAVITA_LIBRARY_DIR=""
 IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
 IMMICH_DB_PASSWORD=""
-DATA_DIR="/opt/homelab/divertissement"
+DATA_DIR=""
 BIND_ADDRESS=""
 PORTAINER_URL=""
 ENDPOINT_ID=""
@@ -22,6 +22,7 @@ PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
 FORCE_CONFIG=0
+CONFIRM_CREATE_DATA_DIRS=0
 
 usage() {
   echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--jellyfin-media-dir PATH] [--navidrome-music-dir PATH] [--audiobookshelf-library-dir PATH] [--kavita-library-dir PATH] [--immich-upload-dir PATH] [--immich-db-dir PATH] [options]"
@@ -47,13 +48,14 @@ while (($#)); do
     --pgid) (($# >= 2)) || die "Valeur manquante"; PGID="$2"; shift 2 ;;
     --tz) (($# >= 2)) || die "Valeur manquante"; TZ="$2"; shift 2 ;;
     --force-config) FORCE_CONFIG=1; shift ;;
+    --confirm-create-data-dirs) CONFIRM_CREATE_DATA_DIRS=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
 
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
-[[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "DATA_DIR doit être absolu et ne contenir que des caractères simples."
+[[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./ -]+$ ]] || die "DATA_DIR doit être choisi et être un chemin absolu avec des caractères simples."
 path_regex='^/[A-Za-z0-9_./ -]+$'
 for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR; do
   value="${!key}"
@@ -67,6 +69,32 @@ PORTAINER_URL="${PORTAINER_URL%/}"
 [[ "$TZ" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "Fuseau horaire invalide."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
 command -v python3 >/dev/null 2>&1 || die "python3 est requis."
+check_directory_access() {
+  local uid="$1" gid="$2" mode="$3" path="$4" label="$5"
+  python3 - "$uid" "$gid" "$mode" "$path" "$label" <<'PY'
+import os, sys
+uid, gid, mode = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+path, label = sys.argv[4], sys.argv[5]
+pid = os.fork()
+if pid == 0:
+    try:
+        os.setgroups([])
+        os.setgid(gid)
+        os.setuid(uid)
+        required = os.R_OK | os.X_OK
+        if mode == "write":
+            required |= os.W_OK
+        if not os.access(path, required):
+            raise PermissionError(f"{path} n'est pas accessible en mode {mode} pour UID:GID {uid}:{gid}")
+        os._exit(0)
+    except Exception as exc:
+        print(f"Permissions insuffisantes pour {label} : {exc}", file=sys.stderr)
+        os._exit(1)
+_, status = os.waitpid(pid, 0)
+if status != 0:
+    raise SystemExit(1)
+PY
+}
 
 for service in ${SERVICES//,/ }; do
   case "$service" in
@@ -78,30 +106,13 @@ for service in ${SERVICES//,/ }; do
   esac
   [[ -n "$value" && -d "$value" ]] || die "Le stockage de $service est absent ou non monté : $value"
   if [[ "$service" != "immich" ]]; then
-    python3 - "$PUID" "$PGID" "$value" "$service" <<'PY'
-import os, sys
-uid, gid = int(sys.argv[1]), int(sys.argv[2])
-path, service = sys.argv[3], sys.argv[4]
-pid = os.fork()
-if pid == 0:
-    try:
-        os.setgroups([])
-        os.setgid(gid)
-        os.setuid(uid)
-        if not os.access(path, os.R_OK | os.X_OK):
-            raise PermissionError(path)
-        os._exit(0)
-    except Exception as exc:
-        print(f"Permissions insuffisantes pour {service} avec UID:GID {uid}:{gid} : {exc}", file=sys.stderr)
-        os._exit(1)
-_, status = os.waitpid(pid, 0)
-if status != 0:
-    raise SystemExit(1)
-PY
+    check_directory_access "$PUID" "$PGID" read "$value" "$service"
+  else
+    check_directory_access "$PUID" "$PGID" write "$value" "stockage d'import Immich"
   fi
   if [[ "$service" == "immich" ]]; then
     [[ -n "$db_value" && -d "$db_value" ]] || die "Le dossier de base PostgreSQL Immich doit exister : $db_value"
-    [[ -w "$value" ]] || die "Le stockage photos Immich doit être accessible en écriture : $value"
+    check_directory_access 999 999 write "$db_value" "base PostgreSQL Immich (UID:GID 999:999)"
     command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
     db_fs="$(findmnt -n -o FSTYPE -T "$db_value" 2>/dev/null || true)"
     [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
@@ -143,7 +154,7 @@ fi
 if [[ -n "$IMMICH_DB_PASSWORD" ]]; then
   [[ "$IMMICH_DB_PASSWORD" =~ ^[A-Za-z0-9]{32,}$ ]] || die "Le secret PostgreSQL Immich existant est invalide."
 fi
-env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nDATA_DIR=%s\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
+env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nDATA_DIR="%s"\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
 if [[ -n "$IMMICH_DB_PASSWORD" ]]; then
   env_content+="IMMICH_UPLOAD_DIR=\"$IMMICH_UPLOAD_DIR\"
 IMMICH_DB_DIR=\"$IMMICH_DB_DIR\"
@@ -209,9 +220,11 @@ write_file() {
 }
 
 install -d -m 0700 "$PROFILE_STATE_DIR"
-install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
+dirs_to_create=()
+[[ -d "$DATA_DIR" ]] || dirs_to_create+=("$DATA_DIR")
+[[ -d "$DATA_DIR/stacks" ]] || dirs_to_create+=("$DATA_DIR/stacks")
 for service in ${SERVICES//,/ }; do
-  install -d -m 0750 "$DATA_DIR/stacks/$service"
+  [[ -d "$DATA_DIR/stacks/$service" ]] || dirs_to_create+=("$DATA_DIR/stacks/$service")
   case "$service" in
     jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
     navidrome) dirs=("$DATA_DIR/navidrome") ;;
@@ -219,7 +232,44 @@ for service in ${SERVICES//,/ }; do
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
   esac
-  for dir in "${dirs[@]}"; do install -d -m 0750 -o "$PUID" -g "$PGID" "$dir"; done
+  for dir in "${dirs[@]}"; do [[ -d "$dir" ]] || dirs_to_create+=("$dir"); done
+done
+if (("${#dirs_to_create[@]}" > 0)); then
+  printf '[INFO] Répertoires qui seront créés :\n'
+  printf '  - %s\n' "${dirs_to_create[@]}"
+  if (( CONFIRM_CREATE_DATA_DIRS == 0 )); then
+    if [[ -t 0 ]]; then
+      read -r -p "Autoriser leur création sans modifier les dossiers existants ? [o/N] " answer
+      [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Création des répertoires annulée."
+    else
+      die "Des répertoires persistants manquent. Ajouter --confirm-create-data-dirs après vérification."
+    fi
+  fi
+fi
+[[ -d "$DATA_DIR" ]] || install -d -m 0750 "$DATA_DIR"
+[[ -d "$DATA_DIR/stacks" ]] || install -d -m 0750 "$DATA_DIR/stacks"
+for service in ${SERVICES//,/ }; do
+  [[ -d "$DATA_DIR/stacks/$service" ]] || install -d -m 0750 "$DATA_DIR/stacks/$service"
+  case "$service" in
+    jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
+    navidrome) dirs=("$DATA_DIR/navidrome") ;;
+    audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
+    kavita) dirs=("$DATA_DIR/kavita") ;;
+    immich) dirs=("$DATA_DIR/immich/cache") ;;
+  esac
+  for dir in "${dirs[@]}"; do
+    if [[ ! -d "$dir" ]]; then install -d -m 0750 -o "$PUID" -g "$PGID" "$dir"; fi
+  done
+done
+for service in ${SERVICES//,/ }; do
+  case "$service" in
+    jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
+    navidrome) dirs=("$DATA_DIR/navidrome") ;;
+    audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
+    kavita) dirs=("$DATA_DIR/kavita") ;;
+    immich) dirs=("$DATA_DIR/immich/cache") ;;
+  esac
+  for dir in "${dirs[@]}"; do check_directory_access "$PUID" "$PGID" write "$dir" "$service données persistantes"; done
 done
 
 write_file "$DATA_DIR/.env" "$env_content" "$env_mode" "$FORCE_CONFIG"
@@ -238,5 +288,5 @@ for service in ${SERVICES//,/ }; do
   fi
 done
 write_file "$CONFIG_FILE" "$config_content" 0600 "$FORCE_CONFIG"
-chmod 0750 "$PROFILE_STATE_DIR" "$DATA_DIR"
+chmod 0750 "$PROFILE_STATE_DIR"
 log "Préparation locale terminée. Aucun conteneur n'a été créé ou supprimé."
