@@ -115,7 +115,7 @@ for service in ${SERVICES//,/ }; do
     kavita) [[ -n "$KAVITA_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier mangas, BD et livres numériques à monter dans Kavita : " KAVITA_LIBRARY_DIR ;;
     immich)
       [[ -n "$IMMICH_UPLOAD_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier de stockage des photos et vidéos importées par Immich (écriture requise) : " IMMICH_UPLOAD_DIR
-      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR ;;
+      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD existant pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR ;;
   esac
 done
 if (( DRY_RUN == 0 )); then
