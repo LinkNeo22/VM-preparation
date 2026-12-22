@@ -158,26 +158,25 @@ L'objectif est que les services soient automatiquement déployés dans
 Portainer par les scripts du profil, puis restent administrables depuis
 son interface Web.
 
-7.1. Installation et rattachement de Portainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Détecter si Docker et Portainer sont déjà présents avant toute installation.
-- Si aucune instance de gestion n'est disponible, installer automatiquement
-  Portainer Server sur la VM désignée comme serveur de gestion, après
-  validation des prérequis et des paramètres nécessaires.
-- Sur la VM qui héberge Portainer Server, privilégier l'environnement local
-  Docker connecté par le socket Docker lorsque cela convient ; un Agent
-  local n'est pas obligatoire dans ce cas.
-- Pour chaque autre VM Docker à administrer, installer automatiquement
-  l'agent Portainer approprié et rattacher/enregistrer cet environnement
-  dans Portainer lorsque les informations d'accès nécessaires sont fournies.
-- Choisir entre Agent classique et Edge Agent selon la topologie réseau :
-  Agent classique lorsque le serveur Portainer peut joindre directement
-  l'agent sur le réseau local ; Edge Agent lorsque le modèle de connexion
-  sortante est plus adapté. Documenter le choix et les ports requis.
+7.1. Profil dédié à l'infrastructure Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- L'installation et la gestion de Portainer Server ainsi que des Agents
+  relèvent d'un profil spécialisé dédié à l'infrastructure Portainer.
+- Ce profil dédié identifie le rôle de la VM (serveur de gestion ou VM gérée),
+  détecte les installations existantes et demande les paramètres nécessaires.
+- Sur la VM de gestion, privilégier l'environnement Docker local connecté
+  par le socket lorsque cela convient ; un Agent local n'est pas obligatoire.
+- Pour les autres VM, choisir Agent classique ou Edge Agent selon la topologie
+  réseau, installer ou mettre à jour l'Agent après validation et rattacher
+  l'environnement à Portainer Server.
 - Ne jamais écraser une installation Portainer existante, remplacer ses
   données persistantes ou réinitialiser ses identifiants sans confirmation.
 - Préserver les données de Portainer dans un volume persistant et documenter
   sa sauvegarde et sa restauration.
+- Les profils applicatifs (Divertissement, etc.) ne gèrent pas le cycle de vie
+  de Portainer Server ou des Agents. Ils vérifient seulement que le serveur
+  central et l'endpoint de leur VM sont accessibles, puis utilisent l'API
+  Portainer pour déployer leurs propres stacks.
 
 7.2. Déploiement automatique des stacks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
