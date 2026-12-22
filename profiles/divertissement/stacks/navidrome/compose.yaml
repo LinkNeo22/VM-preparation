@@ -9,7 +9,7 @@ services:
       ND_DATAFOLDER: /data
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${DATA_DIR:-/opt/homelab/divertissement}/navidrome:/data
+      - ${DATA_DIR:?DATA_DIR must be set}/navidrome:/data
       - type: bind
         source: ${NAVIDROME_MUSIC_DIR:?NAVIDROME_MUSIC_DIR must be set}
         target: /music
