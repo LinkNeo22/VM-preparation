@@ -8,9 +8,10 @@ services:
       TZ: ${TZ:-Europe/Paris}
     volumes:
       - ${DATA_DIR:-/opt/homelab/divertissement}/kavita:/kavita/config
-      - ${MEDIA_DIR:-/srv/media}/Mangas:/manga:ro
-      - ${MEDIA_DIR:-/srv/media}/BD:/comics:ro
-      - ${MEDIA_DIR:-/srv/media}/Livres-numeriques:/books:ro
+      - type: bind
+        source: ${KAVITA_LIBRARY_DIR:?KAVITA_LIBRARY_DIR must be set}
+        target: /library
+        read_only: true
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}5000:5000"
     restart: unless-stopped
