@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.0.0"
+VERSION="2.0.1"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -80,6 +80,7 @@ if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
   read -r -p "IPv4 locale à utiliser pour publier les services (laisser vide pour toutes les interfaces) : " BIND_ADDRESS
 fi
 if [[ -n "$BIND_ADDRESS" ]]; then
+  command -v ip >/dev/null 2>&1 || die "iproute2 est requis pour vérifier l’adresse fournie."
   python3 - "$BIND_ADDRESS" <<'PY'
 import ipaddress, sys
 try:
