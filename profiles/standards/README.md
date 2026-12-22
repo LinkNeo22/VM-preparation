@@ -4,7 +4,7 @@ Ce dossier regroupe les scripts communs de préparation d'une VM Debian, indépe
 
 ## Script actuel
 
-- `prepare-vm-debian.sh` : copie de référence du script générique de préparation (Debian 12 et 13).
+- `prepare-vm-debian.sh` : implémentation canonique du socle commun de préparation (Debian 12 et 13).
 
 Il prépare le système, les outils essentiels, Docker en option, Portainer Agent, les montages NFS et QEMU Guest Agent. Il ne déploie pas les applications propres aux profils métier.
 
