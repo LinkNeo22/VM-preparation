@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="prepare-vm-debian.sh"
-SCRIPT_VERSION="2.0.0"
+SCRIPT_VERSION="2.0.1"
 CHECK_ONLY=0
 LOG_FILE="/var/log/prepare-vm-debian.log"
 CONFIG_DIR="/etc/prepare-vm-debian"
@@ -304,10 +304,10 @@ configure_automatic_updates() {
     apt-get update
     apt-get install -y unattended-upgrades
 
-    # Sauvegarde les réglages APT déjà présents avant de les remplacer.
+    # Les fichiers sont dédiés au script : les réglages globaux Debian restent intacts.
     for config_file in \
         /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades \
-        /etc/apt/apt.conf.d/20auto-upgrades; do
+        /etc/apt/apt.conf.d/99prepare-vm-periodic; do
         if [[ -f "$config_file" && ! -f "${config_file}.prepare-vm.bak" ]]; then
             cp -a "$config_file" "${config_file}.prepare-vm.bak"
         fi
@@ -316,7 +316,6 @@ configure_automatic_updates() {
     cat > /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades <<EOF_UPGRADES
 // Configuration créée par $SCRIPT_NAME
 // Mises à jour de la version Debian installée : base, updates et sécurité.
-// Les identifiants origin/label suivent les métadonnées des dépôts Debian.
 #clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
     "origin=Debian,codename=${DEBIAN_CODENAME},label=Debian";
@@ -328,15 +327,22 @@ Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Remove-Unused-Dependencies "false";
 EOF_UPGRADES
 
-    cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF_PERIODIC'
+    cat > /etc/apt/apt.conf.d/99prepare-vm-periodic <<'EOF_PERIODIC'
+# Configuration créée par prepare-vm-debian.sh.
+# Fichier dédié : ne remplace pas /etc/apt/apt.conf.d/20auto-upgrades.
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Download-Upgradeable-Packages "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF_PERIODIC
 
+    chmod 644 \
+        /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades \
+        /etc/apt/apt.conf.d/99prepare-vm-periodic
+
     systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
     success "Mises à jour automatiques activées pour les dépôts Debian configurés."
+    info "Les paramètres globaux 20auto-upgrades ont été conservés."
     info "Aucun redémarrage automatique n'est autorisé. Consulte /var/log/unattended-upgrades/ pour les journaux."
 }
 
@@ -438,12 +444,25 @@ install_docker_official() {
 
     if ((${#conflicting_packages[@]} > 0)); then
         warn "Paquets en conflit détectés : ${conflicting_packages[*]}"
-        warn "APT devra les retirer avant d'installer Docker CE."
-        if ! ask_yes_no "Confirmer le remplacement du moteur Debian/tiers par Docker CE ?" "n"; then
-            info "Installation Docker officielle annulée ; le moteur existant est conservé."
+        remove_conflicts=1
+    fi
+
+    # Simule la transaction APT et présente les suppressions avant toute modification.
+    if [[ "$remove_conflicts" -eq 1 ]]; then
+        local removal_plan
+        if ! removal_plan="$(apt-get -s remove "${conflicting_packages[@]}")"; then
+            error "Impossible de simuler le retrait des paquets incompatibles ; aucun paquet n'a été supprimé."
+            return 1
+        fi
+        echo
+        warn "Plan APT simulé (lignes de suppression/installation) :"
+        printf '%s\n' "$removal_plan" | awk '/^(Remv|Inst|Conf) / {print}'
+        warn "Le remplacement peut interrompre les conteneurs pendant le changement de moteur."
+        warn "Les données /var/lib/docker ne sont pas supprimées par ce script."
+        if ! ask_yes_no "Confirmer cette transaction APT et installer Docker CE ?" "n"; then
+            info "Installation Docker officielle annulée ; aucun paquet en conflit n'a été retiré."
             return 0
         fi
-        remove_conflicts=1
     fi
 
     install -d -m 0755 /etc/apt/keyrings
@@ -484,10 +503,8 @@ EOF_DOCKER_SOURCE
         fi
     done
 
-    # À ce stade, le dépôt et les paquets requis sont vérifiés : le remplacement
-    # du moteur existant peut être effectué en toute connaissance de cause.
+    # Les paquets requis sont désormais disponibles ; l'ancienne pile peut être retirée.
     if [[ "$remove_conflicts" -eq 1 ]]; then
-        warn "Retrait des paquets incompatibles. Les données /var/lib/docker ne sont pas supprimées."
         apt-get remove -y "${conflicting_packages[@]}"
     fi
 
@@ -548,21 +565,37 @@ install_portainer_agent() {
         error "La commande ip est absente ; installe iproute2 avant Portainer Agent."
         return 1
     fi
-    agent_bind_address="$(ip -o -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)"
-    agent_bind_address="${agent_bind_address:-0.0.0.0}"
-    local requested_bind_address
-    read -r -p "Adresse IPv4 d'écoute de l'Agent [${agent_bind_address}] (0.0.0.0 = toutes) : " requested_bind_address || true
-    agent_bind_address="${requested_bind_address:-$agent_bind_address}"
-    if [[ "$agent_bind_address" != "0.0.0.0" ]]; then
-        if ! command -v ip >/dev/null 2>&1; then
-            error "La commande ip est absente ; installe iproute2 avant de limiter l'écoute de l'Agent."
-            return 1
+
+    local detected_bind_address requested_bind_address
+    detected_bind_address="$(ip -o -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)"
+    while true; do
+        if [[ -n "$detected_bind_address" ]]; then
+            read -r -p "Adresse IPv4 d'écoute de l'Agent [${detected_bind_address}] (0.0.0.0 = toutes) : " requested_bind_address || return 1
+            agent_bind_address="${requested_bind_address:-$detected_bind_address}"
+        else
+            warn "Aucune adresse IPv4 de route par défaut n'a été détectée."
+            read -r -p "Saisis une adresse IPv4 locale pour Portainer Agent (0.0.0.0 = toutes) : " agent_bind_address || return 1
+            if [[ -z "$agent_bind_address" ]]; then
+                warn "Une adresse est nécessaire ; aucune écoute n'a été configurée."
+                continue
+            fi
         fi
-        if ! ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
-            error "L'adresse $agent_bind_address n'est pas configurée sur cette VM."
-            return 1
+
+        if [[ "$agent_bind_address" == "0.0.0.0" ]]; then
+            warn "0.0.0.0 publie le port 9001 sur toutes les interfaces réseau."
+            if ask_yes_no "Confirmer explicitement l'écoute sur toutes les interfaces ?" "n"; then
+                break
+            fi
+            detected_bind_address=""
+            continue
         fi
-    fi
+
+        if ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
+            break
+        fi
+        warn "L'adresse $agent_bind_address n'est pas configurée sur cette VM. Essaie une IP LAN ou Tailscale locale."
+        detected_bind_address=""
+    done
 
     agent_secret=""
     if ask_yes_no "Le Portainer Server utilise-t-il AGENT_SECRET ?" "n"; then
@@ -667,18 +700,65 @@ refresh_docker_nfs_dependency() {
     systemctl daemon-reload
 }
 
+restore_previous_nfs_mount() {
+    local mountpoint="$1"
+    local mode="$2"
+    local automount_unit
+    automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
+
+    systemctl daemon-reload || true
+    if [[ "$mode" == "automount" ]]; then
+        if ! systemctl start "$automount_unit"; then
+            warn "L'ancienne configuration est restaurée, mais l'automontage $automount_unit n'a pas pu être réactivé."
+        fi
+    elif [[ "$mode" == "boot" ]]; then
+        timeout 35s mount "$mountpoint" || warn "L'ancienne configuration est restaurée, mais le partage $mountpoint n'a pas pu être remonté immédiatement."
+    fi
+}
+
+write_nfs_state_entry() {
+    local mountpoint="$1"
+    local source="$2"
+    local docker_used="$3"
+    local managed="$4"
+    local mode="$5"
+    local state_tmp state_backup
+
+    state_tmp="$(mktemp "${NFS_STATE_FILE}.XXXXXX")"
+    state_backup="$(mktemp "${NFS_STATE_FILE}.backup.XXXXXX")"
+    if ! cp -a "$NFS_STATE_FILE" "$state_backup"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible de sauvegarder l'état NFS."
+        return 1
+    fi
+    if ! awk -F '\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible de préparer l'état NFS."
+        return 1
+    fi
+
+    printf '%s\t%s\t%s\t%s\t%s\n' "$mountpoint" "$source" "$docker_used" "$managed" "$mode" >> "$state_tmp"
+    chmod --reference="$NFS_STATE_FILE" "$state_tmp"
+
+    if ! mv -f "$state_tmp" "$NFS_STATE_FILE"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible d'enregistrer l'état NFS."
+        return 1
+    fi
+    if ! refresh_docker_nfs_dependency; then
+        cp -a "$state_backup" "$NFS_STATE_FILE"
+        refresh_docker_nfs_dependency || true
+        rm -f "$state_backup"
+        error "Impossible de recharger systemd ; l'ancien état NFS a été restauré."
+        return 1
+    fi
+
+    rm -f "$state_backup"
+}
+
 state_get_mount() {
     local mountpoint="$1"
     awk -F '\t' -v mp="$mountpoint" '$1 == mp { print $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$NFS_STATE_FILE" 2>/dev/null || true
-}
-
-state_remove_mount() {
-    local mountpoint="$1"
-    local tmp
-    tmp="$(mktemp)"
-    awk -F '\t' -v mp="$mountpoint" 'BEGIN{OFS="\t"} $1 != mp { print }' "$NFS_STATE_FILE" > "$tmp"
-    cat "$tmp" > "$NFS_STATE_FILE"
-    rm -f "$tmp"
 }
 
 add_nfs_share() {
@@ -688,7 +768,8 @@ add_nfs_share() {
     local mode="$4"
     local docker_used="$5"
     local source old_state old_source old_docker old_managed old_mode existing_line
-    local mount_unit automount_unit tmp
+    local mount_unit automount_unit tmp fstab_tmp state_tmp state_backup fstab_backup
+    local replace_existing=0 mounted_source
 
     source="${server}:${export_path}"
 
@@ -758,11 +839,9 @@ add_nfs_share() {
 
         if [[ "$old_managed" != "yes" ]]; then
             if [[ "$old_source" == "$source" && "$old_mode" == "$mode" ]]; then
-                tmp="$(mktemp)"
-                awk -F '\t' -v mp="$mountpoint" -v docker="$docker_used" 'BEGIN{OFS="\t"} $1 == mp {$3=docker} {print}' "$NFS_STATE_FILE" > "$tmp"
-                cat "$tmp" > "$NFS_STATE_FILE"
-                rm -f "$tmp"
-                refresh_docker_nfs_dependency
+                if ! write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"; then
+                    return 1
+                fi
                 success "Le partage NFS existant est conservé ; son utilisation par Docker a été mise à jour."
                 return 0
             fi
@@ -776,16 +855,16 @@ add_nfs_share() {
             return 0
         fi
 
-        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
         mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
         automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
-        systemctl stop "$automount_unit" 2>/dev/null || true
-        systemctl stop "$mount_unit" 2>/dev/null || true
-        tmp="$(mktemp)"
-        awk -v src="$old_source" -v mp="$mountpoint" 'BEGIN{removed=0} { if (!removed && $1==src && $2==mp && $3=="nfs") {removed=1; next} print }' /etc/fstab > "$tmp"
-        cat "$tmp" > /etc/fstab
-        rm -f "$tmp"
-        state_remove_mount "$mountpoint"
+        if mountpoint -q "$mountpoint"; then
+            mounted_source="$(findmnt -n -o SOURCE --mountpoint "$mountpoint" 2>/dev/null || true)"
+            if [[ "$mounted_source" != "$old_source" ]]; then
+                error "Le point $mountpoint est monté depuis '$mounted_source', pas depuis le partage géré '$old_source'. Aucun démontage automatique n'a été effectué."
+                return 1
+            fi
+        fi
+        replace_existing=1
     else
         existing_line="$(awk -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $2==mp {print; exit}' /etc/fstab)"
         if [[ -n "$existing_line" ]]; then
@@ -797,12 +876,12 @@ add_nfs_share() {
                 return 1
             fi
             info "Le même partage existe déjà dans /etc/fstab ; le script ne modifie pas cette entrée."
-            printf '%s\t%s\t%s\tno\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
-            refresh_docker_nfs_dependency
+            if ! write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"; then
+                return 1
+            fi
             return 0
         fi
 
-        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
     fi
 
     local options
@@ -812,11 +891,107 @@ add_nfs_share() {
         options="defaults,_netdev,nofail,x-systemd.mount-timeout=30s"
     fi
 
-    printf '%s\t%s\t%s\tyes\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
-    printf '%s %s nfs %s 0 0\n' "$source" "$mountpoint" "$options" >> /etc/fstab
+    # Prépare les deux fichiers en parallèle. Aucune modification n'est appliquée
+    # tant que findmnt n'a pas validé la nouvelle table des systèmes de fichiers.
+    fstab_tmp="$(mktemp /etc/fstab.prepare-vm.XXXXXX)"
+    state_tmp="$(mktemp "${NFS_STATE_FILE}.XXXXXX")"
+    state_backup="$(mktemp "${NFS_STATE_FILE}.backup.XXXXXX")"
+    fstab_backup="$(mktemp /etc/fstab.prepare-vm-backup.XXXXXX)"
 
-    systemctl daemon-reload
-    refresh_docker_nfs_dependency
+    if ! cp -a "$NFS_STATE_FILE" "$state_backup" || ! cp -a /etc/fstab "$fstab_backup"; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de sauvegarder les fichiers de configuration NFS. Aucun changement appliqué."
+        return 1
+    fi
+
+    if [[ "$replace_existing" -eq 1 ]]; then
+        if ! awk -v src="$old_source" -v mp="$mountpoint" 'BEGIN{removed=0} { if (!removed && $1==src && $2==mp && $3=="nfs") {removed=1; next} print } END{if (!removed) exit 1}' /etc/fstab > "$fstab_tmp"; then
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Impossible d'identifier exactement l'ancienne entrée NFS dans /etc/fstab."
+            return 1
+        fi
+    else
+        if ! cat /etc/fstab > "$fstab_tmp"; then
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Impossible de préparer /etc/fstab."
+            return 1
+        fi
+    fi
+
+    if ! awk -F '\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de préparer le fichier d'état NFS."
+        return 1
+    fi
+
+    printf '%s %s nfs %s 0 0\n' "$source" "$mountpoint" "$options" >> "$fstab_tmp"
+    printf '%s\t%s\t%s\tyes\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$state_tmp"
+
+    if ! findmnt --verify --tab-file "$fstab_tmp" >/dev/null 2>&1; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "La nouvelle configuration /etc/fstab est invalide. Aucun changement appliqué."
+        return 1
+    fi
+
+    chmod --reference=/etc/fstab "$fstab_tmp"
+    chmod --reference="$NFS_STATE_FILE" "$state_tmp"
+
+    # Le montage existant n'est arrêté qu'après validation complète de la nouvelle
+    # table. En cas d'échec, la configuration et l'automontage précédents reviennent.
+    if [[ "$replace_existing" -eq 1 ]]; then
+        if systemctl is-active --quiet "$automount_unit"; then
+            if ! systemctl stop "$automount_unit"; then
+                restore_previous_nfs_mount "$mountpoint" "$old_mode"
+                rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+                error "Impossible d'arrêter l'ancien automontage ; l'ancienne configuration est conservée."
+                return 1
+            fi
+        fi
+        if systemctl is-active --quiet "$mount_unit"; then
+            if ! systemctl stop "$mount_unit"; then
+                restore_previous_nfs_mount "$mountpoint" "$old_mode"
+                rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+                error "Impossible d'arrêter l'ancien montage ; l'ancienne configuration a été conservée."
+                return 1
+            fi
+        fi
+        if mountpoint -q "$mountpoint" && ! umount -- "$mountpoint"; then
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Le partage est encore utilisé et ne peut pas être démonté. Ancienne configuration conservée."
+            return 1
+        fi
+        if mountpoint -q "$mountpoint"; then
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Le point $mountpoint est toujours monté ; remplacement annulé."
+            return 1
+        fi
+    fi
+
+    if ! mv -f "$fstab_tmp" /etc/fstab; then
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de remplacer /etc/fstab. L'ancienne configuration est conservée."
+        return 1
+    fi
+    if ! mv -f "$state_tmp" "$NFS_STATE_FILE"; then
+        cp -a "$fstab_backup" /etc/fstab
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de remplacer le fichier d'état NFS. /etc/fstab a été restauré."
+        return 1
+    fi
+
+    if ! refresh_docker_nfs_dependency; then
+        cp -a "$fstab_backup" /etc/fstab
+        cp -a "$state_backup" "$NFS_STATE_FILE"
+        refresh_docker_nfs_dependency || true
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Échec de rechargement systemd : l'ancienne configuration NFS a été restaurée."
+        return 1
+    fi
 
     mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
     automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
@@ -825,7 +1000,13 @@ add_nfs_share() {
         if systemctl start "$automount_unit"; then
             success "Automontage NFS activé : $mountpoint sera monté au premier accès."
         else
-            warn "L'entrée fstab est créée, mais l'unité $automount_unit n'a pas pu démarrer."
+            cp -a "$fstab_backup" /etc/fstab
+            cp -a "$state_backup" "$NFS_STATE_FILE"
+            refresh_docker_nfs_dependency || true
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "L'unité $automount_unit n'a pas pu démarrer ; l'ancienne configuration a été restaurée."
+            return 1
         fi
     else
         info "Tentative de montage immédiat..."
@@ -843,6 +1024,12 @@ add_nfs_share() {
             timeout 35s mount "$mountpoint" || warn "Le montage n'est pas accessible actuellement. Le démarrage de Docker dépendra de la disponibilité de ce partage."
         fi
     fi
+
+    # Sauvegarde horodatée conservée pour une restauration manuelle.
+    if ! cp -a "$fstab_backup" "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"; then
+        warn "La configuration NFS est appliquée, mais sa sauvegarde horodatée n'a pas pu être créée."
+    fi
+    rm -f "$state_backup" "$fstab_backup"
 
     success "Configuration NFS enregistrée pour $mountpoint."
 }
