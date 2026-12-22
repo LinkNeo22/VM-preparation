@@ -11,7 +11,7 @@ Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshel
 | divertissement-jellyfin | Films et séries | 8096 | Un ou plusieurs dossiers multimédias choisis à l'installation |
 | divertissement-navidrome | Musique et streaming audio | 4533 | Un ou plusieurs dossiers musicaux choisis à l'installation |
 | divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
-| divertissement-kavita | Mangas, BD et livres numériques | 5000 | Dossier de bibliothèques choisi à l'installation |
+| divertissement-kavita | Mangas, BD et livres numériques | 5000 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
 | divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import accessible en écriture ; bibliothèques externes facultatives en lecture seule ; base PostgreSQL sur stockage local |
 
 Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich sur la branche de version majeure v4, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
@@ -71,6 +71,19 @@ sudo bash install.sh --data-dir "/chemin/que-tu-choisis" --services jellyfin,nav
 ~~~
 
 Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Si le champ est vide, la publication sur toutes les interfaces n'est activée qu'après confirmation explicite ; en mode non interactif, utiliser --allow-all-interfaces pour donner cet accord.
+
+Pour monter plusieurs dossiers distincts dans un même service, répéter l'option correspondante. Exemple avec deux bibliothèques Jellyfin :
+
+~~~bash
+sudo bash install.sh --data-dir "<racine persistante choisie>" \
+  --services jellyfin \
+  --jellyfin-media-dir "<dossier films>" \
+  --jellyfin-media-dir "<dossier séries>" \
+  --bind "<IPv4 LAN de la VM>" \
+  --portainer-url "<URL HTTPS Portainer>" --endpoint-id "<ID>"
+~~~
+
+Pour Immich, ajouter éventuellement une ou plusieurs bibliothèques existantes avec `--immich-external-library-dir`. Ces dossiers sont montés en lecture seule et ajoutés ensuite depuis l'interface Immich.
 
 Pour un jeton conservé dans un fichier sécurisé :
 
