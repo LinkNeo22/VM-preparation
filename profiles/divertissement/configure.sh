@@ -164,6 +164,7 @@ if [[ -r "$DATA_DIR/.env" ]]; then
   IMMICH_DB_PASSWORD="$(sed -n "s/^DB_PASSWORD=//p" "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_UPLOAD_DIR" ]] || IMMICH_UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_DB_DIR" ]] || IMMICH_DB_DIR="$(sed -n 's/^IMMICH_DB_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]] || IMMICH_EXTERNAL_LIBRARY_DIR="$(sed -n 's/^IMMICH_EXTERNAL_LIBRARY_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
 fi
 if [[ "$SERVICES" == *immich* ]]; then
   if [[ -z "$IMMICH_DB_PASSWORD" ]]; then command -v openssl >/dev/null 2>&1 || die "openssl est requis pour générer le secret PostgreSQL Immich."; IMMICH_DB_PASSWORD="$(openssl rand -hex 24)"; fi
@@ -171,7 +172,7 @@ fi
 if [[ -n "$IMMICH_DB_PASSWORD" ]]; then
   [[ "$IMMICH_DB_PASSWORD" =~ ^[A-Za-z0-9]{32,}$ ]] || die "Le secret PostgreSQL Immich existant est invalide."
 fi
-env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nDATA_DIR="%s"\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
+env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nIMMICH_EXTERNAL_LIBRARY_DIR="%s"\nDATA_DIR="%s"\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$IMMICH_EXTERNAL_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
 if [[ -n "$IMMICH_DB_PASSWORD" ]]; then
   env_content+="IMMICH_UPLOAD_DIR=\"$IMMICH_UPLOAD_DIR\"
 IMMICH_DB_DIR=\"$IMMICH_DB_DIR\"
@@ -183,7 +184,7 @@ IMMICH_VERSION=v4
   env_mode=0600
 else env_mode=0640; fi
 config_content=""
-for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
+for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
   value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"$'\n'
