@@ -159,7 +159,6 @@ if (( DRY_RUN == 0 )); then
     if [[ "$service" == "immich" ]]; then
       [[ "$db_path" = /* ]] || die "IMMICH_DB_DIR doit être un chemin absolu."
       [[ -d "$db_path" ]] || die "Le dossier IMMICH_DB_DIR doit exister sur un stockage local."
-      [[ -w "$path" ]] || die "Le stockage Immich doit être accessible en écriture : $path"
       command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
       db_fs="$(findmnt -n -o FSTYPE -T "$db_path" 2>/dev/null || true)"
       [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
