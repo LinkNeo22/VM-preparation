@@ -68,12 +68,12 @@ Paramètres de l'Agent :
 - Port publié : TCP `9001`
 - Politique de redémarrage : `always`
 - Image : `portainer/agent:<version saisie>`
-- Adresse d'écoute : `0.0.0.0` par défaut, ou une adresse IPv4 de la VM choisie par l'utilisateur
+- Adresse d'écoute : IP IPv4 de la route par défaut si détectée, sinon `0.0.0.0` ; une autre adresse locale (dont Tailscale) peut être saisie
 - Secret : prise en charge facultative de `AGENT_SECRET`, saisi sans affichage
 
 Il faut saisir une version correspondant au serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script télécharge d'abord l'image demandée, puis demande confirmation avant de remplacer le conteneur.
 
-**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Lorsque c'est possible, limite son écoute à l'adresse de l'interface d'administration ou Tailscale, puis autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
+**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Par défaut, le script propose l'IP de l'interface utilisée par la route par défaut ; tu peux saisir l'IP Tailscale si le serveur Portainer doit joindre l'Agent par le VPN. Autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
 
 ## 6. Configuration des partages NFS
 
