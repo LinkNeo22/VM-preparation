@@ -18,7 +18,6 @@ done
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
 [[ -f "$DATA_DIR/compose.yaml" && -f "$DATA_DIR/.env" ]] || die "Stack ou .env absent dans $DATA_DIR."
 command -v docker >/dev/null 2>&1 || die "Docker est absent."
-docker compose version >/dev/null 2>&1 || die "Docker Compose V2 requis."
 command -v curl >/dev/null 2>&1 || die "curl est requis pour le contrôle HTTP."
 cd "$DATA_DIR"
 set -a
@@ -27,22 +26,21 @@ source ./.env
 set +a
 SERVICES="${SERVICES:-${COMPOSE_PROFILES:-jellyfin}}"
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
-docker compose config --quiet
-running="$(docker compose ps --services --status running)"
 failed=0
 for service in ${SERVICES//,/ }; do
-  if ! grep -Fxq "$service" <<< "$running"; then
-    echo "[ECHEC] $service : conteneur absent ou arrêté."
-    docker compose logs --tail=30 "$service" 2>/dev/null || true
+  case "$service" in
+    jellyfin) name="divertissement-jellyfin"; port=8096 ;;
+    navidrome) name="divertissement-navidrome"; port=4533 ;;
+    audiobookshelf) name="divertissement-audiobookshelf"; port=13378 ;;
+    kavita) name="divertissement-kavita"; port=5000 ;;
+  esac
+  status="$(docker inspect --format '{{.State.Status}}' "$name" 2>/dev/null || true)"
+  if [[ "$status" != "running" ]]; then
+    echo "[ECHEC] $service : conteneur $name absent ou non démarré (état : ${status:-absent})."
+    docker logs --tail=30 "$name" 2>/dev/null || true
     failed=1
     continue
   fi
-  case "$service" in
-    jellyfin) port=8096 ;;
-    navidrome) port=4533 ;;
-    audiobookshelf) port=13378 ;;
-    kavita) port=5000 ;;
-  esac
   host="$BIND_ADDRESS"
   [[ "$host" == "0.0.0.0" ]] && host="127.0.0.1"
   ready=0
@@ -55,9 +53,9 @@ for service in ${SERVICES//,/ }; do
     echo "[OK] $service : conteneur actif, HTTP $code sur $host:$port."
   else
     echo "[ECHEC] $service : aucune réponse HTTP sur $host:$port après ${WAIT_SECONDS}s."
-    docker compose logs --tail=30 "$service" 2>/dev/null || true
+    docker logs --tail=30 "$name" 2>/dev/null || true
     failed=1
   fi
 done
 (( failed == 0 )) || exit 1
-echo "[OK] Tous les services sélectionnés répondent en HTTP."
+echo "[OK] Tous les services sélectionnés sont démarrés et répondent en HTTP."
