@@ -4,7 +4,7 @@ Ce répertoire contient les scripts propres aux rôles des VM, après la prépar
 
 ## Profils disponibles
 
-- [Divertissement](divertissement/README.md) : stack Portainer avec Jellyfin par défaut, Navidrome, Audiobookshelf et Kavita en option.
+- [Divertissement](divertissement/README.md) : quatre stacks Portainer indépendantes (Jellyfin, Navidrome, Audiobookshelf et Kavita).
 
 ## Organisation
 
@@ -17,11 +17,13 @@ profiles/
     ├── install.sh
     ├── configure.sh
     ├── check.sh
-    ├── compose.yaml
     ├── .env.example
-    └── README.md
+    ├── README.md
+    └── stacks/
+        ├── jellyfin/compose.yaml
+        ├── navidrome/compose.yaml
+        ├── audiobookshelf/compose.yaml
+        └── kavita/compose.yaml
 ```
 
-Les profils restent indépendants et ne sont pas exécutés automatiquement par le préparateur standard. Chaque profil doit documenter prérequis, dépendances, ports, sauvegardes, vérifications et procédure de retour arrière.
-
-Pour les services conteneurisables, Portainer est la méthode de déploiement privilégiée. Les scripts de profil préparent les fichiers et contrôlent les prérequis ; ils ne réinstallent pas une instance Docker/Portainer existante et ne déploient pas silencieusement des stacks.
+Chaque profil dispose de sa documentation. Les services conteneurisés sont déployés dans Portainer ; chaque application doit disposer de sa propre stack afin de permettre une exploitation indépendante. Les scripts préparent les fichiers et contrôlent les prérequis, sans déployer silencieusement les stacks.
