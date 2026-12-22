@@ -246,16 +246,17 @@ if [[ ! -f "$STANDARDS_MARKER" ]]; then
     read -r -p "Le socle Standards doit être exécuté avant ce profil. Il mettra Debian à jour, installera les outils communs et Docker si nécessaire. Continuer ? [o/N] " answer
     [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Exécution annulée avant toute modification."
   fi
-  log "Exécution automatique du socle standards avant le profil spécialisé."
-  bash "$STANDARDS_SCRIPT" --profile-bootstrap
-  [[ -f "$STANDARDS_MARKER" ]] || die "Le socle standards n'a pas confirmé sa réussite. Aucun service multimédia n'a été déployé."
 fi
+log "Vérification et préparation des prérequis du socle Standards."
+bash "$STANDARDS_SCRIPT" --profile-bootstrap
+[[ -f "$STANDARDS_MARKER" ]] || die "Le socle standards n'a pas confirmé sa réussite. Aucun service multimédia n'a été déployé."
 [[ -f /etc/os-release ]] || die "Système Debian non détecté."
 # shellcheck disable=SC1091
 source /etc/os-release
 [[ "${ID:-}" == "debian" && ( "${VERSION_ID:-}" == "12" || "${VERSION_ID:-}" == "13" ) ]] || die "Debian 12 ou 13 est requis."
 command -v docker >/dev/null 2>&1 || die "Docker absent : exécuter le profil standards et installer Docker."
 docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessible."
+docker compose version --short >/dev/null 2>&1 || die "Docker Compose CLI plugin V2 ou supérieur est requis."
 for command_name in curl ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
 [[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les cinq applications : amd64 ou arm64."
 if ! command -v jq >/dev/null 2>&1; then
