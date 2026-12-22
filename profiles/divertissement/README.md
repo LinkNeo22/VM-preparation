@@ -8,11 +8,11 @@ Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshel
 
 | Stack Portainer | Fonction | Port LAN/TCP | Bibliothèques |
 |---|---|---:|---|
-| divertissement-jellyfin | Films et séries | 8096 | Dossier multimédia choisi à l'installation |
-| divertissement-navidrome | Musique et streaming audio | 4533 | Dossier musical choisi à l'installation |
-| divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Dossier de bibliothèques choisi à l'installation |
+| divertissement-jellyfin | Films et séries | 8096 | Un ou plusieurs dossiers multimédias choisis à l'installation |
+| divertissement-navidrome | Musique et streaming audio | 4533 | Un ou plusieurs dossiers musicaux choisis à l'installation |
+| divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
 | divertissement-kavita | Mangas, BD et livres numériques | 5000 | Dossier de bibliothèques choisi à l'installation |
-| divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import Immich, accessible en écriture ; base PostgreSQL sur stockage local |
+| divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import accessible en écriture ; bibliothèques externes facultatives en lecture seule ; base PostgreSQL sur stockage local |
 
 Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich sur la branche de version majeure v4, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
@@ -43,20 +43,21 @@ La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portaine
 
 ## 4. Choisir les stockages des services
 
-Pendant l'installation, un chemin est demandé séparément pour chaque service sélectionné. Les chemins des bibliothèques peuvent être différents ou pointer vers le même stockage ; Immich a deux emplacements dédiés :
+Pendant l'installation, un ou plusieurs chemins sont demandés séparément pour chaque service sélectionné. Les bibliothèques peuvent résider sur plusieurs volumes indépendants ; chaque chemin hôte est monté dans le conteneur à un point distinct. Immich dispose d'un stockage d'import, d'une base locale et de bibliothèques externes facultatives :
 
 | Service | Chemin demandé | Dossier visible dans le conteneur |
 |---|---|---|
-| Jellyfin | Dossier contenant les films, séries et autres médias | `/media` |
-| Navidrome | Dossier contenant la musique | `/music` |
-| Audiobookshelf | Dossier contenant les livres audio et podcasts | `/library` |
-| Kavita | Dossier contenant les mangas, BD et livres numériques | `/library` |
+| Jellyfin | Un ou plusieurs dossiers contenant films et séries | Premier : `/media`, suivants : `/media/library-2`, etc. |
+| Navidrome | Un ou plusieurs dossiers musicaux | Premier : `/music`, suivants : `/music/library-2`, etc. |
+| Audiobookshelf | Un ou plusieurs dossiers de livres audio/podcasts | Premier : `/library`, suivants : `/library/library-2`, etc. |
+| Kavita | Un ou plusieurs dossiers de mangas/BD/livres | Premier : `/library`, suivants : `/library/library-2`, etc. |
 | Immich — imports | Dossier de destination des photos et vidéos importées (écriture requise) | `/data` |
 | Immich — base | Dossier local pour PostgreSQL, idéalement SSD ; NFS/SMB interdits | `/var/lib/postgresql/data` |
+| Immich — bibliothèque externe (facultative) | Un ou plusieurs dossiers de photos/vidéos existantes à consulter | `/external/library-1`, `/external/library-2`, etc. |
 
-Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. Le serveur Immich utilise PUID:PGID configuré et le script vérifie cet accès en écriture. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
+Les dossiers sont montés en lecture seule : le premier conserve le chemin historique (`/media`, `/music` ou `/library`) et les suivants apparaissent sous `library-2`, `library-3`, etc. Dans Audiobookshelf et Kavita, ajouter chaque emplacement dans l'interface après l'installation. Dans Jellyfin, ajouter les chemins de bibliothèques correspondants ; dans Navidrome, les dossiers sont regroupés sous `/music`. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. Les bibliothèques externes Immich sont montées en lecture seule sous `/external/library-N`, puis doivent être ajoutées depuis l'interface Immich. Le serveur Immich utilise PUID:PGID configuré et le script vérifie cet accès en écriture. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
-La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (1000:1000 par défaut), dont les droits sont vérifiés avant le déploiement.
+La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Les options de bibliothèques peuvent être répétées pour monter plusieurs dossiers indépendants dans un même service. Les chemins sont enregistrés et les Compose locaux sont générés avec les montages correspondants. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (1000:1000 par défaut), dont les droits sont vérifiés avant le déploiement.
 
 ## 5. Installation et déploiement automatique
 
@@ -82,12 +83,13 @@ Options disponibles :
 | Option | Rôle |
 |---|---|
 | --services LIST | Choisir un ou plusieurs services (Jellyfin seul par défaut) |
-| --jellyfin-media-dir PATH | Dossier médias de Jellyfin |
-| --navidrome-music-dir PATH | Dossier musical de Navidrome |
-| --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts |
-| --kavita-library-dir PATH | Dossier mangas, BD et livres numériques |
+| --jellyfin-media-dir PATH | Dossier médias de Jellyfin (option répétable pour plusieurs dossiers) |
+| --navidrome-music-dir PATH | Dossier musical de Navidrome (option répétable) |
+| --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts (option répétable) |
+| --kavita-library-dir PATH | Dossier mangas, BD et livres numériques (option répétable) |
 | --immich-upload-dir PATH | Dossier photos/vidéos importées par Immich (écriture requise) |
 | --immich-db-dir PATH | Dossier local existant pour PostgreSQL Immich (pas de NFS/SMB) |
+| --immich-external-library-dir PATH | Dossier de photos/vidéos existantes à lire par Immich (facultatif, option répétable) |
 | --data-dir PATH | Racine des configurations et données persistantes (obligatoire, à choisir) |
 | --confirm-create-data-dirs | Confirmer la création des répertoires applicatifs manquants en mode non interactif |
 | --confirm-standards | Autoriser l'exécution non interactive du socle Standards si nécessaire |
