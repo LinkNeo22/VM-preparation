@@ -27,7 +27,7 @@ jobs:
       - name: Check command-line help and version
         run: |
           bash ./prepare-vm-debian.sh --help | grep -q -- "--check"
-          bash ./prepare-vm-debian.sh --version | grep -q "2.0.0"
+          bash ./prepare-vm-debian.sh --version | grep -q "2.0.1"
 
   startup-smoke-test:
     strategy:
@@ -41,6 +41,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Run read-only system diagnostic
+        shell: bash
+        run: |
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
+          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
       - name: Start the script and exit from its menu
         shell: bash
         run: |
