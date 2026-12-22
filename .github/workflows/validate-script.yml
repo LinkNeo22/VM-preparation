@@ -4,11 +4,15 @@ on:
   push:
     paths:
       - "prepare-vm-debian.sh"
+      - "install.sh"
       - ".github/workflows/validate-script.yml"
+      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "prepare-vm-debian.sh"
+      - "install.sh"
       - ".github/workflows/validate-script.yml"
+      - ".github/workflows/release.yml"
 
 jobs:
   validate:
@@ -17,17 +21,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Check Bash syntax
-        run: bash -n prepare-vm-debian.sh
+        run: |
+          bash -n prepare-vm-debian.sh
+          bash -n install.sh
       - name: Install ShellCheck
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y shellcheck
       - name: Run ShellCheck
-        run: shellcheck --severity=error prepare-vm-debian.sh
+        run: shellcheck --severity=error prepare-vm-debian.sh install.sh
       - name: Check command-line help and version
         run: |
           bash ./prepare-vm-debian.sh --help | grep -q -- "--check"
-          bash ./prepare-vm-debian.sh --version | grep -q "2.0.1"
+          bash ./prepare-vm-debian.sh --version | grep -q "2.1.0"
+          bash ./install.sh --help | grep -q "PREPARE_VM_VERSION"
 
   startup-smoke-test:
     strategy:

@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="prepare-vm-debian.sh"
-SCRIPT_VERSION="2.0.1"
+SCRIPT_VERSION="2.1.0"
 CHECK_ONLY=0
 LOG_FILE="/var/log/prepare-vm-debian.log"
 CONFIG_DIR="/etc/prepare-vm-debian"
