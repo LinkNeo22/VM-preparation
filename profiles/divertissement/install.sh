@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.3.0"
+VERSION="2.4.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -11,7 +11,7 @@ AUDIOBOOKSHELF_LIBRARY_DIR=""
 KAVITA_LIBRARY_DIR=""
 IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
-DATA_DIR="/opt/homelab/divertissement"
+DATA_DIR=""
 BIND_ADDRESS=""
 PORTAINER_URL=""
 ENDPOINT_ID=""
@@ -26,9 +26,12 @@ CHECK=0
 FORCE_CONFIG=0
 FORCE_UPDATE=0
 NON_INTERACTIVE=0
+ALLOW_ALL_INTERFACES=0
+CONFIRM_CREATE_DATA_DIRS=0
+CONFIRM_STANDARDS=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.3.0 — déploiement automatique via l'API Portainer.
+Profil Divertissement v2.4.0 — déploiement automatique via l'API Portainer.
 Usage: sudo bash install.sh [options]
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (jellyfin par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
@@ -37,8 +40,11 @@ Usage: sudo bash install.sh [options]
   --kavita-library-dir PATH         Dossier bibliothèques de Kavita
   --immich-upload-dir PATH           Stockage photos/vidéos importées par Immich
   --immich-db-dir PATH               Stockage local de la base PostgreSQL Immich (SSD)
-  --data-dir PATH       Données persistantes
-  --bind IPv4           IPv4 LAN de cette VM (facultatif ; vide = toutes interfaces)
+  --data-dir PATH       Racine des configurations et données persistantes (obligatoire, à choisir)
+  --bind IPv4           IPv4 LAN de cette VM (recommandé)
+  --allow-all-interfaces Confirmer explicitement une publication sur toutes les interfaces
+  --confirm-create-data-dirs Autoriser la création des répertoires persistants manquants
+  --confirm-standards    Autoriser l'exécution automatique du socle Standards en mode non interactif
   --portainer-url URL   URL HTTPS de Portainer Server
   --endpoint-id ID      Identifiant de l'environnement Docker Portainer
   --api-key-file FILE   Fichier contenant le jeton API Portainer
@@ -83,16 +89,38 @@ while (($#)); do
     --dry-run) DRY_RUN=1; shift ;;
     --check) CHECK=1; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
+    --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift ;;
+    --confirm-create-data-dirs) CONFIRM_CREATE_DATA_DIRS=1; shift ;;
+    --confirm-standards) CONFIRM_STANDARDS=1; shift ;;
     --version) echo "$VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
-[[ "$DATA_DIR" = /* ]] || die "DATA_DIR doit être un chemin absolu."
+if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
+  if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
+    read -r -p "Chemin absolu pour les configurations, caches et données persistantes des services : " DATA_DIR
+  else
+    die "DATA_DIR doit être choisi. Fournir --data-dir en mode non interactif."
+  fi
+fi
+if [[ -n "$DATA_DIR" ]]; then
+  [[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./ -]+$ ]] || die "DATA_DIR doit être un chemin absolu avec des caractères simples."
+fi
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
-  read -r -p "IPv4 locale à utiliser pour publier les services (laisser vide pour toutes les interfaces) : " BIND_ADDRESS
+  read -r -p "IPv4 LAN attribuée à cette VM pour publier les services (recommandé) : " BIND_ADDRESS
+fi
+if [[ -z "$BIND_ADDRESS" && "$DRY_RUN" == "0" && "$ALLOW_ALL_INTERFACES" == "0" ]]; then
+  if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
+    echo "ATTENTION : sans IPv4 de liaison, Docker publiera les ports sur toutes les interfaces de la VM."
+    read -r -p "Confirmer explicitement cette exposition (le pare-feu doit limiter l'accès au LAN) ? [o/N] " answer
+    [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Fournir --bind avec une IPv4 LAN ou confirmer avec --allow-all-interfaces."
+    ALLOW_ALL_INTERFACES=1
+  else
+    die "En mode non interactif, fournir --bind ou confirmer --allow-all-interfaces."
+  fi
 fi
 if [[ -n "$BIND_ADDRESS" ]]; then
   command -v ip >/dev/null 2>&1 || die "iproute2 est requis pour vérifier l’adresse fournie."
@@ -171,13 +199,15 @@ STANDARDS_SCRIPT="$SCRIPT_DIR/../standards/prepare-vm-debian.sh"
 STANDARDS_MARKER="/etc/prepare-vm-debian/standards-completed"
 [[ -r "$STANDARDS_SCRIPT" ]] || die "Script standards absent : $STANDARDS_SCRIPT"
 if [[ ! -f "$STANDARDS_MARKER" ]]; then
-  if [[ ! -t 0 || "$NON_INTERACTIVE" == "1" ]]; then
-    die "Le socle standards n'est pas terminé. Lancer d'abord le mode interactif du profil standards."
+  if (( NON_INTERACTIVE )); then
+    (( CONFIRM_STANDARDS )) || die "Le socle standards sera exécuté automatiquement, mais nécessite l'accord explicite en mode non interactif : ajouter --confirm-standards."
+  else
+    read -r -p "Le socle Standards doit être exécuté avant ce profil. Il mettra Debian à jour, installera les outils communs et Docker si nécessaire. Continuer ? [o/N] " answer
+    [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Exécution annulée avant toute modification."
   fi
-  log "Le socle standards n'est pas encore terminé : lancement préalable du profil commun."
-  log "Dans son menu, choisir l'option 10 (Préparation complète), puis revenir ici."
-  bash "$STANDARDS_SCRIPT"
-  [[ -f "$STANDARDS_MARKER" ]] || die "Le socle standards n'a pas été marqué comme terminé. Aucun service multimédia n'a été déployé."
+  log "Exécution automatique du socle standards avant le profil spécialisé."
+  bash "$STANDARDS_SCRIPT" --profile-bootstrap
+  [[ -f "$STANDARDS_MARKER" ]] || die "Le socle standards n'a pas confirmé sa réussite. Aucun service multimédia n'a été déployé."
 fi
 [[ -f /etc/os-release ]] || die "Système Debian non détecté."
 # shellcheck disable=SC1091
@@ -256,6 +286,7 @@ args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIN
       --puid "$PUID" --pgid "$PGID" --tz "$TZ")
 [[ -n "$CA_CERT" ]] && args+=(--ca-cert "$CA_CERT")
 (( FORCE_CONFIG )) && args+=(--force-config)
+(( CONFIRM_CREATE_DATA_DIRS )) && args+=(--confirm-create-data-dirs)
 bash "$SCRIPT_DIR/configure.sh" "${args[@]}"
 deploy_args=(deploy --services "$SERVICES")
 (( FORCE_UPDATE )) && deploy_args+=(--force-update)
