@@ -78,7 +78,7 @@ env_for() {
       return 1
     fi
     rm -f "$secret_file"
-    printf '%s\\n' "$result"
+    printf '%s\n' "$result"
     return
   fi
   image_key="$(image_variable "$service")"
