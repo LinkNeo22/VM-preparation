@@ -3,6 +3,7 @@ services:
   immich-server:
     image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v4}
     container_name: divertissement-immich-server
+    user: "${PUID:-1000}:${PGID:-1000}"
     environment:
       TZ: ${TZ:-Europe/Paris}
       DB_HOSTNAME: database
@@ -15,7 +16,7 @@ services:
       - type: bind
         source: ${IMMICH_UPLOAD_DIR:?IMMICH_UPLOAD_DIR must be set}
         target: /data
-      - ${DATA_DIR:-/opt/homelab/divertissement}/immich/cache:/cache
+      - ${DATA_DIR:?DATA_DIR must be set}/immich/cache:/cache
       - /etc/localtime:/etc/localtime:ro
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}2283:2283"
