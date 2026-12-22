@@ -1,0 +1,54 @@
+name: divertissement-immich
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v4}
+    container_name: divertissement-immich-server
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - type: bind
+        source: ${IMMICH_UPLOAD_DIR:?IMMICH_UPLOAD_DIR must be set}
+        target: /data
+      - ${DATA_DIR:-/opt/homelab/divertissement}/immich/cache:/cache
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}2283:2283"
+    depends_on:
+      - valkey
+      - database
+    restart: unless-stopped
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
+    container_name: divertissement-immich-machine-learning
+    volumes:
+      - model-cache:/cache
+    restart: unless-stopped
+
+  valkey:
+    image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    container_name: divertissement-immich-valkey
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    container_name: divertissement-immich-postgres
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_DB: ${DB_DATABASE_NAME:-immich}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - type: bind
+        source: ${IMMICH_DB_DIR:?IMMICH_DB_DIR must be set}
+        target: /var/lib/postgresql/data
+    shm_size: 128mb
+    restart: unless-stopped
+
+volumes:
+  model-cache:
