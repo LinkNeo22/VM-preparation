@@ -1387,7 +1387,7 @@ show_menu() {
     echo "------------------------------------------------------------"
     echo "  1. Mise à jour complète du système"
     echo "  2. Installer les outils essentiels"
-    echo "  3. Installer Docker + Compose (APT Debian)"
+    echo "  3. Installer Docker + Compose CLI plugin"
     echo "  4. Installer Portainer Agent"
     echo "  5. Configurer un ou plusieurs montages NFS"
     echo "  6. Activer les mises à jour automatiques (tous paquets Debian)"
