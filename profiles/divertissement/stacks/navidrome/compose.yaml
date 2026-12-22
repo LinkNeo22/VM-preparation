@@ -10,7 +10,10 @@ services:
       TZ: ${TZ:-Europe/Paris}
     volumes:
       - ${DATA_DIR:-/opt/homelab/divertissement}/navidrome:/data
-      - ${MEDIA_DIR:-/srv/media}/Musique:/music:ro
+      - type: bind
+        source: ${NAVIDROME_MUSIC_DIR:?NAVIDROME_MUSIC_DIR must be set}
+        target: /music
+        read_only: true
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}4533:4533"
     restart: unless-stopped
