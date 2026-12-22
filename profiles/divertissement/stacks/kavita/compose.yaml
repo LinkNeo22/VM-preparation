@@ -8,10 +8,8 @@ services:
       TZ: ${TZ:-Europe/Paris}
     volumes:
       - ${DATA_DIR:?DATA_DIR must be set}/kavita:/kavita/config
-      - type: bind
-        source: ${KAVITA_LIBRARY_DIR:?KAVITA_LIBRARY_DIR must be set}
-        target: /library
-        read_only: true
+      # VM_PREPARATION_LIBRARY_MOUNTS_START
+      # VM_PREPARATION_LIBRARY_MOUNTS_END
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}5000:5000"
     restart: unless-stopped
