@@ -136,11 +136,11 @@ Services :
 STRUCTURE OBLIGATOIRE DES PROFILS
 ---------------------------------
 À chaque création d'un nouveau profil, créer un dossier dédié dans le dossier
-`profils/` à la racine du projet. Le nom du dossier doit être explicite,
+`profiles/` à la racine du projet. Le nom du dossier doit être explicite,
 stable et utiliser de préférence des minuscules avec des tirets.
 
 Exemple :
-profils/
+profiles/
   docker/
     install.sh
     configure.sh
