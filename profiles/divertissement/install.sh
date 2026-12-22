@@ -28,7 +28,7 @@ FORCE_UPDATE=0
 NON_INTERACTIVE=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.1.0 — déploiement automatique via l'API Portainer.
+Profil Divertissement v2.2.0 — déploiement automatique via l'API Portainer.
 Usage: sudo bash install.sh [options]
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (tous par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
@@ -130,7 +130,7 @@ if (( DRY_RUN == 0 )); then
     [[ "$path" = /* && -d "$path" ]] || die "Le chemin de stockage de $service doit être un dossier absolu existant : $path"
     if [[ "$service" == "immich" ]]; then
       [[ "$db_path" = /* ]] || die "IMMICH_DB_DIR doit être un chemin absolu."
-      [[ -d "$db_path" || -d "$(dirname "$db_path")" ]] || die "Le dossier parent de IMMICH_DB_DIR doit exister."
+      [[ -d "$db_path" ]] || die "Le dossier IMMICH_DB_DIR doit exister sur un stockage local."
       [[ -w "$path" ]] || die "Le stockage Immich doit être accessible en écriture : $path"
       command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
       db_fs="$(findmnt -n -o FSTYPE -T "$db_path" 2>/dev/null || true)"
@@ -186,7 +186,7 @@ source /etc/os-release
 command -v docker >/dev/null 2>&1 || die "Docker absent : exécuter le profil standards et installer Docker."
 docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessible."
 for command_name in curl ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
-[[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les quatre applications : amd64 ou arm64."
+[[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les cinq applications : amd64 ou arm64."
 if ! command -v jq >/dev/null 2>&1; then
   command -v apt-get >/dev/null 2>&1 || die "jq absent et apt-get indisponible."
   log "Installation du prérequis jq depuis les dépôts Debian."
@@ -228,7 +228,9 @@ remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
 for service in ${SERVICES//,/ }; do
   case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; esac
   if ss -H -ltn "sport = :$port" | grep -q .; then
-    if ! docker ps --format '{{.Names}}' | grep -Fxq "divertissement-$service"; then
+    expected_container="divertissement-$service"
+    [[ "$service" == "immich" ]] && expected_container="divertissement-immich-server"
+    if ! docker ps --format '{{.Names}}' | grep -Fxq "$expected_container"; then
       die "Le port TCP $port est déjà utilisé par un autre service. Résoudre le conflit avant le déploiement."
     fi
   fi
