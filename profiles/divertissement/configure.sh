@@ -151,6 +151,12 @@ PY
       done
     fi
     [[ -n "$db_value" && -d "$db_value" ]] || die "Le dossier de base PostgreSQL Immich doit exister : $db_value"
+    if [[ -f "$db_value/PG_VERSION" ]]; then
+      pg_version="$(<"$db_value/PG_VERSION")"
+      [[ "$pg_version" == "19" && "$IMMICH_PREVIOUS_VERSION" =~ ^v4([.]|$) ]] || die "Base Immich existante détectée (PostgreSQL $pg_version, Immich ${IMMICH_PREVIOUS_VERSION:-version inconnue}). Ne pas la démarrer avec la nouvelle image automatiquement : sauvegarder et suivre le guide officiel de migration Immich v4, puis relancer après migration vers PostgreSQL 19 et VectorChord >= 0.4."
+    elif find "$db_value" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit | grep -q .; then
+      die "Le dossier PostgreSQL Immich contient déjà des données sans PG_VERSION. Migration/initialisation à vérifier manuellement ; aucun écrasement n'est autorisé."
+    fi
     check_directory_access 999 999 write "$db_value" "base PostgreSQL Immich (UID:GID 999:999)"
     command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
     db_fs="$(findmnt -n -o FSTYPE -T "$db_value" 2>/dev/null || true)"
@@ -182,8 +188,10 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
 fi
 
+IMMICH_PREVIOUS_VERSION=""
 if [[ -r "$DATA_DIR/.env" ]]; then
   IMMICH_DB_PASSWORD="$(sed -n "s/^DB_PASSWORD=//p" "$DATA_DIR/.env" | head -n1)"
+  IMMICH_PREVIOUS_VERSION="$(sed -n 's/^IMMICH_VERSION=//p' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_UPLOAD_DIR" ]] || IMMICH_UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_DB_DIR" ]] || IMMICH_DB_DIR="$(sed -n 's/^IMMICH_DB_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]] || IMMICH_EXTERNAL_LIBRARY_DIR="$(sed -n 's/^IMMICH_EXTERNAL_LIBRARY_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
