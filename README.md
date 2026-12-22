@@ -30,6 +30,20 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 | Nom d'hôte | Modification facultative du nom de la VM |
 | Journalisation | Enregistrement des opérations dans un fichier de log |
 
+## 3. Profils spécialisés
+
+Le dépôt propose des profils spécialisés dans le dossier profiles/. Le socle commun est préparé par profiles/standards/ ; le sélecteur central est profiles/install-profile.sh.
+
+Lister les profils et lancer le profil Divertissement :
+
+~~~bash
+bash profiles/install-profile.sh --list-profiles
+sudo bash profiles/install-profile.sh --profile divertissement \
+  --portainer-url https://portainer.lan:9443 --endpoint-id 2
+~~~
+
+Le profil Divertissement prépare les bibliothèques et déploie une stack Portainer indépendante par application. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour les prérequis, variables, ports et procédures de sauvegarde.
+
 ## 3. Prérequis et comportement
 
 - Le script prend en charge Debian 12 et Debian 13.
