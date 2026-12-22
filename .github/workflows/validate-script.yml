@@ -42,22 +42,57 @@ jobs:
       - name: Validate entertainment profile CLI
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
-          bash ./profiles/install-profile.sh --profile divertissement --dry-run --bind 192.0.2.10 --portainer-url https://portainer.example --endpoint-id 1 --services jellyfin
+          bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
           test "$(bash ./profiles/divertissement/install.sh --version)" = "2.0.0"
           bash ./profiles/divertissement/configure.sh --help | grep -q -- "--endpoint-id"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
-          bash ./profiles/divertissement/install.sh --dry-run --bind 192.0.2.10 --portainer-url https://portainer.example --endpoint-id 1 --services jellyfin,navidrome
+          bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
       - name: Validate Compose files
         run: |
           for file in profiles/divertissement/stacks/*/compose.yaml; do
             docker compose --env-file profiles/divertissement/.env.example -f "$file" config --quiet
           done
-          if BIND_ADDRESS= docker compose --env-file profiles/divertissement/.env.example -f profiles/divertissement/stacks/jellyfin/compose.yaml config --quiet 2>/dev/null; then
-            echo "BIND_ADDRESS should be mandatory"
-            exit 1
-          fi
+          BIND_ADDRESS= docker compose --env-file profiles/divertissement/.env.example -f profiles/divertissement/stacks/jellyfin/compose.yaml config --quiet
+          grep -q '^BIND_ADDRESS=
+      - name: Validate Portainer API payload JSON
+        run: |
+          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}"             --argjson env '[{"name":"BIND_ADDRESS","value":""}]             '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
+          jq -e '.Name == "divertissement-jellyfin" and (.Env | length == 1)' /tmp/portainer-payload.json
+
+  startup-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    runs-on: ubuntu-latest
+    container:
+      image: debian:${{ matrix.debian }}-slim
+      options: --user 0:0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install smoke-test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
+      - name: Run read-only system diagnostic
+        shell: bash
+        run: |
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
+          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+      - name: Start the script and exit from its menu
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
+ profiles/divertissement/.env.example
       - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}"             --argjson env '[{"name":"BIND_ADDRESS","value":"192.0.2.10"}]'             '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
