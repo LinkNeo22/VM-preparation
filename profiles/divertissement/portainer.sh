@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="/etc/vm-preparation/profiles/divertissement/config.env"
 STATE_FILE="/etc/vm-preparation/profiles/divertissement/deployments.json"
@@ -15,6 +16,7 @@ usage() { echo "Usage: sudo bash portainer.sh deploy|check [--services LIST] [--
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
+[[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo ou depuis une session root."
 (($#)) || { usage; exit 2; }
 ACTION="$1"; shift
 while (($#)); do
