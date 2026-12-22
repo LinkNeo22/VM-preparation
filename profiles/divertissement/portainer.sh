@@ -16,7 +16,6 @@ usage() { echo "Usage: sudo bash portainer.sh deploy|check [--services LIST] [--
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
-[[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo ou depuis une session root."
 (($#)) || { usage; exit 2; }
 ACTION="$1"; shift
 while (($#)); do
@@ -31,6 +30,7 @@ done
 [[ "$ACTION" == "deploy" || "$ACTION" == "check" ]] || die "Action attendue : deploy ou check."
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
+[[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo ou depuis une session root."
 [[ -r "$CONFIG_FILE" ]] || die "Configuration absente. Exécuter install.sh d'abord."
 [[ -r "$DATA_DIR/.env" ]] || die "Fichier de variables local absent : $DATA_DIR/.env"
 # shellcheck disable=SC1090
