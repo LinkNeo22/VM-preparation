@@ -54,8 +54,6 @@ port_for() { case "$1" in jellyfin) echo 8096 ;; navidrome) echo 4533 ;; audiobo
 image_variable() { case "$1" in jellyfin) echo JELLYFIN_IMAGE ;; navidrome) echo NAVIDROME_IMAGE ;; audiobookshelf) echo AUDIOBOOKSHELF_IMAGE ;; kavita) echo KAVITA_IMAGE ;; esac; }
 env_for() {
   local service="$1" image_key image_value
-  if [[ "$service" == "immich" ]]; then image_key=""; else image_key="$(image_variable "$service")"; fi
-  image_value="${!image_key:-}"
   if [[ "$service" == "immich" ]]; then
     jq -n --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" --arg db_password "$DB_PASSWORD" \
       --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" --arg tz "$TZ" --arg version "$IMMICH_VERSION" \
@@ -66,6 +64,8 @@ env_for() {
         {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},{name:"TZ",value:$tz}]'
     return
   fi
+  image_key="$(image_variable "$service")"
+  image_value="${!image_key}"
   local storage_key storage_value
   case "$service" in
     jellyfin) storage_key=JELLYFIN_MEDIA_DIR; storage_value="$JELLYFIN_MEDIA_DIR" ;;
