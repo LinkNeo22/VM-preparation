@@ -1,0 +1,72 @@
+import json, sys, tempfile, unittest, zipfile
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import deployment
+
+class DeploymentTests(unittest.TestCase):
+    def test_env_parser_preserves_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / ".env"
+            p.write_text('A="hello world"\nB=value\n# ignored\n')
+            self.assertEqual(deployment.parse_env(p), {"A":"hello world","B":"value"})
+
+    def test_prepare_generates_five_stacks_without_portainer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            (data / "stacks").mkdir(parents=True)
+            services = ["jellyfin","navidrome","audiobookshelf","kavita","immich"]
+            variables = {
+                "jellyfin":"JELLYFIN_IMAGE",
+                "navidrome":"NAVIDROME_IMAGE",
+                "audiobookshelf":"AUDIOBOOKSHELF_IMAGE",
+                "kavita":"KAVITA_IMAGE",
+                "immich":"DB_PASSWORD"
+            }
+            env_lines = ["DATA_DIR=/srv/appdata","DB_PASSWORD=generated-secret"]
+            for service, variable in variables.items():
+                folder = data / "stacks" / service
+                folder.mkdir()
+                (folder / "compose.yaml").write_text("services:\n  app:\n    image: ${" + variable + "}\n    volumes:\n      - /srv/media/" + service + ":/library\n")
+                if variable != "DB_PASSWORD":
+                    env_lines.append(f"{variable}=example/image:1")
+            (data / ".env").write_text("\n".join(env_lines) + "\n")
+            Args = type("Args", (), {
+                "data_dir": str(data),
+                "profile": "divertissement",
+                "services": ",".join(services)
+            })
+            identity = {"vm_name":"vm-test","docker_engine_id":"engine-test","machine_id_sha256":"machine-test"}
+            with patch.object(deployment, "engine_identity", return_value=identity):
+                bundle = deployment.prepare(Args)
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            self.assertEqual(len(manifest["applications"]), 5)
+            self.assertIn("/srv/media/jellyfin", json.dumps(manifest["applications"][0]["storage_paths"]))
+            self.assertEqual({app["service"] for app in manifest["applications"]}, set(services))
+            for service in services:
+                self.assertTrue((bundle / service / "compose.yaml").is_file())
+                self.assertTrue((bundle / service / "stack.env").is_file())
+            self.assertEqual((bundle / "immich" / "stack.env").stat().st_mode & 0o777, 0o600)
+
+    def test_export_excludes_secret_stack_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"app").mkdir()
+            (root/"app/compose.yaml").write_text("services: {}\n")
+            (root/"app/stack.env.example").write_text("PASSWORD=<SECRET_REQUIRED>\n")
+            (root/"app/stack.env").write_text("PASSWORD=not-exported\n")
+            manifest = {"manifest_version":1,"applications":[{"compose":"app/compose.yaml","stack_env":"app/stack.env","stack_env_example":"app/stack.env.example"}]}
+            (root/"manifest.json").write_text(json.dumps(manifest))
+            (root/"target-verification.json").write_text("{}")
+            out = root/"export.zip"
+            class Args: directory=str(root); output=str(out)
+            deployment.export_bundle(Args)
+            with zipfile.ZipFile(out) as z:
+                self.assertIn("app/stack.env", z.namelist())
+                self.assertNotIn(b"not-exported", z.read("app/stack.env"))
+                self.assertIn(b"<SECRET_REQUIRED>", z.read("app/stack.env"))
+                self.assertIn("target-verification.json", z.namelist())
+
+if __name__ == "__main__":
+    unittest.main()
