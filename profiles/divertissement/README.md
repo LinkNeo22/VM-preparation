@@ -1,6 +1,6 @@
 # Profil Divertissement
 
-Version 2.2.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement cinq stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
+Version 2.3.0 — profil multimédia Debian 12/13. Il prépare les données et déploie dans Portainer, via son API officielle, une stack Compose indépendante pour chaque service explicitement sélectionné. Chaque application reste visible, modifiable et redéployable depuis l'interface Web Portainer.
 
 Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita et Immich sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
