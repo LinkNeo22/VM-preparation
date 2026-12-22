@@ -103,6 +103,20 @@ jobs:
           sudo grep -Fq 'IMMICH_DB_DIR="/tmp/test-immich-db"' /tmp/test-profile-data/.env
           sudo grep -Fq 'IMMICH_VERSION=v4.0.1' /tmp/test-profile-data/.env
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/immich/compose.yaml config --quiet
+          mkdir -p /tmp/test-immich-db-old
+          printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
+          sudo chown -R 999:999 /tmp/test-immich-db-old
+          before="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
+          if sudo bash profiles/divertissement/configure.sh \\
+            --portainer-url https://localhost --endpoint-id 1 --services immich \\
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \\
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+            --confirm-create-data-dirs --force-config; then
+            echo "Une ancienne base PostgreSQL ne doit pas être migrée automatiquement." >&2
+            exit 1
+          fi
+          after="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
+          test "$before" = "$after"
       - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
