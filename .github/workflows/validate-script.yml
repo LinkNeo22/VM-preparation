@@ -1,16 +1,18 @@
-name: Validate Bash preparation script
+name: Validate Bash preparation and profile scripts
 
 on:
   push:
     paths:
       - "prepare-vm-debian.sh"
       - "install.sh"
+      - "profiles/**/*.sh"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "prepare-vm-debian.sh"
       - "install.sh"
+      - "profiles/**/*.sh"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
 
@@ -24,17 +26,22 @@ jobs:
         run: |
           bash -n prepare-vm-debian.sh
           bash -n install.sh
+          find profiles -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
       - name: Install ShellCheck
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y shellcheck
       - name: Run ShellCheck
-        run: shellcheck --severity=error prepare-vm-debian.sh install.sh
+        run: |
+          shellcheck --severity=error prepare-vm-debian.sh install.sh
+          find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
       - name: Check command-line help and version
         run: |
           bash ./prepare-vm-debian.sh --help | grep -q -- "--check"
           bash ./prepare-vm-debian.sh --version | grep -q "2.1.0"
           bash ./install.sh --help | grep -q "PREPARE_VM_VERSION"
+          bash ./profiles/divertissement/install.sh --help | grep -q -- "--services"
+          bash ./profiles/divertissement/install.sh --version | grep -q "1.0.0"
 
   startup-smoke-test:
     strategy:
@@ -43,7 +50,7 @@ jobs:
         debian: [bookworm, trixie]
     runs-on: ubuntu-latest
     container:
-      image: debian:${{ matrix.debian }}-slim
+      image: debian:\${{ matrix.debian }}-slim
       options: --user 0:0
     steps:
       - name: Checkout
