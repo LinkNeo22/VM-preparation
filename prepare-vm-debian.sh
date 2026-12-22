@@ -872,8 +872,10 @@ add_nfs_share() {
                 return 1
             fi
             info "Le même partage existe déjà dans /etc/fstab ; le script ne modifie pas cette entrée."
-            write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"
-            return $?
+            if ! write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"; then
+                return 1
+            fi
+            return 0
         fi
 
     fi
