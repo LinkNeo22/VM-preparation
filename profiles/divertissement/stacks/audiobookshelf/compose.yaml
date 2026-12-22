@@ -10,8 +10,10 @@ services:
     volumes:
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/config:/config
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/metadata:/metadata
-      - ${MEDIA_DIR:-/srv/media}/Livres-audio:/audiobooks:ro
-      - ${MEDIA_DIR:-/srv/media}/Podcasts:/podcasts:ro
+      - type: bind
+        source: ${AUDIOBOOKSHELF_LIBRARY_DIR:?AUDIOBOOKSHELF_LIBRARY_DIR must be set}
+        target: /library
+        read_only: true
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}13378:80"
     restart: unless-stopped
