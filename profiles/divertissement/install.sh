@@ -100,6 +100,15 @@ if (( DRY_RUN )); then
   exit 0
 fi
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
+LOG_FILE="/var/log/profile-divertissement.log"
+install -d -m 0750 /var/log
+ touch "$LOG_FILE"
+chmod 0600 "$LOG_FILE"
+exec > >(tee -a "$LOG_FILE") 2>&1
+if command -v flock >/dev/null 2>&1; then
+  exec 9>/run/lock/profile-divertissement.lock
+  flock -n 9 || die "Une autre installation du profil Divertissement est déjà en cours."
+fi
 STANDARDS_SCRIPT="$SCRIPT_DIR/../standards/prepare-vm-debian.sh"
 STANDARDS_MARKER="/etc/prepare-vm-debian/standards-completed"
 [[ -r "$STANDARDS_SCRIPT" ]] || die "Script standards absent : $STANDARDS_SCRIPT"
@@ -147,6 +156,7 @@ elif (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
 else
   die "Jeton API absent. Fournir --api-key-file ou PORTAINER_API_KEY."
 fi
+chmod 0600 "$API_KEY_FILE"
 source "$SCRIPT_DIR/lib/portainer-api.sh"
 portainer_api_init
 endpoint="$(portainer_api GET "/endpoints/$ENDPOINT_ID")"
