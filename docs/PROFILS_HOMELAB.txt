@@ -23,7 +23,6 @@ Services :
 - Docker Engine
 - Docker Compose V2
 - Portainer
-- Traefik ou Nginx Proxy Manager
 - Watchtower (optionnel, avec prudence)
 - cAdvisor (optionnel)
 
@@ -35,6 +34,7 @@ Services :
 - Unbound (DNS récursif, optionnel)
 - Kea DHCP (optionnel)
 - Outils de diagnostic réseau
+- Traefik ou Nginx Proxy Manager
 
 4. STOCKAGE / PARTAGES
 ---------------------
@@ -107,6 +107,7 @@ Services :
 - Jellyfin ou Plex
 - Navidrome
 - Audiobookshelf
+- Kavita
 
 12. DOMOTIQUE
 -------------
