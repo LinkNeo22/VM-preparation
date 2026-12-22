@@ -45,13 +45,16 @@ PY
 PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 [[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ ]] || die "PUID/PGID invalides."
+
 install -d -m 0755 "$MEDIA_DIR/Films" "$MEDIA_DIR/Series" "$MEDIA_DIR/Musique" "$MEDIA_DIR/Livres-audio" "$MEDIA_DIR/Mangas"
 install -d -m 0750 "$DATA_DIR"
+
 if [[ -e "$DATA_DIR/compose.yaml" ]]; then
-  (( FORCE == 1 )) || die "$DATA_DIR/compose.yaml existe. Relancer avec --force après vérification."
+  (( FORCE == 1 )) || die "$DATA_DIR/compose.yaml existe. Vérifier le fichier ou relancer avec --force."
   cp -a "$DATA_DIR/compose.yaml" "$DATA_DIR/compose.yaml.$(date +%Y%m%d-%H%M%S).bak"
 fi
 install -m 0640 "$SCRIPT_DIR/compose.yaml" "$DATA_DIR/compose.yaml"
+
 if [[ ! -e "$DATA_DIR/.env" ]]; then
   cat > "$DATA_DIR/.env" <<EOF
 MEDIA_DIR=$MEDIA_DIR
@@ -71,11 +74,21 @@ else
   log "Fichier .env existant conservé sans modification."
   log "Vérifier manuellement les chemins, l'adresse LAN, PUID/PGID et COMPOSE_PROFILES."
 fi
+
 for service in jellyfin navidrome audiobookshelf kavita; do
-  case ",$SERVICES," in *,"$service",*) install -d -m 0750 "$DATA_DIR/$service" ;; esac
+  case ",$SERVICES," in
+    *,"$service",*)
+      case "$service" in
+        jellyfin) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache" ;;
+        navidrome) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/navidrome" ;;
+        audiobookshelf) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata" ;;
+        kavita) install -d -m 0750 -o "$PUID" -g "$PGID" "$DATA_DIR/kavita" ;;
+      esac
+      ;;
+  esac
 done
-chown -R "$PUID:$PGID" "$DATA_DIR"
 chmod 0750 "$DATA_DIR"
 chmod 0640 "$DATA_DIR/.env" "$DATA_DIR/compose.yaml"
-log "Fichiers préparés dans $DATA_DIR. Déployer compose.yaml comme stack dans Portainer."
+log "Fichiers préparés dans $DATA_DIR. Les données existantes ne sont pas supprimées."
 log "Adresse d'écoute LAN : $BIND_ADDRESS. Aucune règle de pare-feu n'a été modifiée."
+log "Déployer compose.yaml comme stack dans Portainer."
