@@ -381,6 +381,53 @@ docker_start_and_verify() {
     fi
 }
 
+ensure_docker_compose_plugin() {
+    local compose_version architecture asset_arch url temporary_dir checksum expected plugin_dir
+    if compose_version="$(docker compose version --short 2>/dev/null)" &&
+       [[ "$compose_version" =~ ^v?([2-9]|[1-9][0-9])[.][0-9] ]]; then
+        info "Docker Compose CLI plugin déjà disponible : $compose_version."
+        return 0
+    fi
+
+    case "$(dpkg --print-architecture)" in
+        amd64) asset_arch="x86_64" ;;
+        arm64) asset_arch="aarch64" ;;
+        *)
+            error "Docker Compose plugin épinglé non pris en charge pour cette architecture."
+            return 1
+            ;;
+    esac
+
+    command -v curl >/dev/null 2>&1 || apt-get install -y curl ca-certificates
+    temporary_dir="$(mktemp -d)"
+    url="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-${asset_arch}"
+    if ! curl -fsSL --retry 3 "$url" -o "$temporary_dir/docker-compose" ||
+       ! curl -fsSL --retry 3 "$url.sha256" -o "$temporary_dir/checksum"; then
+        rm -rf "$temporary_dir"
+        error "Téléchargement de Docker Compose plugin v5.8.1 impossible."
+        return 1
+    fi
+
+    expected="$(awk 'NR == 1 {print $1}' "$temporary_dir/checksum")"
+    if [[ ! "$expected" =~ ^[A-Fa-f0-9]{64}$ ]] ||
+       ! printf '%s  %s\n' "$expected" "$temporary_dir/docker-compose" | sha256sum -c -; then
+        rm -rf "$temporary_dir"
+        error "La vérification SHA-256 de Docker Compose plugin a échoué."
+        return 1
+    fi
+
+    plugin_dir="/usr/local/lib/docker/cli-plugins"
+    install -d -m 0755 "$plugin_dir"
+    install -m 0755 "$temporary_dir/docker-compose" "$plugin_dir/docker-compose"
+    rm -rf "$temporary_dir"
+
+    docker compose version --short >/dev/null 2>&1 || {
+        error "Docker Compose plugin n'est pas opérationnel après installation."
+        return 1
+    }
+    success "Docker Compose plugin installé et vérifié."
+}
+
 install_docker_debian() {
     info "Installation de Docker depuis les dépôts Debian..."
     apt-get update
@@ -395,11 +442,6 @@ install_docker_debian() {
     fi
 
     local -a docker_packages=(docker.io)
-    if package_available docker-compose; then
-        docker_packages+=(docker-compose)
-    else
-        warn "docker-compose est indisponible dans les dépôts Debian configurés."
-    fi
     if package_available docker-buildx; then
         docker_packages+=(docker-buildx)
     else
@@ -408,6 +450,7 @@ install_docker_debian() {
 
     apt-get install -y "${docker_packages[@]}"
     docker_start_and_verify
+    ensure_docker_compose_plugin
 }
 
 backup_config_file() {
