@@ -63,10 +63,12 @@ env_for() {
     jq -n --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" --arg db_password "$DB_PASSWORD" \
       --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" --arg tz "$TZ" --arg version "$IMMICH_VERSION" \
       --arg db_user "$DB_USERNAME" --arg db_name "$DB_DATABASE_NAME" \
+      --arg puid "$PUID" --arg pgid "$PGID" \
       '[{name:"IMMICH_UPLOAD_DIR",value:$upload},{name:"IMMICH_DB_DIR",value:$db},
         {name:"DB_PASSWORD",value:$db_password},{name:"DB_USERNAME",value:$db_user},
         {name:"DB_DATABASE_NAME",value:$db_name},{name:"IMMICH_VERSION",value:$version},
-        {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},{name:"TZ",value:$tz}]'
+        {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},
+        {name:"PUID",value:$puid},{name:"PGID",value:$pgid},{name:"TZ",value:$tz}]'
     return
   fi
   image_key="$(image_variable "$service")"
