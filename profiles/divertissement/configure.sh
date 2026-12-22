@@ -49,11 +49,11 @@ done
 
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 [[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "DATA_DIR doit être absolu et ne contenir que des caractères simples."
+path_regex='^/[A-Za-z0-9_./ -]+$'
 for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR; do
   value="${!key}"
-  if [[ -n "$value" ]]; then
-    [[ "$value" = /* ]] || die "$key doit être un chemin absolu."
-    [[ "$value" != *
+  [[ -z "$value" || "$value" =~ $path_regex ]] || die "$key doit être un chemin absolu (lettres, chiffres, /, _, ., - et espaces)."
+done
 [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
 PORTAINER_URL="${PORTAINER_URL%/}"
 [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
