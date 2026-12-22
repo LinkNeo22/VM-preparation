@@ -3,7 +3,12 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="/etc/vm-preparation/profiles/divertissement/config.env"
 STATE_FILE="/etc/vm-preparation/profiles/divertissement/deployments.json"
-SERVICES="jellyfin,navidrome,audiobookshelf,kavita,immich"
+SERVICES=""
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$CONFIG_FILE"
+fi
+SERVICES="${SERVICES:-jellyfin}"
 FORCE_UPDATE=0
 WAIT_SECONDS=180
 usage() { echo "Usage: sudo bash portainer.sh deploy|check [--services LIST] [--force-update] [--wait SECONDS]"; }
@@ -25,8 +30,6 @@ done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
 [[ -r "$CONFIG_FILE" ]] || die "Configuration absente. Exécuter install.sh d'abord."
-# shellcheck disable=SC1090
-source "$CONFIG_FILE"
 [[ -r "$DATA_DIR/.env" ]] || die "Fichier de variables local absent : $DATA_DIR/.env"
 # shellcheck disable=SC1090
 source "$DATA_DIR/.env"
@@ -162,15 +165,23 @@ deploy_one() {
   log "Stack $name mise à jour dans Portainer (ID $stack_id)."
 }
 check_one() {
-  local service="$1" name port stacks matches containers container_state code
+  local service="$1" name port stacks matches containers container_state code expected
+  local -a expected_containers=()
   name="$(stack_name "$service")"
   port="$(port_for "$service")"
   stacks="$(portainer_api GET "/stacks")"
   matches="$(jq --arg name "$name" --argjson endpoint "$ENDPOINT_ID" '[.[] | select(.Name == $name and .EndpointId == $endpoint)]' <<< "$stacks")"
   [[ "$(jq 'length' <<< "$matches")" == "1" ]] || { echo "[ATTENTE] Stack Portainer $name absente ou ambiguë."; return 1; }
   containers="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/containers/json?all=1")"
-  container_state="$(jq -r --arg expected "/$(container_name "$service")" '[.[] | select((.Names // []) | index($expected))][0].State // "absent"' <<< "$containers")"
-  [[ "$container_state" == "running" ]] || { echo "[ATTENTE] Conteneur $name : $container_state."; return 1; }
+  if [[ "$service" == "immich" ]]; then
+    expected_containers=(divertissement-immich-server divertissement-immich-machine-learning divertissement-immich-valkey divertissement-immich-postgres)
+  else
+    expected_containers=("$(container_name "$service")")
+  fi
+  for expected in "${expected_containers[@]}"; do
+    container_state="$(jq -r --arg expected "/$expected" '[.[] | select((.Names // []) | index($expected))][0].State // "absent"' <<< "$containers")"
+    [[ "$container_state" == "running" ]] || { echo "[ATTENTE] Conteneur $expected : $container_state."; return 1; }
+  done
   local health_host="${BIND_ADDRESS:-localhost}"
   code="$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "http://$health_host:$port/" || true)"
   [[ "$code" =~ ^[23][0-9][0-9]$ ]] || { echo "[ATTENTE] $name : HTTP ${code:-aucune réponse} sur $health_host:$port."; return 1; }
