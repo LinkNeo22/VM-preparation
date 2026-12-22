@@ -436,7 +436,7 @@ install_docker_official() {
         fi
     done
 
-    if (("${#conflicting_packages[@]}" > 0)); then
+    if ((${#conflicting_packages[@]} > 0)); then
         warn "Paquets en conflit détectés : ${conflicting_packages[*]}"
         warn "Ils seront retirés avec APT ; les données de /var/lib/docker ne seront pas supprimées."
         if ! ask_yes_no "Retirer ces paquets pour installer Docker CE ?" "n"; then
@@ -542,6 +542,10 @@ install_portainer_agent() {
     read -r -p "Adresse IPv4 d'écoute de l'Agent [0.0.0.0 = toutes les interfaces] : " agent_bind_address || true
     agent_bind_address="${agent_bind_address:-0.0.0.0}"
     if [[ "$agent_bind_address" != "0.0.0.0" ]]; then
+        if ! command -v ip >/dev/null 2>&1; then
+            error "La commande ip est absente ; installe iproute2 avant de limiter l'écoute de l'Agent."
+            return 1
+        fi
         if ! ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
             error "L'adresse $agent_bind_address n'est pas configurée sur cette VM."
             return 1
