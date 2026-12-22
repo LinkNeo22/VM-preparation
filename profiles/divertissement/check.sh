@@ -20,11 +20,13 @@ done
 command -v docker >/dev/null 2>&1 || die "Docker est absent."
 command -v curl >/dev/null 2>&1 || die "curl est requis pour le contrôle HTTP."
 cd "$DATA_DIR"
-set -a
-# shellcheck disable=SC1091
-source ./.env
-set +a
-SERVICES="${SERVICES:-${COMPOSE_PROFILES:-jellyfin}}"
+get_env() {
+  awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' .env
+}
+BIND_ADDRESS="$(get_env BIND_ADDRESS)"
+[[ -n "$BIND_ADDRESS" ]] || die "BIND_ADDRESS absent du fichier .env."
+SERVICES="${SERVICES:-$(get_env COMPOSE_PROFILES)}"
+SERVICES="${SERVICES:-jellyfin}"
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
 failed=0
 for service in ${SERVICES//,/ }; do
