@@ -410,8 +410,8 @@ backup_config_file() {
 
 install_docker_official() {
     local architecture keyring sources_file temporary_key
+    local remove_conflicts=0 package
     local -a conflicting_packages=()
-    local package
     architecture="$(dpkg --print-architecture)"
     keyring="/etc/apt/keyrings/docker.asc"
     sources_file="/etc/apt/sources.list.d/docker.sources"
@@ -428,8 +428,8 @@ install_docker_official() {
     apt-get update
     apt-get install -y ca-certificates curl
 
-    # Docker demande de retirer les paquets Debian/tiers en conflit avant
-    # l'installation de docker-ce. Les données /var/lib/docker ne sont pas supprimées.
+    # Détecte les paquets en conflit, mais ne les retire qu'après avoir
+    # confirmé que le dépôt Docker répond et fournit tous les paquets requis.
     for package in docker.io docker-compose docker-doc docker-buildx podman-docker containerd runc; do
         if package_installed "$package"; then
             conflicting_packages+=("$package")
@@ -438,12 +438,12 @@ install_docker_official() {
 
     if ((${#conflicting_packages[@]} > 0)); then
         warn "Paquets en conflit détectés : ${conflicting_packages[*]}"
-        warn "Ils seront retirés avec APT ; les données de /var/lib/docker ne seront pas supprimées."
-        if ! ask_yes_no "Retirer ces paquets pour installer Docker CE ?" "n"; then
-            info "Installation Docker officielle annulée."
+        warn "APT devra les retirer avant d'installer Docker CE."
+        if ! ask_yes_no "Confirmer le remplacement du moteur Debian/tiers par Docker CE ?" "n"; then
+            info "Installation Docker officielle annulée ; le moteur existant est conservé."
             return 0
         fi
-        apt-get remove -y "${conflicting_packages[@]}"
+        remove_conflicts=1
     fi
 
     install -d -m 0755 /etc/apt/keyrings
@@ -484,6 +484,13 @@ EOF_DOCKER_SOURCE
         fi
     done
 
+    # À ce stade, le dépôt et les paquets requis sont vérifiés : le remplacement
+    # du moteur existant peut être effectué en toute connaissance de cause.
+    if [[ "$remove_conflicts" -eq 1 ]]; then
+        warn "Retrait des paquets incompatibles. Les données /var/lib/docker ne sont pas supprimées."
+        apt-get remove -y "${conflicting_packages[@]}"
+    fi
+
     apt-get install -y "${required_packages[@]}"
     docker_start_and_verify
 
@@ -495,7 +502,6 @@ EOF_DOCKER_SOURCE
         warn "Le plugin Buildx n'a pas répondu après son installation."
     fi
 }
-
 install_docker() {
     echo
     echo "Source d'installation de Docker :"
@@ -538,9 +544,15 @@ install_portainer_agent() {
         return 1
     fi
 
-    agent_bind_address="0.0.0.0"
-    read -r -p "Adresse IPv4 d'écoute de l'Agent [0.0.0.0 = toutes les interfaces] : " agent_bind_address || true
+    if ! command -v ip >/dev/null 2>&1; then
+        error "La commande ip est absente ; installe iproute2 avant Portainer Agent."
+        return 1
+    fi
+    agent_bind_address="$(ip -o -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)"
     agent_bind_address="${agent_bind_address:-0.0.0.0}"
+    local requested_bind_address
+    read -r -p "Adresse IPv4 d'écoute de l'Agent [${agent_bind_address}] (0.0.0.0 = toutes) : " requested_bind_address || true
+    agent_bind_address="${requested_bind_address:-$agent_bind_address}"
     if [[ "$agent_bind_address" != "0.0.0.0" ]]; then
         if ! command -v ip >/dev/null 2>&1; then
             error "La commande ip est absente ; installe iproute2 avant de limiter l'écoute de l'Agent."
