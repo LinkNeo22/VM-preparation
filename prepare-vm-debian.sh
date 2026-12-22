@@ -696,18 +696,25 @@ refresh_docker_nfs_dependency() {
     systemctl daemon-reload
 }
 
+restore_previous_nfs_mount() {
+    local mountpoint="$1"
+    local mode="$2"
+    local automount_unit
+    automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
+
+    systemctl daemon-reload || true
+    if [[ "$mode" == "automount" ]]; then
+        if ! systemctl start "$automount_unit"; then
+            warn "L'ancienne configuration est restaurée, mais l'automontage $automount_unit n'a pas pu être réactivé."
+        fi
+    elif [[ "$mode" == "boot" ]]; then
+        timeout 35s mount "$mountpoint" || warn "L'ancienne configuration est restaurée, mais le partage $mountpoint n'a pas pu être remonté immédiatement."
+    fi
+}
+
 state_get_mount() {
     local mountpoint="$1"
     awk -F '\t' -v mp="$mountpoint" '$1 == mp { print $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$NFS_STATE_FILE" 2>/dev/null || true
-}
-
-state_remove_mount() {
-    local mountpoint="$1"
-    local tmp
-    tmp="$(mktemp)"
-    awk -F '\t' -v mp="$mountpoint" 'BEGIN{OFS="\t"} $1 != mp { print }' "$NFS_STATE_FILE" > "$tmp"
-    cat "$tmp" > "$NFS_STATE_FILE"
-    rm -f "$tmp"
 }
 
 add_nfs_share() {
@@ -717,7 +724,8 @@ add_nfs_share() {
     local mode="$4"
     local docker_used="$5"
     local source old_state old_source old_docker old_managed old_mode existing_line
-    local mount_unit automount_unit tmp
+    local mount_unit automount_unit tmp fstab_tmp state_tmp state_backup fstab_backup
+    local replace_existing=0 mounted_source
 
     source="${server}:${export_path}"
 
@@ -805,16 +813,16 @@ add_nfs_share() {
             return 0
         fi
 
-        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
         mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
         automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
-        systemctl stop "$automount_unit" 2>/dev/null || true
-        systemctl stop "$mount_unit" 2>/dev/null || true
-        tmp="$(mktemp)"
-        awk -v src="$old_source" -v mp="$mountpoint" 'BEGIN{removed=0} { if (!removed && $1==src && $2==mp && $3=="nfs") {removed=1; next} print }' /etc/fstab > "$tmp"
-        cat "$tmp" > /etc/fstab
-        rm -f "$tmp"
-        state_remove_mount "$mountpoint"
+        if mountpoint -q "$mountpoint"; then
+            mounted_source="$(findmnt -n -o SOURCE --mountpoint "$mountpoint" 2>/dev/null || true)"
+            if [[ "$mounted_source" != "$old_source" ]]; then
+                error "Le point $mountpoint est monté depuis '$mounted_source', pas depuis le partage géré '$old_source'. Aucun démontage automatique n'a été effectué."
+                return 1
+            fi
+        fi
+        replace_existing=1
     else
         existing_line="$(awk -v mp="$mountpoint" 'NF >= 3 && $1 !~ /^#/ && $2==mp {print; exit}' /etc/fstab)"
         if [[ -n "$existing_line" ]]; then
@@ -831,7 +839,6 @@ add_nfs_share() {
             return 0
         fi
 
-        cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
     fi
 
     local options
@@ -841,11 +848,111 @@ add_nfs_share() {
         options="defaults,_netdev,nofail,x-systemd.mount-timeout=30s"
     fi
 
-    printf '%s\t%s\t%s\tyes\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
-    printf '%s %s nfs %s 0 0\n' "$source" "$mountpoint" "$options" >> /etc/fstab
+    # Prépare les deux fichiers en parallèle. Aucune modification n'est appliquée
+    # tant que findmnt n'a pas validé la nouvelle table des systèmes de fichiers.
+    fstab_tmp="$(mktemp /etc/fstab.prepare-vm.XXXXXX)"
+    state_tmp="$(mktemp "${NFS_STATE_FILE}.XXXXXX")"
+    state_backup="$(mktemp "${NFS_STATE_FILE}.backup.XXXXXX")"
+    fstab_backup="$(mktemp /etc/fstab.prepare-vm-backup.XXXXXX)"
 
-    systemctl daemon-reload
-    refresh_docker_nfs_dependency
+    if ! cp -a "$NFS_STATE_FILE" "$state_backup" || ! cp -a /etc/fstab "$fstab_backup"; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de sauvegarder les fichiers de configuration NFS. Aucun changement appliqué."
+        return 1
+    fi
+
+    if [[ "$replace_existing" -eq 1 ]]; then
+        if ! awk -v src="$old_source" -v mp="$mountpoint" 'BEGIN{removed=0} { if (!removed && $1==src && $2==mp && $3=="nfs") {removed=1; next} print } END{if (!removed) exit 1}' /etc/fstab > "$fstab_tmp"; then
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Impossible d'identifier exactement l'ancienne entrée NFS dans /etc/fstab."
+            return 1
+        fi
+    else
+        if ! cat /etc/fstab > "$fstab_tmp"; then
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Impossible de préparer /etc/fstab."
+            return 1
+        fi
+    fi
+
+    if ! awk -F '\\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de préparer le fichier d'état NFS."
+        return 1
+    fi
+
+    printf '%s %s nfs %s 0 0\\n' "$source" "$mountpoint" "$options" >> "$fstab_tmp"
+    printf '%s\\t%s\\t%s\\tyes\\t%s\\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$state_tmp"
+
+    if ! findmnt --verify --tab-file "$fstab_tmp" >/dev/null 2>&1; then
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "La nouvelle configuration /etc/fstab est invalide. Aucun changement appliqué."
+        return 1
+    fi
+
+    chmod --reference=/etc/fstab "$fstab_tmp"
+    chmod --reference="$NFS_STATE_FILE" "$state_tmp"
+    cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+
+    # Le montage existant n'est arrêté qu'après validation complète de la nouvelle
+    # table. En cas d'échec, la configuration et l'automontage précédents reviennent.
+    if [[ "$replace_existing" -eq 1 ]]; then
+        if systemctl is-active --quiet "$automount_unit"; then
+            if ! systemctl stop "$automount_unit"; then
+                rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+                error "Impossible d'arrêter l'ancien automontage ; l'ancienne configuration est conservée."
+                return 1
+            fi
+        fi
+        if systemctl is-active --quiet "$mount_unit"; then
+            if ! systemctl stop "$mount_unit"; then
+                restore_previous_nfs_mount "$mountpoint" "$old_mode"
+                rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+                error "Impossible d'arrêter l'ancien montage ; l'ancienne configuration a été conservée."
+                return 1
+            fi
+        fi
+        if mountpoint -q "$mountpoint" && ! umount -- "$mountpoint"; then
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Le partage est encore utilisé et ne peut pas être démonté. Ancienne configuration conservée."
+            return 1
+        fi
+        if mountpoint -q "$mountpoint"; then
+            restore_previous_nfs_mount "$mountpoint" "$old_mode"
+            rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+            error "Le point $mountpoint est toujours monté ; remplacement annulé."
+            return 1
+        fi
+    fi
+
+    if ! mv -f "$fstab_tmp" /etc/fstab; then
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de remplacer /etc/fstab. L'ancienne configuration est conservée."
+        return 1
+    fi
+    if ! mv -f "$state_tmp" "$NFS_STATE_FILE"; then
+        cp -a "$fstab_backup" /etc/fstab
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Impossible de remplacer le fichier d'état NFS. /etc/fstab a été restauré."
+        return 1
+    fi
+
+    if ! refresh_docker_nfs_dependency; then
+        cp -a "$fstab_backup" /etc/fstab
+        cp -a "$state_backup" "$NFS_STATE_FILE"
+        refresh_docker_nfs_dependency || true
+        restore_previous_nfs_mount "$mountpoint" "$old_mode"
+        rm -f "$fstab_tmp" "$state_tmp" "$state_backup" "$fstab_backup"
+        error "Échec de rechargement systemd : l'ancienne configuration NFS a été restaurée."
+        return 1
+    fi
+
+    # Sauvegarde horodatée conservée pour une restauration manuelle.
+    cp -a "$fstab_backup" "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
+    rm -f "$state_backup" "$fstab_backup"
 
     mount_unit="$(systemd-escape --path --suffix=mount "$mountpoint")"
     automount_unit="$(systemd-escape --path --suffix=automount "$mountpoint")"
