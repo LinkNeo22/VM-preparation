@@ -142,7 +142,7 @@ PY
         python3 - "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$library_path" <<'PY'
 import os, sys
 upload, database, external = map(os.path.realpath, sys.argv[1:])
-for root in (upload, database):
+for root in (upload, database, data):
     if os.path.commonpath((root, external)) in (root, external):
         raise SystemExit(f"La bibliothèque externe {external} doit être distincte des stockages Immich {root}.")
 PY
@@ -153,7 +153,7 @@ PY
     check_directory_access 999 999 write "$db_value" "base PostgreSQL Immich (UID:GID 999:999)"
     command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
     db_fs="$(findmnt -n -o FSTYPE -T "$db_value" 2>/dev/null || true)"
-    [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
+    [[ "$db_fs" =~ ^(ext4|xfs|btrfs|zfs|f2fs|bcachefs)$ ]] || die "La base Immich doit utiliser un système de fichiers local pris en charge (ext4, xfs, btrfs, zfs, f2fs ou bcachefs ; détecté : ${db_fs:-inconnu})."
     python3 - "$value" "$db_value" "$DATA_DIR" <<'PY'
 import os, sys
 upload, database, data = map(os.path.realpath, sys.argv[1:])
