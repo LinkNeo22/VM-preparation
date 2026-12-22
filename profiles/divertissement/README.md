@@ -77,7 +77,7 @@ Variables communes recommandées dans chaque stack :
 | `MEDIA_DIR` | `/srv/media` (ou le chemin passé avec `--media-dir`) |
 | `DATA_DIR` | `/opt/homelab/divertissement` (ou le chemin passé avec `--data-dir`) |
 | `BIND_ADDRESS` | IPv4 LAN réellement attribuée à la VM |
-| `PUID` / `PGID` | UID/GID de l'utilisateur propriétaire des fichiers |
+| `PUID` / `PGID` | UID/GID de l'utilisateur propriétaire des fichiers (par défaut : 65534/65534, utilisateur système nobody sur Debian) |
 | `TZ` | `Europe/Paris` |
 
 Variable d'image propre à chaque stack : `JELLYFIN_IMAGE`, `NAVIDROME_IMAGE`, `AUDIOBOOKSHELF_IMAGE` ou `KAVITA_IMAGE`. Les tags fournis sont des versions de référence explicites ; vérifier les versions publiées avant une mise à jour et éviter `latest` en exploitation stable.
