@@ -18,7 +18,7 @@ TZ="Europe/Paris"
 FORCE_CONFIG=0
 
 usage() {
-  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID --bind IPv4 [options]"
+  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--bind IPv4] [options]"
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
@@ -52,19 +52,22 @@ PORTAINER_URL="${PORTAINER_URL%/}"
 [[ "$TZ" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "Fuseau horaire invalide."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
 command -v python3 >/dev/null 2>&1 || die "python3 est requis."
-command -v ip >/dev/null 2>&1 || die "iproute2 est requis."
+
 [[ -d "$MEDIA_DIR" ]] || die "Le répertoire médias $MEDIA_DIR n'existe pas. Vérifier le montage de stockage."
 
-python3 - "$BIND_ADDRESS" <<'PY'
+if [[ -n "$BIND_ADDRESS" ]]; then
+  python3 - "$BIND_ADDRESS" <<'PY'
 import ipaddress, sys
 try:
     ip = ipaddress.ip_address(sys.argv[1])
     if ip.version != 4 or ip.is_unspecified or ip.is_multicast or ip.is_loopback:
         raise ValueError()
 except ValueError:
-    raise SystemExit("BIND_ADDRESS doit être une IPv4 LAN utilisable.")
+    raise SystemExit("BIND_ADDRESS doit être une IPv4 LAN utilisable ou vide.")
 PY
-ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
+  command -v ip >/dev/null 2>&1 || die "iproute2 est requis pour vérifier l'adresse fournie."
+  ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
+fi
 
 media_paths=()
 for service in ${SERVICES//,/ }; do
