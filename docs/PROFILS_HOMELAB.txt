@@ -109,7 +109,7 @@ Services :
 - Audiobookshelf
 - Kavita
 
-Profil présent dans le dépôt : `profiles/divertissement/` (déploiement des applications conteneurisées via Portainer).
+Profil présent dans le dépôt : `profiles/divertissement/` (une stack Portainer indépendante par application).
 
 12. DOMOTIQUE
 -------------
