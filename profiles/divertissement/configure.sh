@@ -57,13 +57,22 @@ while (($#)); do
 done
 
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
-path_regex='^/[A-Za-z0-9_./ -]+
+validate_simple_path() {
+  python3 - "$1" "$2" <<'PY'
+import sys
+path, label = sys.argv[1:]
+allowed = set("/_.- ")
+if not path.startswith("/") or any(not (char.isalnum() or char in allowed) for char in path):
+    raise SystemExit(f"{label} doit être un chemin absolu composé de lettres, chiffres, espaces, /, _, . et - : {path}")
+PY
+}
+validate_simple_path "$DATA_DIR" DATA_DIR
 for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR; do
   value="${!key}"
   [[ -z "$value" ]] && continue
   IFS=';' read -r -a path_list <<< "$value"
   for library_path in "${path_list[@]}"; do
-    [[ "$library_path" =~ $path_regex ]] || die "$key contient un chemin invalide : $library_path"
+    validate_simple_path "$library_path" "$key"
   done
 done
 [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
