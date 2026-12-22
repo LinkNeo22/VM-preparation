@@ -110,13 +110,24 @@ for service in ${SERVICES//,/ }; do
     kavita) value="$KAVITA_LIBRARY_DIR" ;;
     immich) value="$IMMICH_UPLOAD_DIR"; db_value="$IMMICH_DB_DIR" ;;
   esac
-  [[ -n "$value" && -d "$value" ]] || die "Le stockage de $service est absent ou non monté : $value"
-  if [[ "$service" != "immich" ]]; then
-    check_directory_access "$PUID" "$PGID" read "$value" "$service"
-  else
-    check_directory_access "$PUID" "$PGID" write "$value" "stockage d'import Immich"
-  fi
+  [[ -n "$value" ]] || die "Le stockage de $service est absent."
+  IFS=';' read -r -a library_paths <<< "$value"
+  for library_path in "${library_paths[@]}"; do
+    [[ -d "$library_path" ]] || die "Le dossier de bibliothèque est absent ou non monté : $library_path"
+    if [[ "$service" != "immich" ]]; then
+      check_directory_access "$PUID" "$PGID" read "$library_path" "$service"
+    else
+      check_directory_access "$PUID" "$PGID" write "$library_path" "stockage d'import Immich"
+    fi
+  done
   if [[ "$service" == "immich" ]]; then
+    if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
+      IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
+      for library_path in "${external_paths[@]}"; do
+        [[ -d "$library_path" ]] || die "Bibliothèque externe Immich absente : $library_path"
+        check_directory_access "$PUID" "$PGID" read "$library_path" "bibliothèque externe Immich"
+      done
+    fi
     [[ -n "$db_value" && -d "$db_value" ]] || die "Le dossier de base PostgreSQL Immich doit exister : $db_value"
     check_directory_access 999 999 write "$db_value" "base PostgreSQL Immich (UID:GID 999:999)"
     command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
