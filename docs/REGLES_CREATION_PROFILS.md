@@ -296,7 +296,58 @@ l'authentification, les contrôles d'accès et les protections propres à
 chaque service. Toute exposition hors du LAN doit faire l'objet d'une
 demande et d'une validation explicites.
 
-10. OPTIONS ET INTERACTIONS
+
+10. SÉLECTION DU STOCKAGE ET DES DOSSIERS DE DONNÉES
+----------------------------------------------------
+Lors de l'installation et de la configuration d'un service qui utilise des
+fichiers ou des données personnelles, l'utilisateur doit pouvoir choisir
+où se trouvent les données que ce service doit lire ou écrire.
+
+Cela concerne notamment les bibliothèques multimédias de Jellyfin, les
+livres de Kavita, les documents, les photos, les sauvegardes et tout autre
+contenu géré par un service.
+
+Règles obligatoires :
+- Demander à l'utilisateur le ou les chemins de stockage à utiliser lorsque
+  le service en a besoin. Permettre de choisir des dossiers différents pour
+  les différentes bibliothèques ou catégories de données.
+- Autoriser une réponse vide pour tout chemin facultatif. Ne pas inventer
+  de chemin ni imposer un emplacement personnel par défaut.
+- Expliquer clairement le rôle de chaque chemin demandé : données à lire,
+  données à écrire, configuration, cache ou stockage persistant du service.
+- Pour les services Docker/Portainer, distinguer explicitement le chemin
+  réel sur l'hôte (source du montage) du chemin utilisé à l'intérieur du
+  conteneur (destination du montage). Afficher cette correspondance à
+  l'utilisateur et la documenter.
+- Vérifier que les chemins renseignés existent et sont accessibles. Si un
+  dossier doit être créé, demander confirmation avant sa création et ne
+  jamais remplacer ou déplacer des données existantes.
+- Vérifier et expliquer les droits nécessaires pour l'utilisateur ou le
+  groupe exécutant le service. Ne pas appliquer de permissions trop larges
+  (par exemple chmod 777) pour contourner un problème d'accès.
+- Permettre de choisir un accès en lecture seule lorsque le service doit
+  uniquement consulter les fichiers ; n'accorder l'écriture que si elle
+  est réellement nécessaire et acceptée par l'utilisateur.
+- Ne jamais formater, partitionner, monter ou modifier automatiquement un
+  disque ou un système de fichiers dans le seul but de configurer un service.
+  Toute opération de ce type nécessite une demande et une confirmation
+  explicites, avec avertissement sur les risques de perte de données.
+- En mode non interactif, accepter les chemins via les paramètres prévus
+  (arguments, variables d'environnement ou fichier de configuration).
+  Si un chemin indispensable manque, arrêter proprement ou désactiver la
+  fonctionnalité concernée ; ne jamais deviner un emplacement.
+- Conserver les choix de stockage dans une configuration identifiable et
+  persistante afin qu'une réexécution ne perde pas les paramètres choisis.
+- Ne jamais écraser, déplacer ou supprimer les données de l'utilisateur
+  lors d'une installation, d'une mise à jour ou d'une réexécution.
+- Documenter les chemins configurés, les montages, les droits requis et
+  la procédure permettant de modifier ultérieurement ces emplacements.
+
+Le README de chaque profil doit donner des exemples concrets de sélection
+des dossiers propres à ses services, sans présenter les chemins d'exemple
+comme des valeurs imposées.
+
+11. OPTIONS ET INTERACTIONS
 -------------------------
 - Distinguer clairement les composants obligatoires des options facultatives.
 - Ne pas installer les options facultatives sans choix explicite de
@@ -307,7 +358,7 @@ demande et d'une validation explicites.
 - Ne jamais demander interactivement une information en mode automatisé
   sans mécanisme de valeur ou d'erreur explicite.
 
-11. DOCUMENTATION OBLIGATOIRE
+12. DOCUMENTATION OBLIGATOIRE
 -----------------------------
 Chaque profil doit avoir un README.md contenant au minimum :
 1. Objectif et cas d'utilisation.
@@ -328,7 +379,7 @@ La documentation doit être mise à jour dans le même changement que les script
 lorsqu'un service, une dépendance, un port, un prérequis ou un comportement
 évolue.
 
-12. VÉRIFICATIONS AVANT VALIDATION
+13. VÉRIFICATIONS AVANT VALIDATION
 ---------------------------------
 Avant de considérer un profil comme terminé :
 - vérifier la syntaxe des scripts (notamment avec bash -n) ;
@@ -345,7 +396,7 @@ Quand un test réel n'est pas possible, le signaler clairement dans la
 documentation ou le compte rendu. Ne jamais prétendre qu'un test a réussi
 s'il n'a pas été exécuté.
 
-13. AJOUT ET MAINTENANCE D'UN PROFIL
+14. AJOUT ET MAINTENANCE D'UN PROFIL
 ------------------------------------
 Pour chaque nouveau profil :
 1. Vérifier qu'un profil existant ne couvre pas déjà le même besoin.
@@ -362,7 +413,7 @@ Pour chaque nouveau profil :
 Toute modification ultérieure doit préserver ces règles et mettre à jour
 les tests et la documentation concernés.
 
-14. PRINCIPES GÉNÉRAUX
+15. PRINCIPES GÉNÉRAUX
 ----------------------
 - Privilégier la simplicité, la lisibilité et la maintenance.
 - Préférer les paquets Debian ou les dépôts officiels des éditeurs.
