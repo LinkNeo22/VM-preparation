@@ -8,11 +8,9 @@ Ce dossier regroupe les scripts communs de préparation d'une VM Debian, indépe
 
 Il prépare le système, les outils essentiels, Docker en option, Portainer Agent, les montages NFS et QEMU Guest Agent. Il ne déploie pas les applications propres aux profils métier.
 
-## Compatibilité temporaire
+## Point d'entrée historique
 
-Le dépôt conserve également `/prepare-vm-debian.sh` à sa racine : l'installateur, le workflow de validation et le workflow de publication utilisent encore ce chemin. Le fichier présent ici est donc une copie synchronisée à ce stade, et non un remplacement du point d'entrée historique.
-
-Lors d'une évolution ultérieure, les workflows et l'installateur pourront être adaptés pour faire de ce dossier l'emplacement canonique, puis supprimer la duplication en toute sécurité.
+Le fichier `/prepare-vm-debian.sh` à la racine est désormais un simple relais vers `profiles/standards/prepare-vm-debian.sh`. L'implémentation du socle n'est maintenue qu'à un seul endroit ; les anciens appels et workflows conservent leur compatibilité.
 
 
 ## Marqueur de socle terminé
