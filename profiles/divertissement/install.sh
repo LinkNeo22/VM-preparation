@@ -117,6 +117,7 @@ while (($#)); do
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
     read -r -p "Chemin absolu pour les configurations, caches et données persistantes des services : " DATA_DIR
@@ -127,7 +128,6 @@ fi
 if [[ -n "$DATA_DIR" ]]; then
   [[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./ -]+$ ]] || die "DATA_DIR doit être un chemin absolu avec des caractères simples."
 fi
-if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
   read -r -p "IPv4 LAN attribuée à cette VM pour publier les services (recommandé) : " BIND_ADDRESS
 fi
@@ -167,7 +167,7 @@ for service in ${SERVICES//,/ }; do
         while :; do
           read -r -p "Dossier photo externe à lire dans Immich (facultatif, vide pour terminer) : " path
           [[ -n "$path" ]] || break
-          if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$path"; else IMMICH_EXTERNAL_LIBRARY_DIR="$path"; fi
+          if [[ "$SERVICES" == *immich* && -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$path"; else IMMICH_EXTERNAL_LIBRARY_DIR="$path"; fi
         done ;;
     esac
   fi
