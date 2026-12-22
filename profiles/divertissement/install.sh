@@ -107,7 +107,8 @@ source /etc/os-release
 [[ "${ID:-}" == "debian" && ( "${VERSION_ID:-}" == "12" || "${VERSION_ID:-}" == "13" ) ]] || die "Debian 12 ou 13 est requis."
 command -v docker >/dev/null 2>&1 || die "Docker absent : exécuter le profil standards et installer Docker."
 docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessible."
-for command_name in curl ip python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
+for command_name in curl ip ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
+[[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les quatre applications : amd64 ou arm64."
 if ! command -v jq >/dev/null 2>&1; then
   command -v apt-get >/dev/null 2>&1 || die "jq absent et apt-get indisponible."
   log "Installation du prérequis jq depuis les dépôts Debian."
@@ -145,6 +146,18 @@ docker_info="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/info")"
 remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
 [[ -n "$remote_host" && "${remote_host,,}" == "$(hostname | tr '[:upper:]' '[:lower:]')" ]] || die "L'endpoint $ENDPOINT_ID ne correspond pas à cette VM. Hôte Portainer : ${remote_host:-inconnu} ; VM locale : $(hostname)."
 [[ "$(jq -r '.Swarm.LocalNodeState // "inactive"' <<< "$docker_info")" != "active" ]] || die "Le profil prend en charge Docker standalone, pas Swarm."
+for service in ${SERVICES//,/ }; do
+  case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; esac
+  if ss -H -ltn "sport = :$port" | grep -q .; then
+    if ! docker ps --format '{{.Names}}' | grep -Fxq "divertissement-$service"; then
+      die "Le port TCP $port est déjà utilisé par un autre service. Résoudre le conflit avant le déploiement."
+    fi
+  fi
+done
+mem_kb="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
+if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < 2097152 )); then log "AVERTISSEMENT : moins de 2 Gio de mémoire disponible ; vérifier les ressources de la VM."; fi
+if [[ -d "$(dirname "$DATA_DIR")" ]]; then free_mb="$(df -Pm "$(dirname "$DATA_DIR")" | awk 'NR==2 {print $4}')"; else free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"; fi
+if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 10240 )); then log "AVERTISSEMENT : moins de 10 Gio libres sur le stockage des données."; fi
 args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
       --media-dir "$MEDIA_DIR" --data-dir "$DATA_DIR" --services "$SERVICES"
       --puid "$PUID" --pgid "$PGID" --tz "$TZ")
