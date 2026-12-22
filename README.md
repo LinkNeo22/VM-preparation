@@ -134,17 +134,27 @@ Le menu permet de modifier le nom de la machine, par exemple `VM-Divertissement`
 La méthode recommandée évite de copier le contenu du script dans Nano et ne nécessite pas d'installer Git. Depuis la console Proxmox de la VM, colle le bloc suivant :
 
 ```bash
+set -e
+
 if [ "$(id -u)" -eq 0 ]; then
-  apt-get update && apt-get install -y ca-certificates curl
+  apt-get update
+  apt-get install -y ca-certificates curl
 elif command -v sudo >/dev/null 2>&1 && sudo -v; then
-  sudo apt-get update && sudo apt-get install -y ca-certificates curl
+  sudo apt-get update
+  sudo apt-get install -y ca-certificates curl
 else
   su -c 'apt-get update && apt-get install -y ca-certificates curl'
-fi &&
-curl -fsSL --retry 3 https://raw.githubusercontent.com/LinkNeo22/VM-preparation/main/install.sh | bash
+fi
+
+INSTALLER="$(mktemp /tmp/prepare-vm-install.XXXXXX)"
+trap 'rm -f "$INSTALLER"' EXIT
+curl -fsSL --retry 3 \
+  https://raw.githubusercontent.com/LinkNeo22/VM-preparation/main/install.sh \
+  -o "$INSTALLER"
+bash "$INSTALLER"
 ```
 
-Le bloc installe uniquement les outils nécessaires au téléchargement (`ca-certificates` et `curl`), en utilisant root, sudo ou su selon les possibilités de la VM. L'installateur récupère ensuite la dernière version stable publiée sur GitHub, télécharge son empreinte SHA-256, la vérifie, puis exécute le script depuis un vrai fichier temporaire. Le préparateur gère ensuite lui-même l'élévation des privilèges.
+Le bloc installe uniquement les outils nécessaires au téléchargement (`ca-certificates` et `curl`), en utilisant root, sudo ou su selon les possibilités de la VM. L'installateur est d'abord enregistré dans un vrai fichier temporaire : le menu conserve ainsi l'accès au clavier. Il récupère ensuite la dernière version stable publiée sur GitHub, télécharge son empreinte SHA-256, la vérifie, puis exécute le préparateur depuis un vrai fichier temporaire.
 
 La VM doit disposer d'un accès réseau et de dépôts APT Debian fonctionnels. La commande peut être lancée depuis un compte root ou un compte standard disposant de sudo ou du mot de passe root.
 
@@ -165,6 +175,8 @@ curl -fL https://github.com/LinkNeo22/VM-preparation/releases/download/v2.1.0/pr
 sha256sum --check prepare-vm-debian.sh.sha256
 bash prepare-vm-debian.sh
 ```
+
+La sélection d'une version précise télécharge les fichiers de la release correspondante. La première release (v2.1.0) peut être publiée depuis GitHub : ouvrir **Actions → Publish stable release → Run workflow**, sélectionner la branche `main`, puis conserver `2.1.0` dans le champ `version`. Le workflow vérifie que cette valeur correspond à `SCRIPT_VERSION`, crée le tag et publie les deux fichiers nécessaires à l'installateur.
 
 ### 8.3. Téléchargement et lancement manuels
 

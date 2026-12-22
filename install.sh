@@ -91,9 +91,13 @@ VERSION_OUTPUT="$(bash "${SCRIPT_PATH}" --version)"
 printf '[OK] %s vérifié : %s\n' "${SCRIPT_ASSET}" "${VERSION_OUTPUT}"
 printf '[INFO] Lancement du préparateur Debian...\n'
 
-if bash "${SCRIPT_PATH}" "$@"; then
-    exit 0
+# Si install.sh a été lancé avec « curl | bash », Bash a consommé son entrée
+# standard pour lire l'installateur. Récupère alors le terminal pour conserver
+# le menu interactif et ses saisies utilisateur.
+if [[ -t 0 ]]; then
+    bash "${SCRIPT_PATH}" "$@"
+elif { exec 3</dev/tty; } 2>/dev/null; then
+    bash "${SCRIPT_PATH}" "$@" <&3
 else
-    exit_code=$?
-    exit "${exit_code}"
+    bash "${SCRIPT_PATH}" "$@"
 fi
