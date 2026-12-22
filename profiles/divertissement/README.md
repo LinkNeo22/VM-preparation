@@ -118,7 +118,7 @@ Chaque application est une stack Compose autonome, avec un nom stable et un cont
 - si le Compose ou les variables ont été modifiés manuellement dans Portainer, le script détecte l'écart et refuse de les écraser ;
 - une stack existante sans état de suivi local (par exemple une ancienne installation) est également protégée.
 
-Pour ajouter Immich à une installation 2.1.x existante, renseigner ses deux chemins et lancer au minimum avec `--services immich --force-config` : cette option sauvegarde puis met à jour les fichiers locaux sans toucher aux quatre stacks déjà présentes. Pour une migration depuis une version 1.x ou 2.0.x, sauvegarder d'abord les données et le Compose actuel, puis renseigner les nouveaux chemins de stockage propres à chaque service. Les fichiers locaux et les stacks déjà existantes ne sont pas remplacés implicitement : lancer la migration avec --force-config et --force-update. Ces deux options sont indépendantes. Le profil sauvegarde les anciennes configurations locales et les définitions de stacks distantes avant leur remplacement forcé.
+Pour ajouter Immich à une installation 2.1.x ou 2.2.x existante, renseigner ses deux chemins et lancer au minimum avec `--services immich --force-config` : cette option sauvegarde puis met à jour les fichiers locaux sans toucher aux quatre stacks déjà présentes. Pour une migration depuis une version 1.x ou 2.0.x, sauvegarder d'abord les données et le Compose actuel, puis renseigner les nouveaux chemins de stockage propres à chaque service. Les fichiers locaux et les stacks déjà existantes ne sont pas remplacés implicitement : lancer la migration avec --force-config et --force-update. Ces deux options sont indépendantes. Le profil sauvegarde les anciennes configurations locales et les définitions de stacks distantes avant leur remplacement forcé.
 
 Pour forcer volontairement le remplacement d'une stack divergente, après avoir examiné les changements et effectué une sauvegarde :
 
@@ -220,7 +220,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 13. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- **Point restant à finaliser pour Portainer :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Il faut définir la VM centrale et la topologie réseau avant d'automatiser cette étape sans supposition.
+- **Point restant à finaliser pour Portainer :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Cette étape ne peut être automatisée sans connaître la VM centrale, son rôle (Server local ou distant) et la topologie réseau. Ne pas considérer le profil totalement conforme tant que cette intégration n'est pas faite.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
