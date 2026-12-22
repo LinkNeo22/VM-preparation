@@ -126,7 +126,14 @@ if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
   fi
 fi
 if [[ -n "$DATA_DIR" ]]; then
-  data_path_regex='^/[A-Za-z0-9_./ -]+
+  python3 - "$DATA_DIR" <<'PY'
+import sys
+path = sys.argv[1]
+allowed = set("/_.- ")
+if not path.startswith("/") or any(not (char.isalnum() or char in allowed) for char in path):
+    raise SystemExit("DATA_DIR doit être un chemin absolu composé de lettres, chiffres, espaces, /, _, . et -.")
+PY
+fi
 if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
   read -r -p "IPv4 LAN attribuée à cette VM pour publier les services (recommandé) : " BIND_ADDRESS
 fi
