@@ -13,5 +13,7 @@ services:
       - ${MEDIA_DIR:-/srv/media}/Livres-audio:/audiobooks:ro
       - ${MEDIA_DIR:-/srv/media}/Podcasts:/podcasts:ro
     ports:
-      - "${BIND_ADDRESS:?BIND_ADDRESS est obligatoire}:13378:80"
+      - target: 80
+        published: "13378"
+        host_ip: "${BIND_ADDRESS:-}"
     restart: unless-stopped
