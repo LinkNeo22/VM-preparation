@@ -67,6 +67,24 @@ class ImportSimulationTests(unittest.TestCase):
         finally:
             temp.cleanup()
 
+    def test_refuses_modified_compose(self):
+        temp, root = self.make_bundle()
+        try:
+            (root / "app/compose.yaml").write_text("services: {}\n")
+            responses = [
+                [{"Id":7,"Name":"target-vm","Status":1,"Type":2}],
+                {"ID":"engine-123","Name":"target-vm","Swarm":{"LocalNodeState":"inactive"}},
+                []
+            ]
+            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \
+                 patch.object(portainer_import, "request", side_effect=responses), \
+                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \
+                 patch("builtins.input", return_value="7"):
+                with self.assertRaises(SystemExit):
+                    portainer_import.main()
+        finally:
+            temp.cleanup()
+
     def test_import_sends_secret_and_checks_running_container(self):
         temp, root = self.make_bundle(secret=True)
         try:
