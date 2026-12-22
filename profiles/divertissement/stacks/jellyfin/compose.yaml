@@ -1,7 +1,7 @@
 name: divertissement-jellyfin
 services:
   jellyfin:
-    image: ${JELLYFIN_IMAGE:-jellyfin/jellyfin:10.10.7}
+    image: ${JELLYFIN_IMAGE:-jellyfin/jellyfin:12.4}
     container_name: divertissement-jellyfin
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
@@ -11,5 +11,5 @@ services:
       - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/cache:/cache
       - ${MEDIA_DIR:-/srv/media}:/media:ro
     ports:
-      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:8096:8096"
+      - "${BIND_ADDRESS:?BIND_ADDRESS est obligatoire}:8096:8096"
     restart: unless-stopped

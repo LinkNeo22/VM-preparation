@@ -1,16 +1,17 @@
 name: divertissement-audiobookshelf
 services:
   audiobookshelf:
-    image: ${AUDIOBOOKSHELF_IMAGE:-ghcr.io/advplyr/audiobookshelf:2.19.5}
+    image: ${AUDIOBOOKSHELF_IMAGE:-ghcr.io/advplyr/audiobookshelf:2.39.0}
     container_name: divertissement-audiobookshelf
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${MEDIA_DIR:-/srv/media}/Livres-audio:/audiobooks:ro
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/config:/config
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/metadata:/metadata
+      - ${MEDIA_DIR:-/srv/media}/Livres-audio:/audiobooks:ro
+      - ${MEDIA_DIR:-/srv/media}/Podcasts:/podcasts:ro
     ports:
-      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:13378:80"
+      - "${BIND_ADDRESS:?BIND_ADDRESS est obligatoire}:13378:80"
     restart: unless-stopped

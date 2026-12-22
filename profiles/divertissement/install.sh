@@ -1,95 +1,159 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
-VERSION="1.3.0"
+VERSION="2.0.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
+CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
+API_KEY_FILE="$PROFILE_STATE_DIR/portainer-api-key"
 MEDIA_DIR="/srv/media"
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
-SERVICES="jellyfin"
+PORTAINER_URL=""
+ENDPOINT_ID=""
+API_KEY_SOURCE=""
+CA_CERT=""
+SERVICES="jellyfin,navidrome,audiobookshelf,kavita"
+PUID="${SUDO_UID:-1000}"
+PGID="${SUDO_GID:-1000}"
+TZ="Europe/Paris"
 DRY_RUN=0
 CHECK=0
-FORCE=0
-LOG="/var/log/profile-divertissement.log"
-
+FORCE_CONFIG=0
+FORCE_UPDATE=0
+NON_INTERACTIVE=0
 usage() {
   cat <<'EOF'
-Profil Divertissement — préparation de stacks Portainer indépendantes.
-
-Usage:
-  sudo bash install.sh [options]
-
-Options:
-  --services LIST    jellyfin,navidrome,audiobookshelf,kavita
-  --media-dir PATH   Répertoire des médias (défaut : /srv/media)
-  --data-dir PATH    Répertoire des données (défaut : /opt/homelab/divertissement)
-  --bind IPv4        IPv4 LAN réellement attribuée à la VM (sinon détection)
-  --force            Remplacer les compose.yaml différents après sauvegarde
-  --dry-run          Afficher les actions sans modifier le système
-  --check            Vérifier les conteneurs préparés et démarrés
-  --list-services    Afficher les services disponibles
-  --version          Afficher la version du profil
-  --help             Afficher cette aide
-
-Chaque service sélectionné est préparé comme une stack Portainer distincte.
-Le déploiement des conteneurs s'effectue ensuite dans Portainer.
+Profil Divertissement v2.0.0 — déploiement automatique via l'API Portainer.
+Usage: sudo bash install.sh [options]
+  --services LIST       jellyfin,navidrome,audiobookshelf,kavita (tous par défaut)
+  --media-dir PATH      Racine des bibliothèques médias
+  --data-dir PATH       Données persistantes
+  --bind IPv4           IPv4 LAN de cette VM
+  --portainer-url URL   URL HTTPS de Portainer Server
+  --endpoint-id ID      Identifiant de l'environnement Docker Portainer
+  --api-key-file FILE   Fichier contenant le jeton API Portainer
+  --ca-cert FILE        Certificat CA pour une PKI privée
+  --puid UID --pgid GID Identité des dossiers persistants
+  --tz ZONE             Fuseau horaire
+  --force-config        Remplacer les fichiers locaux après sauvegarde
+  --force-update        Remplacer explicitement une stack Portainer divergente
+  --dry-run             Simuler sans connexion API ni modification
+  --check               Vérifier les stacks déjà déployées
+  --non-interactive     Interdire les questions interactives
+  --version --help      Informations et aide
+Le profil standards doit être exécuté. Une application = une stack Portainer.
 EOF
 }
-log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
-die() { log "ERREUR : $*"; exit 1; }
-
+die() { echo "[ERREUR] $*" >&2; exit 1; }
+log() { echo "[INFO] $*"; }
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$CONFIG_FILE"
+fi
 while (($#)); do
   case "$1" in
-    --services) (($# >= 2)) || die "Valeur manquante pour --services"; SERVICES="$2"; shift 2 ;;
-    --media-dir) (($# >= 2)) || die "Valeur manquante pour --media-dir"; MEDIA_DIR="$2"; shift 2 ;;
-    --data-dir) (($# >= 2)) || die "Valeur manquante pour --data-dir"; DATA_DIR="$2"; shift 2 ;;
-    --bind) (($# >= 2)) || die "Valeur manquante pour --bind"; BIND_ADDRESS="$2"; shift 2 ;;
-    --force) FORCE=1; shift ;;
+    --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
+    --media-dir) (($# >= 2)) || die "Valeur manquante"; MEDIA_DIR="$2"; shift 2 ;;
+    --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
+    --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
+    --portainer-url) (($# >= 2)) || die "Valeur manquante"; PORTAINER_URL="$2"; shift 2 ;;
+    --endpoint-id) (($# >= 2)) || die "Valeur manquante"; ENDPOINT_ID="$2"; shift 2 ;;
+    --api-key-file) (($# >= 2)) || die "Valeur manquante"; API_KEY_SOURCE="$2"; shift 2 ;;
+    --ca-cert) (($# >= 2)) || die "Valeur manquante"; CA_CERT="$2"; shift 2 ;;
+    --puid) (($# >= 2)) || die "Valeur manquante"; PUID="$2"; shift 2 ;;
+    --pgid) (($# >= 2)) || die "Valeur manquante"; PGID="$2"; shift 2 ;;
+    --tz) (($# >= 2)) || die "Valeur manquante"; TZ="$2"; shift 2 ;;
+    --force-config) FORCE_CONFIG=1; shift ;;
+    --force-update) FORCE_UPDATE=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --check) CHECK=1; shift ;;
-    --list-services) echo "jellyfin navidrome audiobookshelf kavita"; exit 0 ;;
+    --non-interactive) NON_INTERACTIVE=1; shift ;;
     --version) echo "$VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
-
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
 [[ "$MEDIA_DIR" = /* && "$DATA_DIR" = /* ]] || die "Les chemins doivent être absolus."
-[[ -f "$SCRIPT_DIR/configure.sh" && -f "$SCRIPT_DIR/check.sh" ]] || die "Fichiers du profil incomplets."
-
-if (( CHECK )); then
-  exec bash "$SCRIPT_DIR/check.sh" --data-dir "$DATA_DIR" --services "$SERVICES"
-fi
-[[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
-
+if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$BIND_ADDRESS" ]]; then
-  command -v ip >/dev/null 2>&1 || die "Commande ip absente : fournir --bind avec l'IPv4 LAN."
-  BIND_ADDRESS="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
+  command -v ip >/dev/null 2>&1 || die "iproute2 absent ; fournir --bind."
+  BIND_ADDRESS="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')"
 fi
-[[ -n "$BIND_ADDRESS" ]] || die "Détection IPv4 impossible : fournir --bind."
-
+[[ -n "$BIND_ADDRESS" ]] || die "Impossible de détecter l'IPv4 LAN ; fournir --bind."
+if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
+  if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
+  else die "Fournir --portainer-url avec l'URL HTTPS de Portainer Server."; fi
+fi
+if [[ ! "$ENDPOINT_ID" =~ ^[0-9]+$ ]]; then
+  if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "ID de l'environnement Docker Portainer : " ENDPOINT_ID
+  else die "Fournir --endpoint-id."; fi
+fi
+[[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Endpoint ID invalide."
+PORTAINER_URL="${PORTAINER_URL%/}"
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
-  log "Médias=$MEDIA_DIR ; données=$DATA_DIR ; adresse LAN=$BIND_ADDRESS"
-  for service in ${SERVICES//,/ }; do log " - $DATA_DIR/stacks/$service/compose.yaml"; done
-  log "Aucune modification effectuée ; Docker et le daemon ne sont pas requis pour ce mode."
+  log "VM=$(hostname), IPv4=$BIND_ADDRESS, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
+  log "Médias=$MEDIA_DIR ; données=$DATA_DIR"
+  for service in ${SERVICES//,/ }; do log "Stack à déployer : divertissement-$service"; done
+  log "Aucune connexion API et aucune modification effectuées."
   exit 0
 fi
-
-command -v docker >/dev/null 2>&1 || die "Docker Engine est requis."
-docker info >/dev/null 2>&1 || die "Le daemon Docker n'est pas actif ou inaccessible."
-command -v python3 >/dev/null 2>&1 || die "python3 est requis."
-command -v ip >/dev/null 2>&1 || die "La commande ip est requise."
-
-args=(--media-dir "$MEDIA_DIR" --data-dir "$DATA_DIR" --bind "$BIND_ADDRESS" --services "$SERVICES")
-(( FORCE )) && args+=(--force)
-install -d -m 0750 /var/log
-touch "$LOG"
-chmod 0600 "$LOG"
-exec > >(tee -a "$LOG") 2>&1
+[[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
+[[ -d /etc/prepare-vm-debian ]] || die "Le profil standards doit être exécuté avant ce profil (/etc/prepare-vm-debian absent)."
+[[ -f /etc/os-release ]] || die "Système Debian non détecté."
+# shellcheck disable=SC1091
+source /etc/os-release
+[[ "${ID:-}" == "debian" && ( "${VERSION_ID:-}" == "12" || "${VERSION_ID:-}" == "13" ) ]] || die "Debian 12 ou 13 est requis."
+command -v docker >/dev/null 2>&1 || die "Docker absent : exécuter le profil standards et installer Docker."
+docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessible."
+for command_name in curl ip python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
+if ! command -v jq >/dev/null 2>&1; then
+  command -v apt-get >/dev/null 2>&1 || die "jq absent et apt-get indisponible."
+  log "Installation du prérequis jq depuis les dépôts Debian."
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y jq
+fi
+command -v jq >/dev/null 2>&1 || die "Installation de jq impossible."
+[[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
+if [[ -z "$API_KEY_SOURCE" ]]; then API_KEY_SOURCE="$API_KEY_FILE"; fi
+install -d -m 0700 "$PROFILE_STATE_DIR"
+if [[ -n "${PORTAINER_API_KEY:-}" ]]; then
+  [[ "$PORTAINER_API_KEY" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Format de PORTAINER_API_KEY invalide."
+  printf '%s' "$PORTAINER_API_KEY" > "$API_KEY_FILE"
+  unset PORTAINER_API_KEY
+  chmod 0600 "$API_KEY_FILE"
+elif [[ -n "$API_KEY_SOURCE" && -r "$API_KEY_SOURCE" ]]; then
+  if [[ "$API_KEY_SOURCE" != "$API_KEY_FILE" ]]; then install -m 0600 "$API_KEY_SOURCE" "$API_KEY_FILE"; fi
+elif (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
+  read -r -s -p "Jeton API Portainer (saisie masquée) : " api_key
+  echo
+  [[ "$api_key" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Jeton API vide ou format invalide."
+  printf '%s' "$api_key" > "$API_KEY_FILE"
+  unset api_key
+  chmod 0600 "$API_KEY_FILE"
+else
+  die "Jeton API absent. Fournir --api-key-file ou PORTAINER_API_KEY."
+fi
+source "$SCRIPT_DIR/lib/portainer-api.sh"
+portainer_api_init
+endpoint="$(portainer_api GET "/endpoints/$ENDPOINT_ID")"
+[[ "$(jq -r '.Status // 0' <<< "$endpoint")" == "1" ]] || die "L'environnement Portainer $ENDPOINT_ID n'est pas en ligne."
+endpoint_type="$(jq -r '.Type // 0' <<< "$endpoint")"
+[[ "$endpoint_type" == "1" || "$endpoint_type" == "2" || "$endpoint_type" == "4" ]] || die "L'endpoint choisi n'est pas un environnement Docker."
+docker_info="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/info")"
+remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
+[[ -n "$remote_host" && "${remote_host,,}" == "$(hostname | tr '[:upper:]' '[:lower:]')" ]] || die "L'endpoint $ENDPOINT_ID ne correspond pas à cette VM. Hôte Portainer : ${remote_host:-inconnu} ; VM locale : $(hostname)."
+[[ "$(jq -r '.Swarm.LocalNodeState // "inactive"' <<< "$docker_info")" != "active" ]] || die "Le profil prend en charge Docker standalone, pas Swarm."
+args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
+      --media-dir "$MEDIA_DIR" --data-dir "$DATA_DIR" --services "$SERVICES"
+      --puid "$PUID" --pgid "$PGID" --tz "$TZ")
+[[ -n "$CA_CERT" ]] && args+=(--ca-cert "$CA_CERT")
+(( FORCE_CONFIG )) && args+=(--force-config)
 bash "$SCRIPT_DIR/configure.sh" "${args[@]}"
-log "Préparation terminée. Aucun conteneur n'a été déployé automatiquement."
-log "Créer une stack Portainer distincte pour chaque fichier compose.yaml sous $DATA_DIR/stacks."
-log "Recopier les variables d'environnement nécessaires depuis $DATA_DIR/.env dans chaque stack."
-log "Consulter $SCRIPT_DIR/README.md pour la procédure détaillée."
+deploy_args=(deploy --services "$SERVICES")
+(( FORCE_UPDATE )) && deploy_args+=(--force-update)
+bash "$SCRIPT_DIR/portainer.sh" "${deploy_args[@]}"
+log "Déploiement demandé à Portainer. Vérification des conteneurs et accès HTTP..."
+bash "$SCRIPT_DIR/portainer.sh" check --services "$SERVICES" --wait 180
+log "Profil Divertissement installé et vérifié."

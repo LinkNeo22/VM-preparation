@@ -1,126 +1,224 @@
 # Profil Divertissement
 
-Prépare des services multimédias sur Debian 12/13 avec **une stack Portainer indépendante par service**. Jellyfin, Navidrome, Audiobookshelf et Kavita peuvent être déployés, mis à jour, arrêtés ou supprimés séparément. Le script prépare les fichiers ; il ne déploie aucun conteneur.
+Version 2.0.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
 
-## Services
+Le profil ne déploie jamais les quatre applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
-| Stack Portainer | Usage | Port TCP | Répertoire média |
+## 1. Services
+
+| Stack Portainer | Fonction | Port LAN/TCP | Bibliothèques |
 |---|---|---:|---|
-| `divertissement-jellyfin` | Films et séries | 8096 | `Films/`, `Series/` |
-| `divertissement-navidrome` | Musique | 4533 | `Musique/` |
-| `divertissement-audiobookshelf` | Livres audio et podcasts | 13378 | `Livres-audio/`, `Podcasts/` |
-| `divertissement-kavita` | Mangas, BD et livres numériques | 5000 | `Mangas/`, `BD/`, `Livres-numeriques/` |
+| divertissement-jellyfin | Films et séries | 8096 | Films/, Series/ |
+| divertissement-navidrome | Musique et streaming audio | 4533 | Musique/ |
+| divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Livres-audio/, Podcasts/ |
+| divertissement-kavita | Mangas, BD et livres numériques | 5000 | Mangas/, BD/, Livres-numeriques/ |
 
-## Prérequis
+Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et Kavita 0.9.2. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
-- Debian 12 ou 13 ; Docker Engine installé et daemon actif.
-- Portainer Server relié à l'endpoint Docker cible ; un Agent seul n'est pas l'interface de gestion.
-- `bash`, `iproute2`, `python3`, `getent` et accès Internet pour télécharger les images.
-- Une adresse IPv4 LAN fixe ou réservée par DHCP, réellement attribuée à cette VM.
-- Stockage suffisant et ports 8096, 4533, 13378 et 5000 disponibles selon les services choisis.
+## 2. Prérequis
 
-Docker Compose V2 sur l'hôte n'est pas requis pour la préparation : Portainer effectue le déploiement des stacks.
+- Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les quatre services.
+- Le profil commun profiles/standards/ doit avoir été exécuté avant ce profil. Le script vérifie la présence de /etc/prepare-vm-debian.
+- Docker Engine installé et daemon actif sur la VM cible.
+- Portainer Server opérationnel et joignable en HTTPS. Il peut être sur une autre VM.
+- Environnement Docker Portainer (Local, Agent ou Edge Agent Docker) correspondant à la VM sur laquelle le script est lancé. Le script compare le nom de l'hôte Docker au nom de la VM locale et refuse un mauvais endpoint.
+- Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
+- curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
+- Une IPv4 LAN stable attribuée à la VM.
+- Stockage monté et répertoires médias déjà présents.
 
-## Préparation
+Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Si Portainer Server n'existe pas encore, il doit être installé sur la VM de gestion désignée et initialisé avant le déploiement. Le profil ne choisit pas lui-même cette VM centrale et ne remplace jamais une instance Portainer existante.
+
+## 3. Préparer Portainer
+
+1. Dans Portainer, ouvrir My account > Access tokens > Add access token.
+2. Créer un jeton réservé à ce script, avec les droits limités à l'environnement Docker cible et à la gestion des stacks.
+3. Copier le jeton : Portainer ne l'affiche plus après fermeture de la fenêtre.
+4. Relever l'identifiant numérique de l'environnement Docker (endpoint ID).
+5. Utiliser l'URL HTTPS du serveur, par exemple https://portainer.lan:9443.
+6. Si le serveur utilise une autorité de certification privée, exporter le certificat CA et le fournir avec --ca-cert. La vérification TLS n'est jamais désactivée.
+
+La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portainer-api-key avec des permissions root-only (0600). Elle n'est jamais intégrée au dépôt, aux fichiers Compose, aux variables de stack ou aux journaux.
+
+## 4. Préparer les bibliothèques médias
+
+Par défaut, le profil attend les répertoires suivants. Les créer sur le stockage local ou NFS avant l'installation :
+
+~~~text
+/srv/media/
+├── Films/
+├── Series/
+├── Musique/
+├── Livres-audio/
+├── Podcasts/
+├── Mangas/
+├── BD/
+└── Livres-numeriques/
+~~~
+
+Si le stockage est un montage NFS, vérifier qu'il est monté avant d'exécuter le profil. Le script vérifie que chaque dossier nécessaire existe et refuse de continuer si un dossier manque ; il n'écrit pas accidentellement sur le système de fichiers local sous-jacent à un montage absent.
+
+## 5. Installation et déploiement automatique
 
 Depuis la racine du dépôt :
 
-```bash
+~~~bash
 cd profiles/divertissement
-sudo bash install.sh
-sudo bash install.sh --services jellyfin,navidrome
-sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita --media-dir /mnt/medias
-sudo bash install.sh --services jellyfin --bind 192.168.1.20
-```
+sudo bash install.sh \
+  --portainer-url https://portainer.lan:9443 \
+  --endpoint-id 2 \
+  --services jellyfin,navidrome,audiobookshelf,kavita
+~~~
 
-Options : `--services LIST`, `--media-dir PATH`, `--data-dir PATH`, `--bind IPv4`, `--dry-run`, `--check`, `--force`, `--list-services`, `--version`, `--help`.
+Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il détecte l'IPv4 LAN par défaut. Pour la définir explicitement :
 
-Le mode `--dry-run` n'exige ni Docker ni daemon actif et ne modifie rien. Pour un lancement normal, le script vérifie que Docker répond et que l'adresse IPv4 fournie/détectée appartient bien à la VM.
+~~~bash
+sudo bash install.sh \
+  --portainer-url https://portainer.lan:9443 \
+  --endpoint-id 2 \
+  --bind 192.168.1.50 \
+  --media-dir /srv/media \
+  --data-dir /opt/homelab/divertissement
+~~~
 
-Arborescence préparée :
+Pour un jeton conservé dans un fichier sécurisé :
 
-```text
+~~~bash
+sudo bash install.sh --portainer-url https://portainer.lan:9443 \
+  --endpoint-id 2 --api-key-file /root/portainer-api-key
+~~~
+
+Options disponibles :
+
+| Option | Rôle |
+|---|---|
+| --services LIST | Choisir un ou plusieurs services (tous par défaut) |
+| --media-dir PATH | Racine des bibliothèques médias |
+| --data-dir PATH | Racine des configurations et données persistantes |
+| --bind IPv4 | Adresse LAN de cette VM |
+| --portainer-url URL | URL HTTPS de Portainer Server |
+| --endpoint-id ID | Environnement Docker Portainer cible |
+| --api-key-file FILE | Fichier contenant le jeton API |
+| --ca-cert FILE | Certificat CA pour une PKI privée |
+| --puid UID, --pgid GID | Identité numérique des dossiers persistants |
+| --tz ZONE | Fuseau horaire |
+| --force-config | Remplacer des fichiers locaux après sauvegarde |
+| --force-update | Remplacer explicitement une stack Portainer divergente |
+| --dry-run | Simuler sans connexion API ni modification |
+| --check | Vérifier les stacks existantes |
+| --non-interactive | Interdire les questions interactives |
+
+Le script vérifie Debian, Docker, le daemon, l'adresse IP, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les quatre stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
+
+## 6. Déploiement Portainer, édition et idempotence
+
+Chaque application est une stack Compose autonome, avec un nom stable et un contenu Compose enregistré dans Portainer. Les stacks restent visibles dans Stacks et leur Compose et leurs variables peuvent être consultés et modifiés depuis Portainer.
+
+À chaque réexécution :
+- une stack absente est créée ;
+- une stack déjà identique (Compose et variables) est laissée intacte ;
+- une stack modifiée par le script depuis son dernier déploiement est mise à jour ;
+- si le Compose ou les variables ont été modifiés manuellement dans Portainer, le script détecte l'écart et refuse de les écraser ;
+- une stack existante sans état de suivi local (par exemple une ancienne installation) est également protégée.
+
+Pour forcer volontairement le remplacement d'une stack divergente, après avoir examiné les changements et effectué une sauvegarde :
+
+~~~bash
+sudo bash install.sh --portainer-url https://portainer.lan:9443 \
+  --endpoint-id 2 --force-update
+~~~
+
+Avant ce remplacement forcé, le Compose distant et les variables sont sauvegardés dans $DATA_DIR/backups/portainer/ avec des permissions restrictives. Prune reste désactivé et aucune suppression de volume n'est demandée.
+
+L'état de suivi (identifiants de stack et empreintes SHA-256, sans secrets) est stocké dans /etc/vm-preparation/profiles/divertissement/deployments.json.
+
+## 7. Stockage, permissions et réseau
+
+Données persistantes :
+
+~~~text
 /opt/homelab/divertissement/
 ├── .env
-└── stacks/
-    ├── jellyfin/compose.yaml
-    ├── navidrome/compose.yaml
-    ├── audiobookshelf/compose.yaml
-    └── kavita/compose.yaml
-```
+├── jellyfin/config/
+├── jellyfin/cache/
+├── navidrome/
+├── audiobookshelf/config/
+├── audiobookshelf/metadata/
+├── kavita/
+├── stacks/<service>/compose.yaml
+└── backups/portainer/
+~~~
 
-Les données persistantes sont dans `/opt/homelab/divertissement/<service>/`. Les médias sont sous `/srv/media` par défaut. Les dossiers de configuration sont créés uniquement pour les services sélectionnés.
+Les dossiers de configuration sont créés pour les services sélectionnés et appartiennent à PUID:PGID (1000:1000 par défaut). Le profil ne fait aucun chown -R. Les médias sont montés en lecture seule. Vérifier que l'identité choisie peut lire les bibliothèques et écrire dans les dossiers persistants.
 
-## Idempotence et protection des données
+Les ports sont publiés uniquement sur BIND_ADDRESS, jamais sur 0.0.0.0 par défaut. Le script ne modifie pas le pare-feu. Autoriser uniquement les ports nécessaires depuis le LAN de confiance et ne pas créer de redirection Internet. L'accès distant doit passer par un VPN ou un reverse proxy HTTPS correctement sécurisé.
 
-- Si un Compose existant est identique à la source, il est conservé sans réécriture.
-- Si un Compose existe et diffère, le script s'arrête sans le modifier. Ajouter `--force` pour autoriser son remplacement ; une sauvegarde horodatée unique est alors créée.
-- Le fichier `.env` existant n'est jamais écrasé automatiquement.
-- Aucun `chown -R`, aucune suppression de données ou de médias n'est effectué.
-- Le script vérifie les destinations Compose avant de commencer les modifications.
-
-## Déploiement Portainer : une stack à la fois
-
-Pour chaque service sélectionné :
-
-1. Ouvrir Portainer et sélectionner l'endpoint Docker de cette VM.
-2. Aller dans **Stacks > Add stack** et donner le nom correspondant, par exemple `divertissement-jellyfin`.
-3. Dans **Web editor**, coller le contenu de `/opt/homelab/divertissement/stacks/jellyfin/compose.yaml`.
-4. Dans **Environment variables**, saisir les variables de cette stack. Le fichier `.env` présent sur la VM n'est **pas importé automatiquement** par le Web editor Portainer.
-5. Renseigner obligatoirement `BIND_ADDRESS` avec l'IPv4 LAN de la VM. Ne pas utiliser `0.0.0.0`. Ajouter les variables de chemins et la variable d'image propre au service.
-6. Déployer, puis recommencer avec le service suivant.
-
-Variables communes recommandées dans chaque stack :
-
-| Variable | Valeur |
+| Service | Adresse |
 |---|---|
-| `MEDIA_DIR` | `/srv/media` (ou le chemin passé avec `--media-dir`) |
-| `DATA_DIR` | `/opt/homelab/divertissement` (ou le chemin passé avec `--data-dir`) |
-| `BIND_ADDRESS` | IPv4 LAN réellement attribuée à la VM |
-| `PUID` / `PGID` | UID/GID de l'utilisateur propriétaire des fichiers (par défaut : 65534/65534, utilisateur système nobody sur Debian) |
-| `TZ` | `Europe/Paris` |
+| Jellyfin | http://IP_LAN_VM:8096 |
+| Navidrome | http://IP_LAN_VM:4533 |
+| Audiobookshelf | http://IP_LAN_VM:13378 |
+| Kavita | http://IP_LAN_VM:5000 |
 
-Variable d'image propre à chaque stack : `JELLYFIN_IMAGE`, `NAVIDROME_IMAGE`, `AUDIOBOOKSHELF_IMAGE` ou `KAVITA_IMAGE`. Les tags fournis sont des versions de référence explicites ; vérifier les versions publiées avant une mise à jour et éviter `latest` en exploitation stable.
+## 8. Vérification
 
-## Permissions des fichiers
+Après le déploiement, l'installateur attend jusqu'à 180 secondes que les stacks existent dans Portainer, que les conteneurs soient en état running et que les interfaces répondent en HTTP 2xx/3xx depuis la VM.
 
-Le script utilise les UID/GID de l'utilisateur ayant invoqué sudo, ou 1000/1000 si aucun UID/GID sudo n'est disponible. Il vérifie qu'un utilisateur et un groupe correspondants existent localement. Vérifier que cet utilisateur peut lire les médias et que les dossiers de données lui sont accessibles. Les bibliothèques médias sont montées en lecture seule. Les permissions des partages réseau (NFS/SMB) doivent être gérées séparément.
+~~~bash
+sudo bash check.sh
+sudo bash check.sh --services jellyfin,navidrome --wait 120
+~~~
 
-## Réseau et sécurité
+Cette vérification ne remplace pas un test depuis un autre appareil du LAN ni un test fonctionnel de lecture des médias.
 
-Les ports Compose sont liés explicitement à `BIND_ADDRESS`. Si cette variable est absente dans Portainer, Compose échoue volontairement au lieu d'écouter sur toutes les interfaces. Le script ne configure pas le pare-feu.
+## 9. Sauvegarde et restauration
 
-Autoriser uniquement les ports nécessaires depuis le sous-réseau LAN de confiance. Ne pas créer de redirection entrante depuis Internet. Pour un accès distant, privilégier un VPN ou un reverse proxy HTTPS correctement sécurisé.
+Sauvegarder régulièrement :
+- les dossiers de configuration et métadonnées sous $DATA_DIR ;
+- le fichier $DATA_DIR/.env ;
+- le contenu des bibliothèques médias selon la politique de stockage ;
+- la configuration Portainer et son volume de données sur le serveur de gestion ;
+- le jeton API séparément, dans un gestionnaire de secrets (ne pas l'inclure dans les archives partagées).
 
-| Service | URL LAN |
-|---|---|
-| Jellyfin | `http://IP_LAN_VM:8096` |
-| Navidrome | `http://IP_LAN_VM:4533` |
-| Audiobookshelf | `http://IP_LAN_VM:13378` |
-| Kavita | `http://IP_LAN_VM:5000` |
+Exemple de sauvegarde des données du profil :
 
-## Vérification
-
-Après le déploiement :
-
-```bash
-sudo bash check.sh --data-dir /opt/homelab/divertissement --services jellyfin
-sudo bash check.sh --data-dir /opt/homelab/divertissement --services jellyfin,navidrome --wait 45
-```
-
-Le contrôle vérifie que Docker répond, que les conteneurs sont démarrés et qu'ils retournent un statut HTTP 2xx/3xx sur la VM. Il ne remplace pas un test depuis un autre appareil du LAN ni une vérification fonctionnelle dans chaque application.
-
-## Sauvegarde, mise à jour et suppression
-
-Sauvegarder les configurations et le fichier `.env` (qui contient les paramètres locaux) avant toute mise à jour. Mettre à jour chaque stack indépendamment depuis Portainer avec un tag d'image validé. Pour retirer un service, arrêter puis supprimer uniquement sa stack dans Portainer ; conserver son dossier de données tant qu'une suppression n'a pas été décidée et sauvegardée.
-
-```bash
-sudo tar --xattrs --acls -czf divertissement-config-$(date +%F).tar.gz \
+~~~bash
+sudo tar --xattrs --acls -czf divertissement-$(date +%F).tar.gz \
   /opt/homelab/divertissement
-```
+~~~
 
-Le journal de préparation se trouve dans `/var/log/profile-divertissement.log`.
+Pour restaurer, arrêter les stacks depuis Portainer, restaurer les dossiers de configuration avec leurs propriétaires et permissions, puis redémarrer les stacks. Restaurer les bibliothèques médias depuis leur propre sauvegarde si nécessaire. Pour une restauration complète du serveur de gestion, restaurer également la sauvegarde Portainer selon sa documentation.
 
-## Limites
+## 10. Mise à jour
 
-L'accélération matérielle GPU, NFS/SMB, pare-feu, DNS, VPN, TLS et reverse proxy ne sont pas configurés automatiquement. Les conflits de ports et l'accès LAN doivent être vérifiés sur la VM. Les versions d'images sont à maintenir manuellement.
+Avant une mise à jour d'image :
+1. lire les notes de version officielles ;
+2. sauvegarder les données persistantes ;
+3. modifier le tag de l'image dans le Compose du dépôt et dans les variables de stack, ou préparer la version souhaitée ;
+4. examiner toute migration majeure ;
+5. déployer avec le script ou depuis Portainer.
+
+Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x.
+
+## 11. Dépannage
+
+- HTTP 401/403 : jeton invalide, expiré ou droits insuffisants sur l'environnement/les stacks.
+- Erreur TLS : installer la CA appropriée et relancer avec --ca-cert. Ne pas désactiver la validation TLS.
+- Endpoint non disponible : vérifier son statut dans Portainer, l'Agent et la connectivité entre Server et VM.
+- Mauvais hôte Docker : vérifier l'endpoint ID ; le script refuse de déployer sur une autre VM.
+- Dossier média absent : vérifier le montage NFS/stockage puis créer le dossier demandé.
+- Port occupé : identifier le service qui utilise le port avant de changer le port ou d'arrêter un service.
+- Stack divergente : comparer le Compose dans Portainer ; ne pas utiliser --force-update avant d'avoir sauvegardé les modifications.
+- Conteneur arrêté : consulter les logs du conteneur depuis Portainer et vérifier les permissions des dossiers.
+
+## 12. Désinstallation et retour arrière
+
+La suppression n'est pas automatisée afin d'éviter toute perte de données. Depuis Portainer, arrêter puis supprimer uniquement la stack concernée. Ne pas cocher la suppression des volumes. Conserver son dossier de configuration jusqu'à validation de la sauvegarde. Les dossiers médias ne sont jamais supprimés par le profil.
+
+## 13. Limites et options futures
+
+- L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
+- Le profil n'installe pas Portainer Server : le serveur central doit être désigné et initialisé avant l'exécution. Il ne remplace pas un Portainer Server existant.
+- Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
+- Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
+- Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.

@@ -1,15 +1,16 @@
 name: divertissement-kavita
 services:
   kavita:
-    image: ${KAVITA_IMAGE:-jvmilazz0/kavita:0.8.4}
+    image: ${KAVITA_IMAGE:-ghcr.io/kareadita/kavita:0.9.2}
     container_name: divertissement-kavita
+    user: "${PUID:-1000}:${PGID:-1000}"
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${MEDIA_DIR:-/srv/media}/Mangas:/manga:ro
       - ${DATA_DIR:-/opt/homelab/divertissement}/kavita:/kavita/config
+      - ${MEDIA_DIR:-/srv/media}/Mangas:/manga:ro
+      - ${MEDIA_DIR:-/srv/media}/BD:/comics:ro
+      - ${MEDIA_DIR:-/srv/media}/Livres-numeriques:/books:ro
     ports:
-      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:5000:5000"
+      - "${BIND_ADDRESS:?BIND_ADDRESS est obligatoire}:5000:5000"
     restart: unless-stopped
