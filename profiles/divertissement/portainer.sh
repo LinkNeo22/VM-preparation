@@ -7,6 +7,7 @@ SERVICES="jellyfin,navidrome,audiobookshelf,kavita"
 FORCE_UPDATE=0
 WAIT_SECONDS=180
 usage() { echo "Usage: sudo bash portainer.sh deploy|check [--services LIST] [--force-update] [--wait SECONDS]"; }
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage; exit 0; fi
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
 (($#)) || { usage; exit 2; }
