@@ -2,7 +2,8 @@
 
 **Projet :** Homelab  
 **Script :** `prepare-vm-debian.sh`  
-**Version de la documentation :** 1.0  
+**Version du script :** 2.0.1  
+**Version de la documentation :** 2.0.1  
 **Compatibilité annoncée par le script :** Debian 12 (Bookworm) et Debian 13 (Trixie)
 
 ## 1. Objectif
@@ -57,7 +58,7 @@ Le menu propose deux sources d'installation de Docker :
 1. **Dépôts Debian** : installe `docker.io`, puis `docker-compose` et `docker-buildx` lorsqu'ils sont disponibles. Les versions sont celles maintenues par Debian.
 2. **Dépôt officiel Docker** : configure la clé APT et la source officielle, puis installe `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-compose-plugin` et `docker-buildx-plugin`. Cette option fournit le plugin Compose V2.
 
-Lors du passage au dépôt officiel Docker, le script détecte les paquets Debian/tiers incompatibles. Il demande confirmation avant de les retirer avec APT. **Il ne supprime pas `/var/lib/docker`** : les conteneurs, images et volumes ne sont donc pas effacés par cette étape, mais le service Docker peut être interrompu pendant le changement de moteur. Ne mélange pas les deux sources de paquets sur une même installation.
+Lors du passage au dépôt officiel Docker, le script détecte les paquets Debian/tiers incompatibles, vérifie les paquets requis et simule la transaction avec `apt-get -s remove`. Il affiche les suppressions prévues et demande confirmation avant toute suppression réelle. **Il ne supprime pas `/var/lib/docker`** : les conteneurs, images et volumes ne sont pas effacés par cette étape, mais le service Docker peut être interrompu pendant le changement de moteur. Ne mélange pas les deux sources de paquets sur une même installation.
 
 Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il teste `docker compose` et, en repli, `docker-compose`.
 
@@ -68,12 +69,12 @@ Paramètres de l'Agent :
 - Port publié : TCP `9001`
 - Politique de redémarrage : `always`
 - Image : `portainer/agent:<version saisie>`
-- Adresse d'écoute : IP IPv4 de la route par défaut si détectée, sinon `0.0.0.0` ; une autre adresse locale (dont Tailscale) peut être saisie
+- Adresse d'écoute : IP IPv4 de la route par défaut si détectée ; si aucune IP n'est trouvée, une saisie est obligatoire. `0.0.0.0` exige une confirmation explicite
 - Secret : prise en charge facultative de `AGENT_SECRET`, saisi sans affichage
 
 Il faut saisir une version correspondant au serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script télécharge d'abord l'image demandée, puis demande confirmation avant de remplacer le conteneur.
 
-**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Par défaut, le script propose l'IP de l'interface utilisée par la route par défaut ; tu peux saisir l'IP Tailscale si le serveur Portainer doit joindre l'Agent par le VPN. Autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
+**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Par défaut, le script propose l'IP de l'interface utilisée par la route par défaut ; tu peux saisir l'IP Tailscale si le serveur Portainer doit joindre l'Agent par le VPN. L'écoute sur toutes les interfaces (`0.0.0.0`) exige une confirmation explicite. Autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
 
 ## 6. Configuration des partages NFS
 
@@ -100,7 +101,7 @@ Deux modes sont proposés :
 - **Automontage au premier accès** : systemd déclenche le montage lorsqu'un processus accède au point de montage. Cela évite de devoir monter immédiatement le partage au démarrage.
 - **Montage au démarrage** : le système tente de monter le partage au démarrage.
 
-Les entrées sont inscrites dans `/etc/fstab` avec les options réseau et `nofail`. Une sauvegarde de ce fichier est créée avant modification.
+Les entrées sont préparées dans des fichiers temporaires, puis vérifiées avec `findmnt --verify --tab-file` avant remplacement. Une sauvegarde horodatée de `/etc/fstab` est conservée. Le fichier d'état NFS et `/etc/fstab` sont mis à jour ensemble ; si le rechargement systemd ou l'activation d'un nouvel automontage échoue, l'ancienne configuration est restaurée.
 
 Les paramètres gérés par le script sont conservés dans `/etc/prepare-vm-debian/`. Le fichier `/etc/prepare-vm-debian/nfs-mounts.tsv` conserve l'état des partages ajoutés par le script.
 
@@ -110,7 +111,7 @@ Si un partage est déclaré comme utilisé par Docker, le script crée une dépe
 
 Cela réduit le risque que les conteneurs écrivent dans le répertoire local sous-jacent lorsque le partage réseau n'est pas monté. Il reste important de vérifier que le serveur NFS est joignable et que le montage fonctionne avant de déployer les conteneurs.
 
-Lorsqu'un partage déjà géré par le script est saisi de nouveau, les paramètres demandés (source, mode de montage et utilisation par Docker) sont comparés à l'état enregistré. En cas de différence, le script demande confirmation et reconfigure le montage. Une entrée fstab préexistante que le script ne gère pas reste protégée et doit être modifiée manuellement.
+Lorsqu'un partage déjà géré par le script est saisi de nouveau, les paramètres demandés (source, mode de montage et utilisation par Docker) sont comparés à l'état enregistré. En cas de différence, le script vérifie la source réellement montée, arrête proprement les unités systemd et refuse de démonter un autre système de fichiers. Il ne commence le remplacement qu'après validation de la nouvelle table, et tente de restaurer l'ancien montage en cas d'échec. Une entrée fstab préexistante que le script ne gère pas reste protégée et doit être modifiée manuellement.
 
 Pour les partages déclarés comme utilisés par Docker, le drop-in systemd ajoute une dépendance sur les points de montage NFS ainsi qu'un ordre après `network-online.target`. Le service Docker ne doit donc pas démarrer avant les montages requis.
 
