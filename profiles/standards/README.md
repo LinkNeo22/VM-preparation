@@ -17,4 +17,8 @@ Lors d'une évolution ultérieure, les workflows et l'installateur pourront êtr
 
 ## Marqueur de socle terminé
 
-Lorsque l'utilisateur choisit l'option 10 (Préparation complète) et que toutes les étapes sélectionnées se terminent correctement, le script crée `/etc/prepare-vm-debian/standards-completed`. Les profils spécialisés utilisent ce marqueur pour vérifier que le socle a été exécuté. Si le marqueur est absent, le profil Divertissement lance le menu standards avant de continuer. Le marqueur ne remplace pas les contrôles individuels : chaque profil spécialisé vérifie aussi ses propres dépendances, notamment Docker et Portainer.
+Lorsque l'utilisateur choisit l'option 10 (Préparation complète) et que toutes les étapes sélectionnées se terminent correctement, le script crée `/etc/prepare-vm-debian/standards-completed`. Les profils spécialisés utilisent ce marqueur pour vérifier que le socle a été exécuté.
+
+Le mode `--profile-bootstrap` permet à un profil spécialisé d'exécuter automatiquement la partie commune sans menu : mise à niveau Debian, outils essentiels, mises à jour automatiques et installation de Docker depuis APT Debian uniquement si Docker est absent. Le profil spécialisé demande un consentement avant cet appel ; en mode non interactif, ce consentement doit être explicite avec `--confirm-standards`. Un Docker déjà installé n'est ni remplacé ni réinstallé. Le marqueur n'est écrit qu'après vérification du daemon Docker.
+
+Le marqueur ne remplace pas les contrôles individuels : chaque profil spécialisé vérifie aussi ses propres dépendances, notamment Docker et Portainer.
