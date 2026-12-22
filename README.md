@@ -30,7 +30,7 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 | Nom d'hôte | Modification facultative du nom de la VM |
 | Journalisation | Enregistrement des opérations dans un fichier de log |
 
-## 3. Profils spécialisés
+## Profils spécialisés
 
 Le dépôt propose des profils spécialisés dans le dossier profiles/. Le socle commun est préparé par profiles/standards/ ; le sélecteur central est profiles/install-profile.sh.
 
