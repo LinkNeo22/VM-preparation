@@ -17,6 +17,8 @@ services:
         source: ${IMMICH_UPLOAD_DIR:?IMMICH_UPLOAD_DIR must be set}
         target: /data
       - ${DATA_DIR:?DATA_DIR must be set}/immich/cache:/cache
+      # VM_PREPARATION_LIBRARY_MOUNTS_START
+      # VM_PREPARATION_LIBRARY_MOUNTS_END
       - /etc/localtime:/etc/localtime:ro
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}2283:2283"
