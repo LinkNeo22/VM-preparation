@@ -1,7 +1,7 @@
 name: divertissement-immich
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v4}
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:?IMMICH_VERSION must be set}
     container_name: divertissement-immich-server
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
 
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v4}
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:?IMMICH_VERSION must be set}
     container_name: divertissement-immich-machine-learning
     volumes:
       - model-cache:/cache
