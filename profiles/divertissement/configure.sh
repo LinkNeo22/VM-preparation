@@ -190,6 +190,40 @@ for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDRO
   config_content+="$key=$quoted"$'\n'
 done
 
+render_compose() {
+  local service="$1" source_file="$2" library_paths="$3" mount_base="$4"
+  python3 - "$source_file" "$service" "$library_paths" "$mount_base" <<'PY'
+import json, sys
+source_file, service, raw_paths, mount_base = sys.argv[1:]
+with open(source_file, encoding="utf-8") as handle:
+    content = handle.read()
+start = "      # VM_PREPARATION_LIBRARY_MOUNTS_START"
+end = "      # VM_PREPARATION_LIBRARY_MOUNTS_END"
+if start not in content or end not in content or content.index(start) >= content.index(end):
+    raise SystemExit(f"Marqueurs de montages absents ou invalides dans {source_file}")
+paths = [path for path in raw_paths.split(";") if path]
+mounts = []
+for index, path in enumerate(paths, start=1):
+    if service == "immich":
+        target = f"{mount_base}/library-{index}"
+    elif index == 1:
+        target = mount_base
+    else:
+        target = f"{mount_base}/library-{index}"
+    mounts.extend([
+        "      - type: bind",
+        f"        source: {json.dumps(path, ensure_ascii=False)}",
+        f"        target: {target}",
+        "        read_only: true",
+    ])
+replacement = start
+if mounts:
+    replacement += "\n" + "\n".join(mounts)
+replacement += "\n" + end
+content = content.replace(start + "\n" + end, replacement, 1)
+print(content, end="")
+PY
+}
 preflight_target() {
   local target="$1" content="$2"
   if [[ -e "$target" ]] && ! cmp -s <(printf '%s' "$content") "$target" && (( FORCE_CONFIG == 0 )); then
@@ -202,8 +236,16 @@ for service in ${SERVICES//,/ }; do
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
   source_file="$SCRIPT_DIR/stacks/$service/compose.yaml"
   [[ -r "$source_file" ]] || die "Compose source absent : $source_file"
-  if [[ -e "$target_file" ]] && ! cmp -s "$source_file" "$target_file" && (( FORCE_CONFIG == 0 )); then
-    die "$target_file diffère du dépôt. Utiliser --force-config après vérification."
+  case "$service" in
+    jellyfin) library_paths="$JELLYFIN_MEDIA_DIR"; mount_base="/media" ;;
+    navidrome) library_paths="$NAVIDROME_MUSIC_DIR"; mount_base="/music" ;;
+    audiobookshelf) library_paths="$AUDIOBOOKSHELF_LIBRARY_DIR"; mount_base="/library" ;;
+    kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
+    immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
+  esac
+  compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
+  if [[ -e "$target_file" ]] && ! cmp -s <(printf '%s' "$compose_content") "$target_file" && (( FORCE_CONFIG == 0 )); then
+    die "$target_file diffère du Compose généré. Utiliser --force-config après vérification."
   fi
   case "$service" in
     jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
@@ -295,16 +337,15 @@ if [[ -n "$IMMICH_DB_PASSWORD" ]]; then chmod 0600 "$DATA_DIR/.env"; fi
 for service in ${SERVICES//,/ }; do
   source_file="$SCRIPT_DIR/stacks/$service/compose.yaml"
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
-  if [[ -e "$target_file" ]] && cmp -s "$source_file" "$target_file"; then
-    log "Compose identique conservé : $target_file"
-  else
-    if [[ -e "$target_file" ]]; then
-      backup="$target_file.$(date +%Y%m%d-%H%M%S)-$$.bak"
-      cp -a "$target_file" "$backup"
-      log "Ancien Compose sauvegardé : $backup"
-    fi
-    install -m 0640 "$source_file" "$target_file"
-  fi
+  case "$service" in
+    jellyfin) library_paths="$JELLYFIN_MEDIA_DIR"; mount_base="/media" ;;
+    navidrome) library_paths="$NAVIDROME_MUSIC_DIR"; mount_base="/music" ;;
+    audiobookshelf) library_paths="$AUDIOBOOKSHELF_LIBRARY_DIR"; mount_base="/library" ;;
+    kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
+    immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
+  esac
+  compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
+  write_file "$target_file" "$compose_content" 0640 "$FORCE_CONFIG"
 done
 write_file "$CONFIG_FILE" "$config_content" 0600 "$FORCE_CONFIG"
 chmod 0750 "$PROFILE_STATE_DIR"
