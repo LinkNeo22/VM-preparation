@@ -1346,7 +1346,10 @@ full_setup() {
 profile_bootstrap() {
     [[ "$EUID" -eq 0 ]] || { error "Le bootstrap Standards doit être exécuté en root."; return 1; }
     if [[ -f "$CONFIG_DIR/standards-completed" ]]; then
-        success "Le socle Standards est déjà terminé ; aucune action commune répétée."
+        command -v docker >/dev/null 2>&1 || { error "Le marqueur Standards existe mais Docker est absent. Corriger le socle manuellement avant de poursuivre."; return 1; }
+        docker_start_and_verify
+        ensure_docker_compose_plugin
+        success "Socle Standards déjà terminé ; seuls les prérequis Docker/Compose ont été vérifiés."
         return 0
     fi
 
@@ -1362,6 +1365,7 @@ profile_bootstrap() {
         install_docker_debian
     fi
     docker info >/dev/null 2>&1 || { error "Docker n'est pas opérationnel après le bootstrap Standards."; return 1; }
+    ensure_docker_compose_plugin
 
     printf 'completed_at=%s\n' "$(date --iso-8601=seconds)" > "$CONFIG_DIR/standards-completed"
     chmod 600 "$CONFIG_DIR/standards-completed"
