@@ -196,7 +196,7 @@ if (( DRY_RUN == 0 )); then
       [[ -d "$db_path" ]] || die "Le dossier IMMICH_DB_DIR doit exister sur un stockage local."
       command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
       db_fs="$(findmnt -n -o FSTYPE -T "$db_path" 2>/dev/null || true)"
-      [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
+      [[ "$db_fs" =~ ^(ext4|xfs|btrfs|zfs|f2fs|bcachefs)$ ]] || die "La base Immich doit utiliser un système de fichiers local pris en charge (ext4, xfs, btrfs, zfs, f2fs ou bcachefs ; détecté : ${db_fs:-inconnu})."
     fi
   done
   if [[ "$SERVICES" == *immich* && -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
