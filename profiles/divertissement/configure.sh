@@ -140,9 +140,9 @@ PY
       IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
       for library_path in "${external_paths[@]}"; do
         [[ -d "$library_path" ]] || die "Bibliothèque externe Immich absente : $library_path"
-        python3 - "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$library_path" <<'PY'
+        python3 - "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$DATA_DIR" "$library_path" <<'PY'
 import os, sys
-upload, database, external = map(os.path.realpath, sys.argv[1:])
+upload, database, data, external = map(os.path.realpath, sys.argv[1:])
 for root in (upload, database, data):
     if os.path.commonpath((root, external)) in (root, external):
         raise SystemExit(f"La bibliothèque externe {external} doit être distincte des stockages Immich {root}.")
