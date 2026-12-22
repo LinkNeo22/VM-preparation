@@ -41,7 +41,7 @@ jobs:
           bash ./prepare-vm-debian.sh --version | grep -q "2.1.0"
           bash ./install.sh --help | grep -q "PREPARE_VM_VERSION"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--services"
-          bash ./profiles/divertissement/install.sh --version | grep -q "1.0.0"
+          bash ./profiles/divertissement/install.sh --version | grep -q "1.1.0"
 
   startup-smoke-test:
     strategy:
