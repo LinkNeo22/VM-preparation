@@ -28,7 +28,7 @@ Usage: sudo bash install.sh [options]
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita (tous par défaut)
   --media-dir PATH      Racine des bibliothèques médias
   --data-dir PATH       Données persistantes
-  --bind IPv4           IPv4 LAN de cette VM
+  --bind IPv4           IPv4 LAN de cette VM (facultatif ; vide = toutes interfaces)
   --portainer-url URL   URL HTTPS de Portainer Server
   --endpoint-id ID      Identifiant de l'environnement Docker Portainer
   --api-key-file FILE   Fichier contenant le jeton API Portainer
@@ -76,11 +76,21 @@ done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
 [[ "$MEDIA_DIR" = /* && "$DATA_DIR" = /* ]] || die "Les chemins doivent être absolus."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
-if [[ -z "$BIND_ADDRESS" ]]; then
-  command -v ip >/dev/null 2>&1 || die "iproute2 absent ; fournir --bind."
-  BIND_ADDRESS="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')"
+if [[ -z "$BIND_ADDRESS" && "$NON_INTERACTIVE" == "0" && -t 0 ]]; then
+  read -r -p "IPv4 locale à utiliser pour publier les services (laisser vide pour toutes les interfaces) : " BIND_ADDRESS
 fi
-[[ -n "$BIND_ADDRESS" ]] || die "Impossible de détecter l'IPv4 LAN ; fournir --bind."
+if [[ -n "$BIND_ADDRESS" ]]; then
+  python3 - "$BIND_ADDRESS" <<'PY'
+import ipaddress, sys
+try:
+    address = ipaddress.ip_address(sys.argv[1])
+    if address.version != 4 or address.is_unspecified or address.is_multicast or address.is_loopback:
+        raise ValueError()
+except ValueError:
+    raise SystemExit("Adresse invalide : fournir une IPv4 LAN attribuée à cette VM, ou laisser vide.")
+PY
+  ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "L'adresse fournie n'est pas attribuée à cette VM."
+fi
 if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
   else die "Fournir --portainer-url avec l'URL HTTPS de Portainer Server."; fi
@@ -93,7 +103,7 @@ fi
 PORTAINER_URL="${PORTAINER_URL%/}"
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
-  log "VM=$(hostname), IPv4=$BIND_ADDRESS, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
+  log "VM=$(hostname), liaison réseau=${BIND_ADDRESS:-toutes les interfaces}, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
   log "Médias=$MEDIA_DIR ; données=$DATA_DIR"
   for service in ${SERVICES//,/ }; do log "Stack à déployer : divertissement-$service"; done
   log "Aucune connexion API et aucune modification effectuées."
@@ -127,7 +137,7 @@ source /etc/os-release
 [[ "${ID:-}" == "debian" && ( "${VERSION_ID:-}" == "12" || "${VERSION_ID:-}" == "13" ) ]] || die "Debian 12 ou 13 est requis."
 command -v docker >/dev/null 2>&1 || die "Docker absent : exécuter le profil standards et installer Docker."
 docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessible."
-for command_name in curl ip ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
+for command_name in curl ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
 [[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les quatre applications : amd64 ou arm64."
 if ! command -v jq >/dev/null 2>&1; then
   command -v apt-get >/dev/null 2>&1 || die "jq absent et apt-get indisponible."
