@@ -18,9 +18,10 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 | Mise à jour | Actualisation APT, `full-upgrade`, suppression des paquets inutiles et nettoyage |
 | Outils essentiels | Outils système, réseau et client NFS |
 | Utilisateur | Installation de `sudo` si nécessaire et ajout du compte appelant au groupe `sudo` |
-| Docker | Installation obligatoire de `docker.io` depuis les dépôts Debian, puis vérification du service |
-| Docker Compose | Installation de `docker-compose` si disponible et vérification de la commande Compose |
-| Buildx | Installation facultative de `docker-buildx` si disponible dans les dépôts configurés |
+| Docker | Choix entre les paquets Debian (`docker.io`) et le dépôt APT officiel Docker (`docker-ce`) |
+| Docker Compose | Détection de Compose ; Compose V2 et Buildx sont installés avec le dépôt officiel Docker |
+| Diagnostic | Contrôle non destructif avec `--check` ou depuis le menu interactif |
+| Exécution sûre | Verrouillage contre les doubles lancements et journal à permissions restreintes |
 | Portainer Agent | Installation facultative après Docker |
 | NFS | Ajout de plusieurs partages NFS par VM |
 | Montage persistant | Enregistrement dans `/etc/fstab` |
@@ -51,13 +52,14 @@ Les paquets absents des dépôts configurés sont signalés et ignorés.
 
 ## 5. Docker et Portainer Agent
 
-Docker est installé depuis les dépôts officiels Debian configurés sur la machine :
+Le menu propose deux sources d'installation de Docker :
 
-- `docker.io` est obligatoire. Le script s'arrête avec une erreur claire si le paquet n'est pas disponible.
-- `docker-compose` est installé s'il est disponible.
-- `docker-buildx` est installé s'il est disponible.
+1. **Dépôts Debian** : installe `docker.io`, puis `docker-compose` et `docker-buildx` lorsqu'ils sont disponibles. Les versions sont celles maintenues par Debian.
+2. **Dépôt officiel Docker** : configure la clé APT et la source officielle, puis installe `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-compose-plugin` et `docker-buildx-plugin`. Cette option fournit le plugin Compose V2.
 
-Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il détecte les deux formes de commande Compose (`docker compose` et `docker-compose`) et signale explicitement l'absence de Compose.
+Lors du passage au dépôt officiel Docker, le script détecte les paquets Debian/tiers incompatibles. Il demande confirmation avant de les retirer avec APT. **Il ne supprime pas `/var/lib/docker`** : les conteneurs, images et volumes ne sont donc pas effacés par cette étape, mais le service Docker peut être interrompu pendant le changement de moteur. Ne mélange pas les deux sources de paquets sur une même installation.
+
+Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il teste `docker compose` et, en repli, `docker-compose`.
 
 Après l'installation de Docker, il propose d'installer Portainer Agent.
 
@@ -66,10 +68,12 @@ Paramètres de l'Agent :
 - Port publié : TCP `9001`
 - Politique de redémarrage : `always`
 - Image : `portainer/agent:<version saisie>`
+- Adresse d'écoute : IP IPv4 de la route par défaut si détectée, sinon `0.0.0.0` ; une autre adresse locale (dont Tailscale) peut être saisie
+- Secret : prise en charge facultative de `AGENT_SECRET`, saisi sans affichage
 
-Il faut saisir une version correspondant à celle du serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script demande confirmation avant de le remplacer.
+Il faut saisir une version correspondant au serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script télécharge d'abord l'image demandée, puis demande confirmation avant de remplacer le conteneur.
 
-**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Docker publie le port 9001 sur toutes les interfaces par défaut. Ce port doit être accessible depuis le serveur Portainer, mais ne doit pas être exposé directement sur Internet ; limite son accès au réseau d'administration ou au VPN. Le script ne crée aucune règle de pare-feu.
+**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Par défaut, le script propose l'IP de l'interface utilisée par la route par défaut ; tu peux saisir l'IP Tailscale si le serveur Portainer doit joindre l'Agent par le VPN. Autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
 
 ## 6. Configuration des partages NFS
 
@@ -156,7 +160,7 @@ Le menu du script propose les opérations suivantes :
 |---:|---|
 | 1 | Mise à jour complète du système |
 | 2 | Installer les outils essentiels |
-| 3 | Installer Docker et Compose |
+| 3 | Installer Docker et choisir sa source APT |
 | 4 | Installer Portainer Agent |
 | 5 | Configurer les montages NFS |
 | 6 | Activer les mises à jour automatiques |
@@ -164,6 +168,7 @@ Le menu du script propose les opérations suivantes :
 | 8 | Modifier le nom d'hôte |
 | 9 | Afficher les informations système et les montages |
 | 10 | Lancer la préparation complète |
+| 11 | Diagnostic système sans modification |
 | 0 | Quitter |
 
 La préparation complète demande confirmation, puis enchaîne les mises à jour, les outils essentiels, les mises à jour automatiques et propose Docker, NFS, QEMU Guest Agent et le changement de nom d'hôte.
@@ -233,3 +238,26 @@ Le dépôt exécute automatiquement une vérification à chaque modification de 
 - `shellcheck --severity=error prepare-vm-debian.sh` pour détecter les erreurs statiques de niveau bloquant.
 
 Cette validation ne remplace pas un essai d'installation sur une VM Debian 12 ou Debian 13 réelle.
+
+## 14. Options en ligne de commande
+
+Le script accepte les options suivantes, sans ouvrir le menu :
+
+| Commande | Fonction |
+|---|---|
+| `./prepare-vm-debian.sh --help` | Affiche l'aide |
+| `./prepare-vm-debian.sh --version` | Affiche la version du script |
+| `./prepare-vm-debian.sh --check` | Effectue un diagnostic sans élévation root, sans écrire de journal et sans modifier la VM |
+
+Le diagnostic affiche notamment l'espace disque disponible, la mémoire, l'état de systemd, la présence des commandes nécessaires, la résolution DNS de `deb.debian.org` et la présence d'index APT. Un avertissement n'interrompt pas le diagnostic ; il indique un point à vérifier avant la préparation.
+
+## 15. Sécurité et comportement
+
+- Le script utilise un verrou `flock` pour empêcher deux préparations simultanées lorsqu'il est disponible.
+- Le journal est créé avec des permissions limitées à root.
+- Le menu NFS avertit avant de monter un partage sur un répertoire local non vide, car le contenu local serait masqué pendant le montage.
+- Le choix d'une adresse précise pour Portainer Agent est vérifié contre les adresses IPv4 configurées sur la VM.
+- Le secret Portainer est demandé sans être affiché et n'est pas écrit dans le journal.
+- La commande `--check` est conçue pour être non destructive. Elle ne modifie ni APT, ni systemd, ni la configuration locale.
+
+Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'aide/version et le démarrage du menu sous Debian 12 et Debian 13.

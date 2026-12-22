@@ -24,6 +24,10 @@ jobs:
           sudo apt-get install --no-install-recommends -y shellcheck
       - name: Run ShellCheck
         run: shellcheck --severity=error prepare-vm-debian.sh
+      - name: Check command-line help and version
+        run: |
+          bash ./prepare-vm-debian.sh --help | grep -q -- "--check"
+          bash ./prepare-vm-debian.sh --version | grep -q "2.0.0"
 
   startup-smoke-test:
     strategy:
