@@ -9,10 +9,8 @@ services:
     volumes:
       - ${DATA_DIR:?DATA_DIR must be set}/jellyfin/config:/config
       - ${DATA_DIR:?DATA_DIR must be set}/jellyfin/cache:/cache
-      - type: bind
-        source: ${JELLYFIN_MEDIA_DIR:?JELLYFIN_MEDIA_DIR must be set}
-        target: /media
-        read_only: true
+      # VM_PREPARATION_LIBRARY_MOUNTS_START
+      # VM_PREPARATION_LIBRARY_MOUNTS_END
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}8096:8096"
     restart: unless-stopped
