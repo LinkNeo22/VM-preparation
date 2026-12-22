@@ -304,10 +304,10 @@ configure_automatic_updates() {
     apt-get update
     apt-get install -y unattended-upgrades
 
-    # Sauvegarde les réglages APT déjà présents avant de les remplacer.
+    # Les fichiers sont dédiés au script : les réglages globaux Debian restent intacts.
     for config_file in \
         /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades \
-        /etc/apt/apt.conf.d/20auto-upgrades; do
+        /etc/apt/apt.conf.d/99prepare-vm-periodic; do
         if [[ -f "$config_file" && ! -f "${config_file}.prepare-vm.bak" ]]; then
             cp -a "$config_file" "${config_file}.prepare-vm.bak"
         fi
@@ -316,7 +316,6 @@ configure_automatic_updates() {
     cat > /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades <<EOF_UPGRADES
 // Configuration créée par $SCRIPT_NAME
 // Mises à jour de la version Debian installée : base, updates et sécurité.
-// Les identifiants origin/label suivent les métadonnées des dépôts Debian.
 #clear Unattended-Upgrade::Origins-Pattern;
 Unattended-Upgrade::Origins-Pattern {
     "origin=Debian,codename=${DEBIAN_CODENAME},label=Debian";
@@ -328,15 +327,22 @@ Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Remove-Unused-Dependencies "false";
 EOF_UPGRADES
 
-    cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF_PERIODIC'
+    cat > /etc/apt/apt.conf.d/99prepare-vm-periodic <<'EOF_PERIODIC'
+# Configuration créée par prepare-vm-debian.sh.
+# Fichier dédié : ne remplace pas /etc/apt/apt.conf.d/20auto-upgrades.
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Download-Upgradeable-Packages "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF_PERIODIC
 
+    chmod 644 \
+        /etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades \
+        /etc/apt/apt.conf.d/99prepare-vm-periodic
+
     systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
     success "Mises à jour automatiques activées pour les dépôts Debian configurés."
+    info "Les paramètres globaux 20auto-upgrades ont été conservés."
     info "Aucun redémarrage automatique n'est autorisé. Consulte /var/log/unattended-upgrades/ pour les journaux."
 }
 
@@ -438,11 +444,6 @@ install_docker_official() {
 
     if ((${#conflicting_packages[@]} > 0)); then
         warn "Paquets en conflit détectés : ${conflicting_packages[*]}"
-        warn "APT devra les retirer avant d'installer Docker CE."
-        if ! ask_yes_no "Confirmer le remplacement du moteur Debian/tiers par Docker CE ?" "n"; then
-            info "Installation Docker officielle annulée ; le moteur existant est conservé."
-            return 0
-        fi
         remove_conflicts=1
     fi
 
@@ -484,10 +485,22 @@ EOF_DOCKER_SOURCE
         fi
     done
 
-    # À ce stade, le dépôt et les paquets requis sont vérifiés : le remplacement
-    # du moteur existant peut être effectué en toute connaissance de cause.
+    # Simule la transaction APT et présente les suppressions avant toute modification.
     if [[ "$remove_conflicts" -eq 1 ]]; then
-        warn "Retrait des paquets incompatibles. Les données /var/lib/docker ne sont pas supprimées."
+        local removal_plan
+        if ! removal_plan="$(apt-get -s remove "${conflicting_packages[@]}")"; then
+            error "Impossible de simuler le retrait des paquets incompatibles ; aucun paquet n'a été supprimé."
+            return 1
+        fi
+        echo
+        warn "Plan APT simulé (lignes de suppression/installation) :"
+        printf '%s\n' "$removal_plan" | awk '/^(Remv|Inst|Conf) / {print}'
+        warn "Le remplacement peut interrompre les conteneurs pendant le changement de moteur."
+        warn "Les données /var/lib/docker ne sont pas supprimées par ce script."
+        if ! ask_yes_no "Confirmer cette transaction APT et installer Docker CE ?" "n"; then
+            info "Installation Docker officielle annulée ; aucun paquet en conflit n'a été retiré."
+            return 0
+        fi
         apt-get remove -y "${conflicting_packages[@]}"
     fi
 
@@ -548,21 +561,37 @@ install_portainer_agent() {
         error "La commande ip est absente ; installe iproute2 avant Portainer Agent."
         return 1
     fi
-    agent_bind_address="$(ip -o -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)"
-    agent_bind_address="${agent_bind_address:-0.0.0.0}"
-    local requested_bind_address
-    read -r -p "Adresse IPv4 d'écoute de l'Agent [${agent_bind_address}] (0.0.0.0 = toutes) : " requested_bind_address || true
-    agent_bind_address="${requested_bind_address:-$agent_bind_address}"
-    if [[ "$agent_bind_address" != "0.0.0.0" ]]; then
-        if ! command -v ip >/dev/null 2>&1; then
-            error "La commande ip est absente ; installe iproute2 avant de limiter l'écoute de l'Agent."
-            return 1
+
+    local detected_bind_address requested_bind_address
+    detected_bind_address="$(ip -o -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i == "src") {print $(i+1); exit}}' || true)"
+    while true; do
+        if [[ -n "$detected_bind_address" ]]; then
+            read -r -p "Adresse IPv4 d'écoute de l'Agent [${detected_bind_address}] (0.0.0.0 = toutes) : " requested_bind_address || return 1
+            agent_bind_address="${requested_bind_address:-$detected_bind_address}"
+        else
+            warn "Aucune adresse IPv4 de route par défaut n'a été détectée."
+            read -r -p "Saisis une adresse IPv4 locale pour Portainer Agent (0.0.0.0 = toutes) : " agent_bind_address || return 1
+            if [[ -z "$agent_bind_address" ]]; then
+                warn "Une adresse est nécessaire ; aucune écoute n'a été configurée."
+                continue
+            fi
         fi
-        if ! ip -o -4 addr show | awk '{sub(/\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
-            error "L'adresse $agent_bind_address n'est pas configurée sur cette VM."
-            return 1
+
+        if [[ "$agent_bind_address" == "0.0.0.0" ]]; then
+            warn "0.0.0.0 publie le port 9001 sur toutes les interfaces réseau."
+            if ask_yes_no "Confirmer explicitement l'écoute sur toutes les interfaces ?" "n"; then
+                break
+            fi
+            detected_bind_address=""
+            continue
         fi
-    fi
+
+        if ip -o -4 addr show | awk '{sub(/\\/.*/, "", $4); print $4}' | grep -Fxq "$agent_bind_address"; then
+            break
+        fi
+        warn "L'adresse $agent_bind_address n'est pas configurée sur cette VM. Essaie une IP LAN ou Tailscale locale."
+        detected_bind_address=""
+    done
 
     agent_secret=""
     if ask_yes_no "Le Portainer Server utilise-t-il AGENT_SECRET ?" "n"; then
