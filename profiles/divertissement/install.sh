@@ -23,6 +23,7 @@ PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
 DRY_RUN=0
+MODE=""
 CHECK=0
 FORCE_CONFIG=0
 FORCE_UPDATE=0
@@ -32,8 +33,11 @@ CONFIRM_CREATE_DATA_DIRS=0
 CONFIRM_STANDARDS=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.5.0 — déploiement automatique via l'API Portainer.
+Profil Divertissement v2.5.0 — préparation locale et déploiement Portainer.
 Usage: sudo bash install.sh [options]
+  --mode MODE           prepare (défaut sans Portainer) ou direct
+  --prepare-only        Alias de --mode prepare
+  --direct              Alias de --mode direct
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (jellyfin par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
   --navidrome-music-dir PATH        Dossier musical de Navidrome
@@ -86,6 +90,9 @@ if [[ -r "$CONFIG_FILE" ]]; then
 fi
 while (($#)); do
   case "$1" in
+    --mode) (($# >= 2)) || die "Valeur manquante"; MODE="$2"; shift 2 ;;
+    --prepare-only) MODE=prepare; shift ;;
+    --direct) MODE=direct; shift ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
     --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${JELLYFIN_MEDIA_DIR}" ]]; then JELLYFIN_MEDIA_DIR+=";$2"; else JELLYFIN_MEDIA_DIR="$2"; fi; shift 2 ;;
     --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${NAVIDROME_MUSIC_DIR}" ]]; then NAVIDROME_MUSIC_DIR+=";$2"; else NAVIDROME_MUSIC_DIR="$2"; fi; shift 2 ;;
@@ -117,6 +124,10 @@ while (($#)); do
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+if [[ -z "$MODE" ]]; then
+  if [[ -n "$PORTAINER_URL" && -n "$ENDPOINT_ID" ]]; then MODE=direct; else MODE=prepare; fi
+fi
+[[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
@@ -207,16 +218,18 @@ if (( DRY_RUN == 0 )); then
     done
   fi
 fi
-if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
+if [[ "$MODE" == "direct" && ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
   else die "Fournir --portainer-url avec l'URL HTTPS de Portainer Server."; fi
 fi
-if [[ ! "$ENDPOINT_ID" =~ ^[0-9]+$ ]]; then
+if [[ "$MODE" == "direct" && ! "$ENDPOINT_ID" =~ ^[0-9]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "ID de l'environnement Docker Portainer : " ENDPOINT_ID
   else die "Fournir --endpoint-id."; fi
 fi
-[[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Endpoint ID invalide."
-PORTAINER_URL="${PORTAINER_URL%/}"
+if [[ "$MODE" == "direct" ]]; then
+  [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Endpoint ID invalide."
+  PORTAINER_URL="${PORTAINER_URL%/}"
+fi
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
   log "VM=$(hostname), liaison réseau=${BIND_ADDRESS:-toutes les interfaces}, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
@@ -267,6 +280,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 command -v jq >/dev/null 2>&1 || die "Installation de jq impossible."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
+if [[ "$MODE" == "direct" ]]; then
 if [[ -z "$API_KEY_SOURCE" ]]; then API_KEY_SOURCE="$API_KEY_FILE"; fi
 install -d -m 0700 "$PROFILE_STATE_DIR"
 if [[ -n "${PORTAINER_API_KEY:-}" ]]; then
@@ -294,9 +308,13 @@ endpoint="$(portainer_api GET "/endpoints/$ENDPOINT_ID")"
 endpoint_type="$(jq -r '.Type // 0' <<< "$endpoint")"
 [[ "$endpoint_type" == "1" || "$endpoint_type" == "2" || "$endpoint_type" == "4" ]] || die "L'endpoint choisi n'est pas un environnement Docker."
 docker_info="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/info")"
+remote_engine_id="$(jq -r '.ID // empty' <<< "$docker_info")"
+local_engine_id="$(docker info --format '{{.ID}}')"
+[[ -n "$remote_engine_id" && "$remote_engine_id" == "$local_engine_id" ]] || die "Endpoint Portainer différent du moteur Docker local."
 remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
 [[ -n "$remote_host" && "${remote_host,,}" == "$(hostname | tr '[:upper:]' '[:lower:]')" ]] || die "L'endpoint $ENDPOINT_ID ne correspond pas à cette VM. Hôte Portainer : ${remote_host:-inconnu} ; VM locale : $(hostname)."
 [[ "$(jq -r '.Swarm.LocalNodeState // "inactive"' <<< "$docker_info")" != "active" ]] || die "Le profil prend en charge Docker standalone, pas Swarm."
+fi
 for service in ${SERVICES//,/ }; do
   case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; esac
   if ss -H -ltn "sport = :$port" | grep -q .; then
@@ -330,6 +348,13 @@ args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIN
 (( FORCE_CONFIG )) && args+=(--force-config)
 (( CONFIRM_CREATE_DATA_DIRS )) && args+=(--confirm-create-data-dirs)
 bash "$SCRIPT_DIR/configure.sh" "${args[@]}"
+if [[ "$MODE" == "prepare" ]]; then
+  COMMON_DIR="$SCRIPT_DIR/../common"
+  [[ -r "$COMMON_DIR/deployment.py" ]] || die "Bibliothèque commune de préparation absente."
+  python3 "$COMMON_DIR/deployment.py" prepare --data-dir "$DATA_DIR" --profile divertissement --services "$SERVICES"
+  log "Mode préparation terminé. Aucun déploiement applicatif n\x27a été lancé."
+  exit 0
+fi
 deploy_args=(deploy --services "$SERVICES")
 (( FORCE_UPDATE )) && deploy_args+=(--force-update)
 bash "$SCRIPT_DIR/portainer.sh" "${deploy_args[@]}"
