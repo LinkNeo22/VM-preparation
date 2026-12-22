@@ -178,14 +178,16 @@ La préparation complète demande confirmation, puis enchaîne les mises à jour
 
 L'option dédiée installe `unattended-upgrades` et active les tâches périodiques APT pour les mises à jour des dépôts Debian officiels correspondant à la version installée : base, dépôt `-updates` et sécurité. Les motifs de dépôts sont définis explicitement dans la configuration du script ; les dépôts tiers et backports ne sont pas ajoutés à cette sélection.
 
-Les redémarrages automatiques sont désactivés.
+Les redémarrages automatiques sont désactivés. Les paramètres de périodicité du script sont écrits dans `/etc/apt/apt.conf.d/99prepare-vm-periodic` ; le fichier Debian global `/etc/apt/apt.conf.d/20auto-upgrades` n'est pas remplacé. Les paramètres propres à `unattended-upgrades` restent dans `/etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades`.
 
 Fichiers et journaux utiles :
 
 - Journal du script : `/var/log/prepare-vm-debian.log` (les erreurs de commande indiquent aussi le code de retour et la ligne concernée)
 - Journaux unattended-upgrades : `/var/log/unattended-upgrades/`
 - Configuration du script : `/etc/prepare-vm-debian/`
-- Montages persistants : `/etc/fstab`
+- Périodicité APT : `/etc/apt/apt.conf.d/99prepare-vm-periodic`
+- Configuration unattended-upgrades : `/etc/apt/apt.conf.d/52prepare-vm-unattended-upgrades`
+- Montages persistants : `/etc/fstab` (sauvegardes horodatées `/etc/fstab.prepare-vm.*.bak`)
 
 ## 11. Vérifications après préparation
 
@@ -219,7 +221,7 @@ docker ps --filter name=portainer_agent
 - Le script ne configure pas les exports NFS côté serveur.
 - Les chemins NFS acceptés doivent être absolus et ne pas contenir d'espaces.
 - La disponibilité des paquets `docker-compose` et `docker-buildx` dépend des dépôts de la version Debian ; le moteur `docker.io`, lui, est obligatoire pour l'option Docker.
-- L'installation de Portainer Agent publie le port TCP 9001 sur toutes les interfaces via Docker. Ce port ne doit pas être exposé à Internet et doit être limité au réseau d'administration ou au VPN.
+- Portainer Agent publie le port TCP 9001 sur l'adresse sélectionnée. L'adresse de la route par défaut est proposée ; `0.0.0.0` demande une confirmation explicite. Ce port ne doit pas être exposé à Internet et doit être limité au réseau d'administration ou au VPN.
 - Si le service QEMU Guest Agent ne démarre pas, vérifier que le périphérique correspondant est activé dans la configuration de la VM Proxmox.
 - Le paquet Debian `docker-compose` n'est pas nécessairement la même version ni le même mode de distribution que le plugin Compose proposé par le dépôt Docker.
 - L'ajout au groupe `sudo` ne prend effet dans les sessions existantes qu'après reconnexion.
@@ -261,4 +263,4 @@ Le diagnostic affiche notamment l'espace disque disponible, la mémoire, l'état
 - Le secret Portainer est demandé sans être affiché et n'est pas écrit dans le journal.
 - La commande `--check` est conçue pour être non destructive. Elle ne modifie ni APT, ni systemd, ni la configuration locale.
 
-Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'aide/version et le démarrage du menu sous Debian 12 et Debian 13.
+Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'aide/version, le caractère non destructif de `--check` et le démarrage du menu sous Debian 12 et Debian 13.
