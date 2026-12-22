@@ -105,13 +105,13 @@ jobs:
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/immich/compose.yaml config --quiet
           # Une base PostgreSQL 19 déjà initialisée avec la configuration Immich v4
           # doit être reconnue sans variable non initialisée ni réinitialisation.
-          printf '19\\n' | sudo tee /tmp/test-immich-db/PG_VERSION >/dev/null
+          printf '19\n' | sudo tee /tmp/test-immich-db/PG_VERSION >/dev/null
           sudo chown 999:999 /tmp/test-immich-db/PG_VERSION
-          sudo bash profiles/divertissement/configure.sh \\
-            --portainer-url https://localhost --endpoint-id 1 --services immich \\
-            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db \\
-            --immich-external-library-dir /tmp/test-immich-external \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db \
+            --immich-external-library-dir /tmp/test-immich-external \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config
           mkdir -p /tmp/test-immich-db-old
           printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
