@@ -25,7 +25,7 @@ FORCE_CONFIG=0
 CONFIRM_CREATE_DATA_DIRS=0
 
 usage() {
-  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--jellyfin-media-dir PATH] [--navidrome-music-dir PATH] [--audiobookshelf-library-dir PATH] [--kavita-library-dir PATH] [--immich-upload-dir PATH] [--immich-db-dir PATH] [options]"
+  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID --data-dir PATH [--confirm-create-data-dirs] [options]"
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
@@ -273,6 +273,7 @@ for service in ${SERVICES//,/ }; do
 done
 
 write_file "$DATA_DIR/.env" "$env_content" "$env_mode" "$FORCE_CONFIG"
+if [[ -n "$IMMICH_DB_PASSWORD" ]]; then chmod 0600 "$DATA_DIR/.env"; fi
 for service in ${SERVICES//,/ }; do
   source_file="$SCRIPT_DIR/stacks/$service/compose.yaml"
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
