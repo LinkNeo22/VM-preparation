@@ -1,6 +1,6 @@
 # Profil Divertissement
 
-Version 2.0.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
+Version 2.0.1 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
 
 Le profil ne déploie jamais les quatre applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
