@@ -65,11 +65,11 @@ env_for() {
     chmod 0600 "$secret_file"
     printf '%s' "$DB_PASSWORD" > "$secret_file"
     if ! result="$(jq -n --rawfile db_password "$secret_file" \
-      --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" \
+      --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" --arg external "$IMMICH_EXTERNAL_LIBRARY_DIR" \
       --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" --arg tz "$TZ" --arg version "$IMMICH_VERSION" \
       --arg db_user "$DB_USERNAME" --arg db_name "$DB_DATABASE_NAME" \
       --arg puid "$PUID" --arg pgid "$PGID" \
-      '[{name:"IMMICH_UPLOAD_DIR",value:$upload},{name:"IMMICH_DB_DIR",value:$db},
+      '[{name:"IMMICH_UPLOAD_DIR",value:$upload},{name:"IMMICH_DB_DIR",value:$db},{name:"IMMICH_EXTERNAL_LIBRARY_DIR",value:$external},
         {name:"DB_PASSWORD",value:$db_password},{name:"DB_USERNAME",value:$db_user},
         {name:"DB_DATABASE_NAME",value:$db_name},{name:"IMMICH_VERSION",value:$version},
         {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},
@@ -124,7 +124,7 @@ deploy_one() {
   local stacks matches count stack_id details remote_file remote_compose remote_env remote_hash remote_env_hash
   local recorded_hash recorded_env_hash recorded_endpoint body_file response
   name="$(stack_name "$service")"
-  compose_path="$SCRIPT_DIR/stacks/$service/compose.yaml"
+  compose_path="$DATA_DIR/stacks/$service/compose.yaml"
   [[ -r "$compose_path" ]] || die "Compose absent : $compose_path"
   compose="$(<"$compose_path")"
   env_json="$(env_for "$service")"
