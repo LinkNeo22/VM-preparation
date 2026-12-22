@@ -43,26 +43,149 @@ jobs:
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
+          bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.1.0"
-          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--kavita-library-dir"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.2.0"
+          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--immich-db-dir"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
       - name: Validate Compose files
         run: |
-          mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita
+          mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-db
           export JELLYFIN_MEDIA_DIR=/tmp/test-jellyfin
           export NAVIDROME_MUSIC_DIR=/tmp/test-music
           export AUDIOBOOKSHELF_LIBRARY_DIR=/tmp/test-audiobooks
           export KAVITA_LIBRARY_DIR=/tmp/test-kavita
+          export IMMICH_UPLOAD_DIR=/tmp/test-immich-upload
+          export IMMICH_DB_DIR=/tmp/test-immich-db
+          export DB_PASSWORD=ciTestPassword0123456789abcdef
           for file in profiles/divertissement/stacks/*/compose.yaml; do
             docker compose --env-file profiles/divertissement/.env.example -f "$file" config --quiet
           done
           grep -q '^JELLYFIN_MEDIA_DIR=$' profiles/divertissement/.env.example
           grep -q '^NAVIDROME_MUSIC_DIR=$' profiles/divertissement/.env.example
           grep -q '^AUDIOBOOKSHELF_LIBRARY_DIR=$' profiles/divertissement/.env.example
-          grep -q '^KAVITA_LIBRARY_DIR=$' profiles/divertissement/.env.example
+          grep -q '^KAVITA_LIBRARY_DIR=
+      - name: Validate Portainer API payload JSON
+        run: |
+          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}" \
+            --argjson env '[{"name":"JELLYFIN_MEDIA_DIR","value":"/tmp/test-jellyfin"}]' \
+            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
+          jq -e '.Name == "divertissement-jellyfin" and .Env[0].name == "JELLYFIN_MEDIA_DIR"' /tmp/portainer-payload.json
+
+  startup-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    runs-on: ubuntu-latest
+    container:
+      image: debian:${{ matrix.debian }}-slim
+      options: --user 0:0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install smoke-test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
+      - name: Run read-only system diagnostic
+        shell: bash
+        run: |
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
+          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+      - name: Start the script and exit from its menu
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
+ profiles/divertissement/.env.example
+          grep -q '^IMMICH_UPLOAD_DIR=
+      - name: Validate Portainer API payload JSON
+        run: |
+          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}" \
+            --argjson env '[{"name":"JELLYFIN_MEDIA_DIR","value":"/tmp/test-jellyfin"}]' \
+            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
+          jq -e '.Name == "divertissement-jellyfin" and .Env[0].name == "JELLYFIN_MEDIA_DIR"' /tmp/portainer-payload.json
+
+  startup-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    runs-on: ubuntu-latest
+    container:
+      image: debian:${{ matrix.debian }}-slim
+      options: --user 0:0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install smoke-test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
+      - name: Run read-only system diagnostic
+        shell: bash
+        run: |
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
+          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+      - name: Start the script and exit from its menu
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
+ profiles/divertissement/.env.example
+          grep -q '^IMMICH_DB_DIR=
+      - name: Validate Portainer API payload JSON
+        run: |
+          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}" \
+            --argjson env '[{"name":"JELLYFIN_MEDIA_DIR","value":"/tmp/test-jellyfin"}]' \
+            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
+          jq -e '.Name == "divertissement-jellyfin" and .Env[0].name == "JELLYFIN_MEDIA_DIR"' /tmp/portainer-payload.json
+
+  startup-smoke-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [bookworm, trixie]
+    runs-on: ubuntu-latest
+    container:
+      image: debian:${{ matrix.debian }}-slim
+      options: --user 0:0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install smoke-test dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
+      - name: Run read-only system diagnostic
+        shell: bash
+        run: |
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
+          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
+          test ! -e /etc/prepare-vm-debian
+          test ! -e /var/log/prepare-vm-debian.log
+      - name: Start the script and exit from its menu
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
+ profiles/divertissement/.env.example
       - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}" \
