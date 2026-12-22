@@ -14,5 +14,5 @@ services:
       - ${DATA_DIR:-/opt/homelab/divertissement}/navidrome:/data
       - ${MEDIA_DIR:-/srv/media}/Musique:/music:ro
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:4533:4533"
+      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:4533:4533"
     restart: unless-stopped
