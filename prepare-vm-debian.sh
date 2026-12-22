@@ -447,6 +447,24 @@ install_docker_official() {
         remove_conflicts=1
     fi
 
+    # Simule la transaction APT et présente les suppressions avant toute modification.
+    if [[ "$remove_conflicts" -eq 1 ]]; then
+        local removal_plan
+        if ! removal_plan="$(apt-get -s remove "${conflicting_packages[@]}")"; then
+            error "Impossible de simuler le retrait des paquets incompatibles ; aucun paquet n'a été supprimé."
+            return 1
+        fi
+        echo
+        warn "Plan APT simulé (lignes de suppression/installation) :"
+        printf '%s\n' "$removal_plan" | awk '/^(Remv|Inst|Conf) / {print}'
+        warn "Le remplacement peut interrompre les conteneurs pendant le changement de moteur."
+        warn "Les données /var/lib/docker ne sont pas supprimées par ce script."
+        if ! ask_yes_no "Confirmer cette transaction APT et installer Docker CE ?" "n"; then
+            info "Installation Docker officielle annulée ; aucun paquet en conflit n'a été retiré."
+            return 0
+        fi
+    fi
+
     install -d -m 0755 /etc/apt/keyrings
     temporary_key="$(mktemp)"
     if ! curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 \
@@ -485,22 +503,8 @@ EOF_DOCKER_SOURCE
         fi
     done
 
-    # Simule la transaction APT et présente les suppressions avant toute modification.
+    # Les paquets requis sont désormais disponibles ; l'ancienne pile peut être retirée.
     if [[ "$remove_conflicts" -eq 1 ]]; then
-        local removal_plan
-        if ! removal_plan="$(apt-get -s remove "${conflicting_packages[@]}")"; then
-            error "Impossible de simuler le retrait des paquets incompatibles ; aucun paquet n'a été supprimé."
-            return 1
-        fi
-        echo
-        warn "Plan APT simulé (lignes de suppression/installation) :"
-        printf '%s\n' "$removal_plan" | awk '/^(Remv|Inst|Conf) / {print}'
-        warn "Le remplacement peut interrompre les conteneurs pendant le changement de moteur."
-        warn "Les données /var/lib/docker ne sont pas supprimées par ce script."
-        if ! ask_yes_no "Confirmer cette transaction APT et installer Docker CE ?" "n"; then
-            info "Installation Docker officielle annulée ; aucun paquet en conflit n'a été retiré."
-            return 0
-        fi
         apt-get remove -y "${conflicting_packages[@]}"
     fi
 
