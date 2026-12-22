@@ -2,7 +2,7 @@
 
 Version 2.2.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement cinq stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
 
-Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
+Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita et Immich sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
 ## 1. Services
 
@@ -56,7 +56,7 @@ Pendant l'installation, un chemin est demandé séparément pour chaque service 
 
 Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
-Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
+Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; vérifier que l’utilisateur 1000 du conteneur peut y écrire.
 
 ## 5. Installation et déploiement automatique
 
@@ -81,7 +81,7 @@ Options disponibles :
 
 | Option | Rôle |
 |---|---|
-| --services LIST | Choisir un ou plusieurs services (tous par défaut) |
+| --services LIST | Choisir un ou plusieurs services (Jellyfin seul par défaut) |
 | --jellyfin-media-dir PATH | Dossier médias de Jellyfin |
 | --navidrome-music-dir PATH | Dossier musical de Navidrome |
 | --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts |
@@ -159,7 +159,7 @@ Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette in
 
 ## 8. Vérification
 
-Après le déploiement, l'installateur attend jusqu'à 180 secondes que les stacks existent dans Portainer, que les conteneurs soient en état running et que les interfaces répondent en HTTP 2xx/3xx depuis la VM.
+Après le déploiement, l'installateur attend jusqu'à 180 secondes que les stacks existent dans Portainer, que les conteneurs soient en état running et que les interfaces répondent en HTTP 2xx/3xx depuis la VM. Pour Immich, le contrôle vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). La sélection des services est conservée dans la configuration : `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière installation.
 
 ~~~bash
 sudo bash check.sh
@@ -217,7 +217,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 13. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- Le profil ne bootstrappe pas Portainer Server : la VM de gestion centrale doit être désignée et initialisée avant le déploiement. Il ne remplace pas un Portainer Server existant.
+- **Limite de conformité à la règle Portainer 8.1 :** le profil exige un Portainer Server déjà opérationnel et ne l'installe pas automatiquement sur une VM de gestion désignée. Il ne provisionne pas non plus un Agent sur une autre VM. Cette étape reste à intégrer au mécanisme d'infrastructure du dépôt avant de considérer la conformité complète aux règles de création des profils.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
