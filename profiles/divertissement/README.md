@@ -200,8 +200,7 @@ Sauvegarder régulièrement :
 Exemple de sauvegarde des données du profil :
 
 ~~~bash
-sudo tar --xattrs --acls -czf divertissement-$(date +%F).tar.gz \
-  /opt/homelab/divertissement
+sudo bash -c 'umask 077; source /etc/vm-preparation/profiles/divertissement/config.env; tar --xattrs --acls -czf "divertissement-$(date +%F).tar.gz" "$DATA_DIR"'
 ~~~
 
 Pour restaurer, arrêter les stacks depuis Portainer, restaurer les dossiers de configuration avec leurs propriétaires et permissions, puis redémarrer les stacks. Restaurer les bibliothèques médias depuis leur propre sauvegarde si nécessaire. Pour une restauration complète du serveur de gestion, restaurer également la sauvegarde Portainer selon sa documentation.
