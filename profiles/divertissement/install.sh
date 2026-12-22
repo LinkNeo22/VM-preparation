@@ -101,8 +101,8 @@ if (( DRY_RUN )); then
 fi
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 LOG_FILE="/var/log/profile-divertissement.log"
-install -d -m 0750 /var/log
- touch "$LOG_FILE"
+mkdir -p /var/log
+touch "$LOG_FILE"
 chmod 0600 "$LOG_FILE"
 exec > >(tee -a "$LOG_FILE") 2>&1
 if command -v flock >/dev/null 2>&1; then
