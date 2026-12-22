@@ -14,7 +14,7 @@ Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshel
 | divertissement-kavita | Mangas, BD et livres numériques | 5000 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
 | divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import accessible en écriture ; bibliothèques externes facultatives en lecture seule ; base PostgreSQL sur stockage local |
 
-Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich sur la branche de version majeure v4, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
+Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich v4.0.1, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
 ## 2. Prérequis
 
@@ -214,7 +214,7 @@ Avant une mise à jour d'image :
 4. examiner toute migration majeure ;
 5. déployer avec le script ou depuis Portainer.
 
-Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich utilise les images v4, PostgreSQL VectorChord et Valkey selon la configuration de déploiement recommandée par le projet.
+Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich est épinglé sur v4.0.1 (et non sur le tag flottant v4), avec PostgreSQL VectorChord et Valkey. Toute mise à jour de version doit être volontaire après lecture des notes de version et sauvegarde.
 
 ## 11. Dépannage
 
