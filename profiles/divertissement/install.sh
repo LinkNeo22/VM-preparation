@@ -126,6 +126,7 @@ if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
   fi
 fi
 if [[ -n "$DATA_DIR" ]]; then
+  [[ -d "$(dirname "$DATA_DIR")" ]] || die "Le dossier parent de DATA_DIR doit déjà exister ; le profil ne crée pas les ancêtres."
   python3 - "$DATA_DIR" <<'PY'
 import sys
 path = sys.argv[1]
