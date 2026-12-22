@@ -104,12 +104,13 @@ Services :
 11. MULTIMÉDIA
 --------------
 Services :
-- Jellyfin ou Plex
+- Jellyfin ou Plex (serveur vidéo)
 - Navidrome
 - Audiobookshelf
 - Kavita
+- Immich (option photos et vidéos personnelles ; également classé dans Services personnels)
 
-Profil présent dans le dépôt : `profiles/divertissement/` (une stack Portainer indépendante par application).
+Profil présent dans le dépôt : `profiles/divertissement/` (Jellyfin par défaut ; autres services, dont Immich, activés explicitement ; une stack Portainer indépendante par application).
 
 12. DOMOTIQUE
 -------------
