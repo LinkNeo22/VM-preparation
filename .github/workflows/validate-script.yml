@@ -55,10 +55,12 @@ jobs:
             docker compose --env-file profiles/divertissement/.env.example -f "$file" config --quiet
           done
           BIND_ADDRESS= docker compose --env-file profiles/divertissement/.env.example -f profiles/divertissement/stacks/jellyfin/compose.yaml config --quiet
-          grep -q '^BIND_ADDRESS=
+          grep -q '^BIND_ADDRESS=$' profiles/divertissement/.env.example
       - name: Validate Portainer API payload JSON
         run: |
-          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}"             --argjson env '[{"name":"BIND_ADDRESS","value":""}]             '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
+          jq -n --arg name "divertissement-jellyfin" --arg compose "services: {}" \
+            --argjson env '[{"name":"BIND_ADDRESS","value":""}]' \
+            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
           jq -e '.Name == "divertissement-jellyfin" and (.Env | length == 1)' /tmp/portainer-payload.json
 
   startup-smoke-test:
