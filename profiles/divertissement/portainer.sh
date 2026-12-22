@@ -60,7 +60,12 @@ image_variable() { case "$1" in jellyfin) echo JELLYFIN_IMAGE ;; navidrome) echo
 env_for() {
   local service="$1" image_key image_value
   if [[ "$service" == "immich" ]]; then
-    jq -n --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" --arg db_password "$DB_PASSWORD" \
+    local secret_file result
+    secret_file="$(mktemp)"
+    chmod 0600 "$secret_file"
+    printf '%s' "$DB_PASSWORD" > "$secret_file"
+    if ! result="$(jq -n --rawfile db_password "$secret_file" \
+      --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" \
       --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" --arg tz "$TZ" --arg version "$IMMICH_VERSION" \
       --arg db_user "$DB_USERNAME" --arg db_name "$DB_DATABASE_NAME" \
       --arg puid "$PUID" --arg pgid "$PGID" \
@@ -68,7 +73,12 @@ env_for() {
         {name:"DB_PASSWORD",value:$db_password},{name:"DB_USERNAME",value:$db_user},
         {name:"DB_DATABASE_NAME",value:$db_name},{name:"IMMICH_VERSION",value:$version},
         {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},
-        {name:"PUID",value:$puid},{name:"PGID",value:$pgid},{name:"TZ",value:$tz}]'
+        {name:"PUID",value:$puid},{name:"PGID",value:$pgid},{name:"TZ",value:$tz}]')"; then
+      rm -f "$secret_file"
+      return 1
+    fi
+    rm -f "$secret_file"
+    printf '%s\\n' "$result"
     return
   fi
   image_key="$(image_variable "$service")"
