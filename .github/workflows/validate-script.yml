@@ -6,11 +6,13 @@ on:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - ".github/workflows/validate-script.yml"
+      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - ".github/workflows/validate-script.yml"
+      - ".github/workflows/release.yml"
 
 jobs:
   validate:

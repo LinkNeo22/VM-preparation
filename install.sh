@@ -27,7 +27,7 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 fi
 
 if [[ -n "${PREPARE_VM_VERSION:-}" ]]; then
-    if [[ ! "$@PREPARE_VM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if [[ ! "${PREPARE_VM_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         printf '[ERREUR] PREPARE_VM_VERSION doit respecter le format X.Y.Z (ex. 2.1.0).\n' >&2
         exit 2
     fi

@@ -133,7 +133,7 @@ Le menu permet de modifier le nom de la machine, par exemple `VM-Divertissement`
 
 La méthode recommandée évite de copier le contenu du script dans Nano et ne nécessite pas d'installer Git. Depuis la console Proxmox de la VM, colle le bloc suivant :
 
-\`\`\`bash
+```bash
 if [ "$(id -u)" -eq 0 ]; then
   apt-get update && apt-get install -y ca-certificates curl
 elif command -v sudo >/dev/null 2>&1 && sudo -v; then
@@ -142,41 +142,42 @@ else
   su -c 'apt-get update && apt-get install -y ca-certificates curl'
 fi &&
 curl -fsSL --retry 3 https://raw.githubusercontent.com/LinkNeo22/VM-preparation/main/install.sh | bash
-\`\`\`
+```
 
-Le bloc installe uniquement les outils nécessaires au téléchargement (\`ca-certificates\` et \`curl\`), en utilisant root, sudo ou su selon les possibilités de la VM. L'installateur récupère ensuite la dernière version stable publiée sur GitHub, télécharge son empreinte SHA-256, la vérifie, puis exécute le script depuis un vrai fichier temporaire. Le préparateur gère ensuite lui-même l'élévation des privilèges.
+Le bloc installe uniquement les outils nécessaires au téléchargement (`ca-certificates` et `curl`), en utilisant root, sudo ou su selon les possibilités de la VM. L'installateur récupère ensuite la dernière version stable publiée sur GitHub, télécharge son empreinte SHA-256, la vérifie, puis exécute le script depuis un vrai fichier temporaire. Le préparateur gère ensuite lui-même l'élévation des privilèges.
 
 La VM doit disposer d'un accès réseau et de dépôts APT Debian fonctionnels. La commande peut être lancée depuis un compte root ou un compte standard disposant de sudo ou du mot de passe root.
 
 ### 8.2. Choisir une version précise
 
-Par défaut, l'installateur utilise la dernière release stable. Pour verrouiller une version, définir \`PREPARE_VM_VERSION\` :
+Par défaut, l'installateur utilise la dernière release stable. Pour verrouiller une version, télécharge d'abord l'installateur puis définis `PREPARE_VM_VERSION` :
 
-\`\`\`bash
+```bash
+curl -fsSL https://raw.githubusercontent.com/LinkNeo22/VM-preparation/main/install.sh -o install.sh
 PREPARE_VM_VERSION=2.1.0 bash install.sh
-\`\`\`
+```
 
 Pour exécuter cette version directement depuis la console, le téléchargement manuel est également possible :
 
-\`\`\`bash
+```bash
 curl -fL https://github.com/LinkNeo22/VM-preparation/releases/download/v2.1.0/prepare-vm-debian.sh -o prepare-vm-debian.sh
 curl -fL https://github.com/LinkNeo22/VM-preparation/releases/download/v2.1.0/prepare-vm-debian.sh.sha256 -o prepare-vm-debian.sh.sha256
 sha256sum --check prepare-vm-debian.sh.sha256
 bash prepare-vm-debian.sh
-\`\`\`
+```
 
 ### 8.3. Téléchargement et lancement manuels
 
 Pour conserver le fichier et l'examiner avant exécution :
 
-\`\`\`bash
+```bash
 curl -fL https://github.com/LinkNeo22/VM-preparation/releases/latest/download/prepare-vm-debian.sh -o prepare-vm-debian.sh
 curl -fL https://github.com/LinkNeo22/VM-preparation/releases/latest/download/prepare-vm-debian.sh.sha256 -o prepare-vm-debian.sh.sha256
 sha256sum --check prepare-vm-debian.sh.sha256
 bash prepare-vm-debian.sh
-\`\`\`
+```
 
-Le script peut aussi être lancé depuis un clone Git du dépôt. Dans ce cas, utiliser \`bash prepare-vm-debian.sh\` depuis le répertoire du projet. \`chmod +x\` n'est pas nécessaire lorsqu'il est lancé explicitement avec Bash.
+Le script peut aussi être lancé depuis un clone Git du dépôt. Dans ce cas, utiliser `bash prepare-vm-debian.sh` depuis le répertoire du projet. `chmod +x` n'est pas nécessaire lorsqu'il est lancé explicitement avec Bash.
 
 ## 9. Menu principal
 
@@ -292,22 +293,22 @@ Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'
 
 ## 16. Publication des versions stables
 
-Le numéro de version est défini dans \`SCRIPT_VERSION\` dans \`prepare-vm-debian.sh\`. Pour publier une nouvelle version stable :
+Le numéro de version est défini dans `SCRIPT_VERSION` dans `prepare-vm-debian.sh`. Pour publier une nouvelle version stable :
 
-1. Mettre à jour \`SCRIPT_VERSION\` et les versions indiquées dans le README.
-2. Fusionner les modifications dans \`main\` après validation de la CI.
+1. Mettre à jour `SCRIPT_VERSION` et les versions indiquées dans le README.
+2. Fusionner les modifications dans `main` après validation de la CI.
 3. Créer et pousser un tag Git correspondant exactement au numéro du script.
 
 Exemple pour la version 2.1.0 :
 
-\`\`\`bash
+```bash
 git checkout main
 git pull --ff-only origin main
 git tag -a v2.1.0 -m "Release v2.1.0"
 git push origin v2.1.0
-\`\`\`
+```
 
-Le workflow GitHub Actions déclenché par le tag vérifie la syntaxe Bash, ShellCheck et la concordance entre le tag et \`SCRIPT_VERSION\`. Il calcule ensuite l'empreinte SHA-256 et publie une GitHub Release contenant le script et son fichier \`.sha256\`.
+Le workflow GitHub Actions déclenché par le tag vérifie la syntaxe Bash, ShellCheck et la concordance entre le tag et `SCRIPT_VERSION`. Il calcule ensuite l'empreinte SHA-256 et publie une GitHub Release contenant le script et son fichier `.sha256`.
 
-L'installateur \`install.sh\` télécharge uniquement les artefacts d'une release publiée. Les VM déjà préparées ne sont pas mises à jour automatiquement.
+L'installateur `install.sh` télécharge uniquement les artefacts d'une release publiée. Les VM déjà préparées ne sont pas mises à jour automatiquement.
 
