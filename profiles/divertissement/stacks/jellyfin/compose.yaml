@@ -7,8 +7,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
     volumes:
-      - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/config:/config
-      - ${DATA_DIR:-/opt/homelab/divertissement}/jellyfin/cache:/cache
+      - ${DATA_DIR:?DATA_DIR must be set}/jellyfin/config:/config
+      - ${DATA_DIR:?DATA_DIR must be set}/jellyfin/cache:/cache
       - type: bind
         source: ${JELLYFIN_MEDIA_DIR:?JELLYFIN_MEDIA_DIR must be set}
         target: /media
