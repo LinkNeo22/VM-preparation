@@ -5,6 +5,12 @@ services:
     container_name: divertissement-immich-server
     environment:
       TZ: ${TZ:-Europe/Paris}
+      DB_HOSTNAME: database
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      DB_DATABASE_NAME: ${DB_DATABASE_NAME:-immich}
+      REDIS_HOSTNAME: valkey
     volumes:
       - type: bind
         source: ${IMMICH_UPLOAD_DIR:?IMMICH_UPLOAD_DIR must be set}
