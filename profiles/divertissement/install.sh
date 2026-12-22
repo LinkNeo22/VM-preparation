@@ -100,7 +100,18 @@ if (( DRY_RUN )); then
   exit 0
 fi
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
-[[ -d /etc/prepare-vm-debian ]] || die "Le profil standards doit être exécuté avant ce profil (/etc/prepare-vm-debian absent)."
+STANDARDS_SCRIPT="$SCRIPT_DIR/../standards/prepare-vm-debian.sh"
+STANDARDS_MARKER="/etc/prepare-vm-debian/standards-completed"
+[[ -r "$STANDARDS_SCRIPT" ]] || die "Script standards absent : $STANDARDS_SCRIPT"
+if [[ ! -f "$STANDARDS_MARKER" ]]; then
+  if [[ ! -t 0 || "$NON_INTERACTIVE" == "1" ]]; then
+    die "Le socle standards n'est pas terminé. Lancer d'abord le mode interactif du profil standards."
+  fi
+  log "Le socle standards n'est pas encore terminé : lancement préalable du profil commun."
+  log "Dans son menu, choisir l'option 10 (Préparation complète), puis revenir ici."
+  bash "$STANDARDS_SCRIPT"
+  [[ -f "$STANDARDS_MARKER" ]] || die "Le socle standards n'a pas été marqué comme terminé. Aucun service multimédia n'a été déployé."
+fi
 [[ -f /etc/os-release ]] || die "Système Debian non détecté."
 # shellcheck disable=SC1091
 source /etc/os-release
