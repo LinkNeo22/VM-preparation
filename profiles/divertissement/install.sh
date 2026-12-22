@@ -11,6 +11,7 @@ AUDIOBOOKSHELF_LIBRARY_DIR=""
 KAVITA_LIBRARY_DIR=""
 IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
+IMMICH_EXTERNAL_LIBRARY_DIR=""
 DATA_DIR=""
 BIND_ADDRESS=""
 PORTAINER_URL=""
@@ -40,6 +41,8 @@ Usage: sudo bash install.sh [options]
   --kavita-library-dir PATH         Dossier bibliothèques de Kavita
   --immich-upload-dir PATH           Stockage photos/vidéos importées par Immich
   --immich-db-dir PATH               Stockage local de la base PostgreSQL Immich (SSD)
+  --immich-external-library-dir PATH Dossier photo externe à lire (optionnel, répétable)
+Les options de bibliothèques --*-dir peuvent être répétées pour monter plusieurs dossiers.
   --data-dir PATH       Racine des configurations et données persistantes (obligatoire, à choisir)
   --bind IPv4           IPv4 LAN de cette VM (recommandé)
   --allow-all-interfaces Confirmer explicitement une publication sur toutes les interfaces
@@ -69,12 +72,13 @@ fi
 while (($#)); do
   case "$1" in
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
-    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; JELLYFIN_MEDIA_DIR="$2"; shift 2 ;;
-    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
-    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
-    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
+    --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${JELLYFIN_MEDIA_DIR}" ]]; then JELLYFIN_MEDIA_DIR+=";$2"; else JELLYFIN_MEDIA_DIR="$2"; fi; shift 2 ;;
+    --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${NAVIDROME_MUSIC_DIR}" ]]; then NAVIDROME_MUSIC_DIR+=";$2"; else NAVIDROME_MUSIC_DIR="$2"; fi; shift 2 ;;
+    --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${AUDIOBOOKSHELF_LIBRARY_DIR}" ]]; then AUDIOBOOKSHELF_LIBRARY_DIR+=";$2"; else AUDIOBOOKSHELF_LIBRARY_DIR="$2"; fi; shift 2 ;;
+    --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${KAVITA_LIBRARY_DIR}" ]]; then KAVITA_LIBRARY_DIR+=";$2"; else KAVITA_LIBRARY_DIR="$2"; fi; shift 2 ;;
     --immich-upload-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_UPLOAD_DIR="$2"; shift 2 ;;
     --immich-db-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_DB_DIR="$2"; shift 2 ;;
+    --immich-external-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$2"; else IMMICH_EXTERNAL_LIBRARY_DIR="$2"; fi; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --portainer-url) (($# >= 2)) || die "Valeur manquante"; PORTAINER_URL="$2"; shift 2 ;;
@@ -143,7 +147,8 @@ for service in ${SERVICES//,/ }; do
     kavita) [[ -n "$KAVITA_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier mangas, BD et livres numériques à monter dans Kavita : " KAVITA_LIBRARY_DIR ;;
     immich)
       [[ -n "$IMMICH_UPLOAD_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier de stockage des photos et vidéos importées par Immich (écriture requise) : " IMMICH_UPLOAD_DIR
-      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD existant pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR ;;
+      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD existant pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR
+      [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier photo externe à lire dans Immich (facultatif, laisser vide si inutile) : " IMMICH_EXTERNAL_LIBRARY_DIR ;;
   esac
 done
 if (( DRY_RUN == 0 )); then
@@ -155,7 +160,10 @@ if (( DRY_RUN == 0 )); then
       kavita) path="$KAVITA_LIBRARY_DIR" ;;
       immich) path="$IMMICH_UPLOAD_DIR"; db_path="$IMMICH_DB_DIR" ;;
     esac
-    [[ "$path" = /* && -d "$path" ]] || die "Le chemin de stockage de $service doit être un dossier absolu existant : $path"
+    IFS=';' read -r -a service_paths <<< "$path"
+    for library_path in "${service_paths[@]}"; do
+      [[ "$library_path" = /* && -d "$library_path" ]] || die "Chaque chemin de stockage de $service doit être un dossier absolu existant : $library_path"
+    done
     if [[ "$service" == "immich" ]]; then
       [[ "$db_path" = /* ]] || die "IMMICH_DB_DIR doit être un chemin absolu."
       [[ -d "$db_path" ]] || die "Le dossier IMMICH_DB_DIR doit exister sur un stockage local."
@@ -164,6 +172,12 @@ if (( DRY_RUN == 0 )); then
       [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
     fi
   done
+  if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
+    IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
+    for library_path in "${external_paths[@]}"; do
+      [[ "$library_path" = /* && -d "$library_path" ]] || die "Chaque bibliothèque externe Immich doit être un dossier absolu existant : $library_path"
+    done
+  fi
 fi
 if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
@@ -280,7 +294,7 @@ if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 10240 )); then log "AVERTISSEMEN
 args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIND_ADDRESS"
       --jellyfin-media-dir "$JELLYFIN_MEDIA_DIR" --navidrome-music-dir "$NAVIDROME_MUSIC_DIR"
       --audiobookshelf-library-dir "$AUDIOBOOKSHELF_LIBRARY_DIR" --kavita-library-dir "$KAVITA_LIBRARY_DIR"
-      --immich-upload-dir "$IMMICH_UPLOAD_DIR" --immich-db-dir "$IMMICH_DB_DIR"
+      --immich-upload-dir "$IMMICH_UPLOAD_DIR" --immich-db-dir "$IMMICH_DB_DIR" --immich-external-library-dir "$IMMICH_EXTERNAL_LIBRARY_DIR"
       --data-dir "$DATA_DIR" --services "$SERVICES"
       --puid "$PUID" --pgid "$PGID" --tz "$TZ")
 [[ -n "$CA_CERT" ]] && args+=(--ca-cert "$CA_CERT")
