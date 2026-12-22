@@ -114,6 +114,12 @@ for service in ${SERVICES//,/ }; do
   IFS=';' read -r -a library_paths <<< "$value"
   for library_path in "${library_paths[@]}"; do
     [[ -d "$library_path" ]] || die "Le dossier de bibliothèque est absent ou non monté : $library_path"
+    python3 - "$DATA_DIR" "$library_path" <<'PY'
+import os, sys
+data, library = map(os.path.realpath, sys.argv[1:])
+if os.path.commonpath((data, library)) in (data, library):
+    raise SystemExit(f"Le dossier de bibliothèque {library} ne doit pas chevaucher DATA_DIR {data}.")
+PY
     if [[ "$service" != "immich" ]]; then
       check_directory_access "$PUID" "$PGID" read "$library_path" "$service"
     else
@@ -125,6 +131,13 @@ for service in ${SERVICES//,/ }; do
       IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
       for library_path in "${external_paths[@]}"; do
         [[ -d "$library_path" ]] || die "Bibliothèque externe Immich absente : $library_path"
+        python3 - "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$library_path" <<'PY'
+import os, sys
+upload, database, external = map(os.path.realpath, sys.argv[1:])
+for root in (upload, database):
+    if os.path.commonpath((root, external)) in (root, external):
+        raise SystemExit(f"La bibliothèque externe {external} doit être distincte des stockages Immich {root}.")
+PY
         check_directory_access "$PUID" "$PGID" read "$library_path" "bibliothèque externe Immich"
       done
     fi
