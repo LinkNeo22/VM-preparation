@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 DATA_DIR="/opt/homelab/divertissement"
-SERVICES=""
+SERVICES="jellyfin"
 WAIT_SECONDS=30
 usage() { echo "Usage: sudo bash check.sh [--data-dir PATH] [--services LIST] [--wait SECONDS]"; }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
@@ -16,20 +16,16 @@ while (($#)); do
 done
 [[ "$DATA_DIR" = /* ]] || die "Le chemin doit être absolu."
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
-[[ -f "$DATA_DIR/compose.yaml" && -f "$DATA_DIR/.env" ]] || die "Stack ou .env absent dans $DATA_DIR."
+[[ -f "$DATA_DIR/.env" ]] || die "Fichier .env absent dans $DATA_DIR."
 command -v docker >/dev/null 2>&1 || die "Docker est absent."
 command -v curl >/dev/null 2>&1 || die "curl est requis pour le contrôle HTTP."
-cd "$DATA_DIR"
-get_env() {
-  awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' .env
-}
+get_env() { awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "$DATA_DIR/.env"; }
 BIND_ADDRESS="$(get_env BIND_ADDRESS)"
 [[ -n "$BIND_ADDRESS" ]] || die "BIND_ADDRESS absent du fichier .env."
-SERVICES="${SERVICES:-$(get_env COMPOSE_PROFILES)}"
-SERVICES="${SERVICES:-jellyfin}"
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
 failed=0
 for service in ${SERVICES//,/ }; do
+  [[ -f "$DATA_DIR/stacks/$service/compose.yaml" ]] || die "Stack $service non préparée dans $DATA_DIR/stacks."
   case "$service" in
     jellyfin) name="divertissement-jellyfin"; port=8096 ;;
     navidrome) name="divertissement-navidrome"; port=4533 ;;
