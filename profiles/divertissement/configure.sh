@@ -13,6 +13,7 @@ IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
 IMMICH_EXTERNAL_LIBRARY_DIR=""
 IMMICH_DB_PASSWORD=""
+IMMICH_PREVIOUS_VERSION=""
 DATA_DIR=""
 BIND_ADDRESS=""
 PORTAINER_URL=""
@@ -55,6 +56,16 @@ while (($#)); do
     *) die "Option inconnue : $1" ;;
   esac
 done
+
+# Restaurer les paramètres persistants avant toute validation. Les valeurs
+# explicitement fournies à cette exécution restent prioritaires.
+if [[ -n "$DATA_DIR" && -r "$DATA_DIR/.env" ]]; then
+  IMMICH_DB_PASSWORD="$(sed -n 's/^DB_PASSWORD=//p' "$DATA_DIR/.env" | head -n1)"
+  IMMICH_PREVIOUS_VERSION="$(sed -n 's/^IMMICH_VERSION=//p' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$IMMICH_UPLOAD_DIR" ]] || IMMICH_UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$IMMICH_DB_DIR" ]] || IMMICH_DB_DIR="$(sed -n 's/^IMMICH_DB_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]] || IMMICH_EXTERNAL_LIBRARY_DIR="$(sed -n 's/^IMMICH_EXTERNAL_LIBRARY_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
+fi
 
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 validate_simple_path() {
@@ -188,14 +199,6 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
 fi
 
-IMMICH_PREVIOUS_VERSION=""
-if [[ -r "$DATA_DIR/.env" ]]; then
-  IMMICH_DB_PASSWORD="$(sed -n "s/^DB_PASSWORD=//p" "$DATA_DIR/.env" | head -n1)"
-  IMMICH_PREVIOUS_VERSION="$(sed -n 's/^IMMICH_VERSION=//p' "$DATA_DIR/.env" | head -n1)"
-  [[ -n "$IMMICH_UPLOAD_DIR" ]] || IMMICH_UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
-  [[ -n "$IMMICH_DB_DIR" ]] || IMMICH_DB_DIR="$(sed -n 's/^IMMICH_DB_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
-  [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]] || IMMICH_EXTERNAL_LIBRARY_DIR="$(sed -n 's/^IMMICH_EXTERNAL_LIBRARY_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
-fi
 if [[ "$SERVICES" == *immich* ]]; then
   if [[ -z "$IMMICH_DB_PASSWORD" ]]; then command -v openssl >/dev/null 2>&1 || die "openssl est requis pour générer le secret PostgreSQL Immich."; IMMICH_DB_PASSWORD="$(openssl rand -hex 24)"; fi
 fi
@@ -375,6 +378,12 @@ for service in ${SERVICES//,/ }; do
   write_file "$target_file" "$compose_content" 0640 "$FORCE_CONFIG"
   chgrp "$PGID" "$target_file"
   chmod 0640 "$target_file"
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    docker compose --env-file "$DATA_DIR/.env" -f "$target_file" config --quiet ||
+      die "Le Compose de $service est invalide. Aucun déploiement Portainer ne doit être lancé."
+  else
+    die "Docker Compose V2 est requis pour valider le Compose de $service."
+  fi
 done
 write_file "$CONFIG_FILE" "$config_content" 0600 "$FORCE_CONFIG"
 chmod 0750 "$PROFILE_STATE_DIR"
