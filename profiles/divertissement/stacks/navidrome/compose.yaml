@@ -1,0 +1,18 @@
+name: divertissement-navidrome
+services:
+  navidrome:
+    image: ${NAVIDROME_IMAGE:-deluan/navidrome:0.54.5}
+    container_name: divertissement-navidrome
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_UID: ${PUID:-1000}
+      ND_GID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ${DATA_DIR:-/opt/homelab/divertissement}/navidrome:/data
+      - ${MEDIA_DIR:-/srv/media}/Musique:/music:ro
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:4533:4533"
+    restart: unless-stopped
