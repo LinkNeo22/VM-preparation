@@ -133,6 +133,48 @@ Services :
 - Snipe-IT
 - GLPI
 
+STRUCTURE OBLIGATOIRE DES PROFILS
+---------------------------------
+À chaque création d'un nouveau profil, créer un dossier dédié dans le dossier
+`profils/` à la racine du projet. Le nom du dossier doit être explicite,
+stable et utiliser de préférence des minuscules avec des tirets.
+
+Exemple :
+profils/
+  docker/
+    install.sh
+    configure.sh
+    check.sh
+    README.md
+
+Chaque dossier de profil doit contenir :
+- Les scripts nécessaires à l'installation des services du profil.
+- La configuration propre au profil, séparée autant que possible du moteur
+  commun.
+- Un script ou mécanisme de vérification permettant de contrôler que les
+  services sont correctement installés et fonctionnels.
+- Un fichier README.md (documentation obligatoire) décrivant :
+  - le rôle et les objectifs du profil ;
+  - les services installés et les composants optionnels ;
+  - les prérequis matériels, système et réseau ;
+  - les dépendances et les éventuels conflits avec d'autres profils ;
+  - les ports et protocoles utilisés ;
+  - les étapes d'installation et de configuration ;
+  - les commandes pour vérifier, dépanner et, si possible, désinstaller ;
+  - les précautions de sécurité, sauvegarde et restauration.
+
+Règles :
+- Ne jamais ajouter un profil sans son dossier dédié et sa documentation.
+- Mettre à jour la documentation à chaque changement de service, de dépendance,
+  de port, de prérequis ou de comportement.
+- Documenter les choix par défaut et demander confirmation pour les options
+  ayant un impact important (exposition réseau, pare-feu, remplacement de
+  configuration, suppression de données).
+- Réutiliser les fonctions du socle commun plutôt que dupliquer le code.
+- Garder chaque profil autonome et éviter qu'il modifie les autres profils.
+- Ajouter le nouveau profil à la liste des profils disponibles et à la
+  documentation générale du projet.
+
 ORDRE DE DÉVELOPPEMENT CONSEILLÉ
 --------------------------------
 1. Socle Debian commun et profil Infrastructure
