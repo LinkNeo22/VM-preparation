@@ -214,7 +214,7 @@ Avant une mise à jour d'image :
 4. examiner toute migration majeure ;
 5. déployer avec le script ou depuis Portainer.
 
-Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich est épinglé sur v4.0.1 (et non sur le tag flottant v4), avec PostgreSQL VectorChord et Valkey. Toute mise à jour de version doit être volontaire après lecture des notes de version et sauvegarde.
+Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich est épinglé sur v4.0.1 (et non sur le tag flottant v4), avec PostgreSQL 19 / VectorChord 1.5.0 et Valkey. Toute mise à jour de version doit être volontaire après lecture des notes de version et sauvegarde. Immich v4 est une migration majeure : le profil refuse de réutiliser automatiquement un dossier PostgreSQL existant si sa version ou la version Immich précédente ne correspond pas au couple attendu. Pour migrer une base v3, effectuer d'abord une sauvegarde et suivre le [guide officiel de migration v4](https://immich.app/blog/v4-migration), notamment le passage à PostgreSQL 19 avec l'image `19-vectorchord1.5.0-upgrade` si nécessaire ; relancer ensuite le profil une fois la migration terminée.
 
 ## 11. Dépannage
 
