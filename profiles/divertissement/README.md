@@ -127,7 +127,7 @@ Pour forcer volontairement le remplacement d'une stack divergente, après avoir 
 
 ~~~bash
 sudo bash install.sh --portainer-url https://portainer.lan:9443 \
-  --endpoint-id 2 --force-update
+  --endpoint-id 2 --force-config --force-update
 ~~~
 
 Avant ce remplacement forcé, le Compose distant et les variables sont sauvegardés dans $DATA_DIR/backups/portainer/ avec des permissions restrictives. Prune reste désactivé et aucune suppression de volume n'est demandée.
