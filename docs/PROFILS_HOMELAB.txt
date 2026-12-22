@@ -1,0 +1,169 @@
+PROFILS HOMELAB — VM-PREPARATION
+================================
+
+Objectif
+--------
+Définir une bibliothèque de profils réutilisables pour préparer des VM Debian.
+Chaque profil installe et configure les services indiqués. Les profils doivent
+pouvoir être sélectionnés seuls ou combinés, avec gestion des dépendances,
+conflits, prérequis, ports et vérifications après installation.
+
+1. INFRASTRUCTURE / VIRTUALISATION
+----------------------------------
+Services :
+- QEMU Guest Agent
+- SSH
+- Cockpit
+- Docker Engine (optionnel)
+- Portainer Agent (optionnel)
+
+2. HÉBERGEMENT D'APPLICATIONS / DOCKER
+-------------------------------------
+Services :
+- Docker Engine
+- Docker Compose V2
+- Portainer
+- Traefik ou Nginx Proxy Manager
+- Watchtower (optionnel, avec prudence)
+- cAdvisor (optionnel)
+
+3. RÉSEAU / DNS / DHCP
+---------------------
+Services :
+- Pi-hole ou AdGuard Home
+- Technitium DNS (alternative)
+- Unbound (DNS récursif, optionnel)
+- Kea DHCP (optionnel)
+- Outils de diagnostic réseau
+
+4. STOCKAGE / PARTAGES
+---------------------
+Services :
+- NFS client/serveur selon le rôle
+- Samba
+- Outils de montage et gestion des disques
+- SMART (smartmontools)
+- OpenMediaVault (profil spécialisé, installation dédiée)
+
+5. SUPERVISION / MONITORING
+---------------------------
+Services :
+- Prometheus
+- Grafana
+- Node Exporter
+- Uptime Kuma
+- cAdvisor
+- Alertmanager (optionnel)
+
+6. SAUVEGARDE / RESTAURATION
+----------------------------
+Services :
+- Restic
+- BorgBackup
+- Rsync
+- Rclone
+- Planification des sauvegardes
+- Vérification et tests de restauration
+- Proxmox Backup Server (profil spécialisé)
+
+7. SÉCURITÉ / ACCÈS DISTANT
+--------------------------
+Services :
+- WireGuard
+- Fail2ban
+- CrowdSec (optionnel)
+- Durcissement SSH
+- Pare-feu (nftables ou UFW)
+- Certificats TLS / Let's Encrypt selon le rôle
+
+8. IDENTITÉ / AUTHENTIFICATION / SSO
+------------------------------------
+Services :
+- Authentik ou Keycloak
+- OpenLDAP (optionnel)
+- Intégration SSO pour les applications compatibles
+
+9. BASES DE DONNÉES
+-------------------
+Services :
+- PostgreSQL
+- MariaDB
+- Redis
+- pgAdmin (optionnel)
+- Adminer (optionnel)
+
+10. DÉVELOPPEMENT / AUTOMATISATION / GIT
+----------------------------------------
+Services :
+- Forgejo ou Gitea
+- Ansible
+- Semaphore (optionnel)
+- Jenkins (optionnel)
+- GitLab (profil gourmand en ressources)
+
+11. MULTIMÉDIA
+--------------
+Services :
+- Jellyfin ou Plex
+- Navidrome
+- Audiobookshelf
+
+12. DOMOTIQUE
+-------------
+Services :
+- Home Assistant
+- Mosquitto MQTT
+- Zigbee2MQTT
+- ESPHome
+
+13. SERVICES PERSONNELS
+-----------------------
+Services :
+- Vaultwarden
+- Nextcloud
+- Immich
+- Paperless-ngx
+
+14. GESTION D'INFRASTRUCTURE
+----------------------------
+Services :
+- NetBox
+- phpIPAM
+- Snipe-IT
+- GLPI
+
+ORDRE DE DÉVELOPPEMENT CONSEILLÉ
+--------------------------------
+1. Socle Debian commun et profil Infrastructure
+2. Docker / hébergement d'applications
+3. Réseau / DNS
+4. Stockage / partages
+5. Supervision
+6. Sauvegarde / restauration
+7. Sécurité / VPN
+8. Reverse proxy et certificats TLS
+9. Identité / SSO
+10. Bases de données
+11. Développement / automatisation
+12. Multimédia, domotique et services personnels
+13. Gestion d'infrastructure
+
+PRINCIPES D'IMPLÉMENTATION
+--------------------------
+- Conserver un socle commun indépendant des profils.
+- Autoriser plusieurs profils sur une même VM.
+- Proposer un mode interactif et un mode CLI (ex. --profile docker).
+- Permettre de lister les profils, simuler les actions (--dry-run) et vérifier
+  l'état des installations.
+- Séparer installation, configuration, activation et contrôle des services.
+- Déclarer les dépendances et détecter les conflits avant toute modification.
+- Vérifier les ressources minimales, les ports et les prérequis réseau.
+- Privilégier les paquets Debian ou les dépôts officiels documentés.
+- Ne pas installer automatiquement les composants optionnels sans consentement.
+- Journaliser les actions et rendre les opérations répétables (idempotentes).
+- Prévoir des sauvegardes de configuration et des procédures de restauration.
+
+Note
+----
+Cette liste décrit les profils et les services à proposer à l'installation.
+Elle ne signifie pas que ces services sont déjà présents ou installés sur les VM.
