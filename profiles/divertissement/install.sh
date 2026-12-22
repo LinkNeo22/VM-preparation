@@ -65,6 +65,21 @@ EOF
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
+prompt_library_paths() {
+  local variable="$1" first_prompt="$2" next_prompt="$3" value="${!1:-}" path=""
+  if [[ -z "$value" ]]; then
+    read -r -p "$first_prompt" path
+    [[ -n "$path" ]] || die "Au moins un dossier est requis pour ce service."
+    printf -v "$variable" '%s' "$path"
+  fi
+  while :; do
+    read -r -p "$next_prompt" path
+    [[ -n "$path" ]] || break
+    value="${!variable}"
+    if [[ -n "$value" ]]; then value+=";$path"; else value="$path"; fi
+    printf -v "$variable" '%s' "$value"
+  done
+}
 if [[ -r "$CONFIG_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$CONFIG_FILE"
@@ -140,16 +155,22 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "L'adresse fournie n'est pas attribuée à cette VM."
 fi
 for service in ${SERVICES//,/ }; do
-  case "$service" in
-    jellyfin) [[ -n "$JELLYFIN_MEDIA_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier multimédia à monter dans Jellyfin : " JELLYFIN_MEDIA_DIR ;;
-    navidrome) [[ -n "$NAVIDROME_MUSIC_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier musical à monter dans Navidrome : " NAVIDROME_MUSIC_DIR ;;
-    audiobookshelf) [[ -n "$AUDIOBOOKSHELF_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier livres audio et podcasts à monter dans Audiobookshelf : " AUDIOBOOKSHELF_LIBRARY_DIR ;;
-    kavita) [[ -n "$KAVITA_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier mangas, BD et livres numériques à monter dans Kavita : " KAVITA_LIBRARY_DIR ;;
-    immich)
-      [[ -n "$IMMICH_UPLOAD_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier de stockage des photos et vidéos importées par Immich (écriture requise) : " IMMICH_UPLOAD_DIR
-      [[ -n "$IMMICH_DB_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier local SSD existant pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR
-      [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" || "$NON_INTERACTIVE" == "1" || ! -t 0 ]] || read -r -p "Dossier photo externe à lire dans Immich (facultatif, laisser vide si inutile) : " IMMICH_EXTERNAL_LIBRARY_DIR ;;
-  esac
+  if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
+    case "$service" in
+      jellyfin) prompt_library_paths JELLYFIN_MEDIA_DIR "Premier dossier multimédia pour Jellyfin : " "Autre dossier pour Jellyfin (vide pour terminer) : " ;;
+      navidrome) prompt_library_paths NAVIDROME_MUSIC_DIR "Premier dossier musical pour Navidrome : " "Autre dossier musical (vide pour terminer) : " ;;
+      audiobookshelf) prompt_library_paths AUDIOBOOKSHELF_LIBRARY_DIR "Premier dossier livres audio/podcasts : " "Autre dossier Audiobookshelf (vide pour terminer) : " ;;
+      kavita) prompt_library_paths KAVITA_LIBRARY_DIR "Premier dossier mangas/BD/livres numériques : " "Autre dossier Kavita (vide pour terminer) : " ;;
+      immich)
+        [[ -n "$IMMICH_UPLOAD_DIR" ]] || read -r -p "Dossier de stockage des photos et vidéos importées par Immich (écriture requise) : " IMMICH_UPLOAD_DIR
+        [[ -n "$IMMICH_DB_DIR" ]] || read -r -p "Dossier local SSD existant pour la base PostgreSQL Immich (pas de NFS/SMB) : " IMMICH_DB_DIR
+        while :; do
+          read -r -p "Dossier photo externe à lire dans Immich (facultatif, vide pour terminer) : " path
+          [[ -n "$path" ]] || break
+          if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$path"; else IMMICH_EXTERNAL_LIBRARY_DIR="$path"; fi
+        done ;;
+    esac
+  fi
 done
 if (( DRY_RUN == 0 )); then
   for service in ${SERVICES//,/ }; do
