@@ -9,19 +9,22 @@ JELLYFIN_MEDIA_DIR=""
 NAVIDROME_MUSIC_DIR=""
 AUDIOBOOKSHELF_LIBRARY_DIR=""
 KAVITA_LIBRARY_DIR=""
+IMMICH_UPLOAD_DIR=""
+IMMICH_DB_DIR=""
+IMMICH_DB_PASSWORD=""
 DATA_DIR="/opt/homelab/divertissement"
 BIND_ADDRESS=""
 PORTAINER_URL=""
 ENDPOINT_ID=""
 CA_CERT=""
-SERVICES="jellyfin,navidrome,audiobookshelf,kavita"
+SERVICES="jellyfin,navidrome,audiobookshelf,kavita,immich"
 PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
 FORCE_CONFIG=0
 
 usage() {
-  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--jellyfin-media-dir PATH] [--navidrome-music-dir PATH] [--audiobookshelf-library-dir PATH] [--kavita-library-dir PATH] [options]"
+  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID [--jellyfin-media-dir PATH] [--navidrome-music-dir PATH] [--audiobookshelf-library-dir PATH] [--kavita-library-dir PATH] [--immich-upload-dir PATH] [--immich-db-dir PATH] [options]"
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
@@ -32,6 +35,8 @@ while (($#)); do
     --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; NAVIDROME_MUSIC_DIR="$2"; shift 2 ;;
     --audiobookshelf-library-dir) (($# >= 2)) || die "Valeur manquante"; AUDIOBOOKSHELF_LIBRARY_DIR="$2"; shift 2 ;;
     --kavita-library-dir) (($# >= 2)) || die "Valeur manquante"; KAVITA_LIBRARY_DIR="$2"; shift 2 ;;
+    --immich-upload-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_UPLOAD_DIR="$2"; shift 2 ;;
+    --immich-db-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_DB_DIR="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -50,14 +55,14 @@ done
 [[ "$EUID" -eq 0 ]] || die "Exécuter avec sudo."
 [[ "$DATA_DIR" = /* && "$DATA_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "DATA_DIR doit être absolu et ne contenir que des caractères simples."
 path_regex='^/[A-Za-z0-9_./ -]+$'
-for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR; do
+for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR; do
   value="${!key}"
   [[ -z "$value" || "$value" =~ $path_regex ]] || die "$key doit être un chemin absolu (lettres, chiffres, /, _, ., - et espaces)."
 done
 [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
 PORTAINER_URL="${PORTAINER_URL%/}"
 [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
-[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita)(,(jellyfin|navidrome|audiobookshelf|kavita))*$ ]] || die "Liste de services invalide."
+[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ ]] || die "PUID/PGID invalides."
 [[ "$TZ" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "Fuseau horaire invalide."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
@@ -69,8 +74,16 @@ for service in ${SERVICES//,/ }; do
     navidrome) value="$NAVIDROME_MUSIC_DIR" ;;
     audiobookshelf) value="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
     kavita) value="$KAVITA_LIBRARY_DIR" ;;
+    immich) value="$IMMICH_UPLOAD_DIR"; db_value="$IMMICH_DB_DIR" ;;
   esac
   [[ -n "$value" && -d "$value" ]] || die "Le stockage de $service est absent ou non monté : $value"
+  if [[ "$service" == "immich" ]]; then
+    [[ -n "$db_value" && -d "$db_value" ]] || die "Le dossier de base PostgreSQL Immich doit exister : $db_value"
+    [[ -w "$value" ]] || die "Le stockage photos Immich doit être accessible en écriture : $value"
+    command -v findmnt >/dev/null 2>&1 || die "findmnt est requis pour vérifier le stockage PostgreSQL."
+    db_fs="$(findmnt -n -o FSTYPE -T "$db_value" 2>/dev/null || true)"
+    [[ -n "$db_fs" && ! "$db_fs" =~ ^(nfs|nfs4|cifs|smb3|sshfs|ceph|fuse[.]sshfs)$ ]] || die "La base Immich doit utiliser un système de fichiers local, pas un partage réseau (détecté : ${db_fs:-inconnu})."
+  fi
 done
 
 if [[ -n "$BIND_ADDRESS" ]]; then
@@ -88,8 +101,13 @@ PY
 fi
 
 env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nDATA_DIR=%s\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
+if [[ "$SERVICES" == *immich* ]]; then
+  if [[ -r "$DATA_DIR/.env" ]]; then IMMICH_DB_PASSWORD="$(sed -n "s/^DB_PASSWORD=//p" "$DATA_DIR/.env" | head -n1)"; fi
+  if [[ -z "$IMMICH_DB_PASSWORD" ]]; then command -v openssl >/dev/null 2>&1 || die "openssl est requis pour générer le secret PostgreSQL Immich."; IMMICH_DB_PASSWORD="$(openssl rand -hex 24)"; fi
+  [[ "$IMMICH_DB_PASSWORD" =~ ^[A-Za-z0-9]{32,}$ ]] || die "Le secret PostgreSQL Immich existant est invalide."
+fi
 config_content=""
-for key in PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
+for key in PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
   value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"$'\n'
@@ -115,6 +133,7 @@ for service in ${SERVICES//,/ }; do
     navidrome) dirs=("$DATA_DIR/navidrome") ;;
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
+    immich) dirs=("$DATA_DIR/immich/cache") ;;
   esac
   for dir in "${dirs[@]}"; do
     [[ ! -e "$dir" || -d "$dir" ]] || die "$dir existe mais n'est pas un dossier."
@@ -154,7 +173,17 @@ for service in ${SERVICES//,/ }; do
   for dir in "${dirs[@]}"; do install -d -m 0750 -o "$PUID" -g "$PGID" "$dir"; done
 done
 
-write_file "$DATA_DIR/.env" "$env_content" 0640 "$FORCE_CONFIG"
+if [[ "$SERVICES" == *immich* ]]; then
+  env_content+="IMMICH_UPLOAD_DIR=$(printf "%q" "$IMMICH_UPLOAD_DIR")
+IMMICH_DB_DIR=$(printf "%q" "$IMMICH_DB_DIR")
+DB_PASSWORD=$IMMICH_DB_PASSWORD
+DB_USERNAME=postgres
+DB_DATABASE_NAME=immich
+IMMICH_VERSION=v4
+"
+  env_mode=0600
+else env_mode=0640; fi
+write_file "$DATA_DIR/.env" "$env_content" "$env_mode" "$FORCE_CONFIG"
 for service in ${SERVICES//,/ }; do
   source_file="$SCRIPT_DIR/stacks/$service/compose.yaml"
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
