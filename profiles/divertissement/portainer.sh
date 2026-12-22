@@ -154,8 +154,9 @@ check_one() {
   containers="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/containers/json?all=1")"
   container_state="$(jq -r --arg expected "/$(container_name "$service")" '[.[] | select((.Names // []) | index($expected))][0].State // "absent"' <<< "$containers")"
   [[ "$container_state" == "running" ]] || { echo "[ATTENTE] Conteneur $name : $container_state."; return 1; }
-  code="$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "http://$BIND_ADDRESS:$port/" || true)"
-  [[ "$code" =~ ^[23][0-9][0-9]$ ]] || { echo "[ATTENTE] $name : HTTP ${code:-aucune réponse} sur $BIND_ADDRESS:$port."; return 1; }
+  local health_host="${BIND_ADDRESS:-localhost}"
+  code="$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "http://$health_host:$port/" || true)"
+  [[ "$code" =~ ^[23][0-9][0-9]$ ]] || { echo "[ATTENTE] $name : HTTP ${code:-aucune réponse} sur $health_host:$port."; return 1; }
   echo "[OK] $name : conteneur actif et HTTP $code."
 }
 case "$ACTION" in
