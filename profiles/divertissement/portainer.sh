@@ -26,6 +26,9 @@ done
 [[ -r "$CONFIG_FILE" ]] || die "Configuration absente. Exécuter install.sh d'abord."
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
+[[ -r "$DATA_DIR/.env" ]] || die "Fichier de variables local absent : $DATA_DIR/.env"
+# shellcheck disable=SC1090
+source "$DATA_DIR/.env"
 source "$SCRIPT_DIR/lib/portainer-api.sh"
 command -v curl >/dev/null 2>&1 || die "curl est requis."
 command -v jq >/dev/null 2>&1 || die "jq est requis."
