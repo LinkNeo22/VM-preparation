@@ -1,8 +1,8 @@
 # Profil Divertissement
 
-Version 2.1.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
+Version 2.2.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement cinq stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
 
-Le profil ne déploie jamais les quatre applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
+Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
 ## 1. Services
 
@@ -12,12 +12,13 @@ Le profil ne déploie jamais les quatre applications dans un unique Compose. Il 
 | divertissement-navidrome | Musique et streaming audio | 4533 | Dossier musical choisi à l'installation |
 | divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Dossier de bibliothèques choisi à l'installation |
 | divertissement-kavita | Mangas, BD et livres numériques | 5000 | Dossier de bibliothèques choisi à l'installation |
+| divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import Immich, accessible en écriture ; base PostgreSQL sur stockage local |
 
-Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et Kavita 0.9.2. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
+Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich v4 avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
 ## 2. Prérequis
 
-- Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les quatre services.
+- Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les cinq services. Immich recommande au moins 6 Gio de RAM et 2 cœurs CPU (8 Gio et 4 cœurs conseillés).
 - Le socle profiles/standards/ est obligatoire. Si son marqueur de réussite est absent, install.sh lance automatiquement son menu avant toute préparation spécialisée ; choisir l'option 10 (Préparation complète). En mode non interactif, le socle doit avoir été terminé auparavant.
 - Docker Engine installé et daemon actif sur la VM cible.
 - Portainer Server opérationnel et joignable en HTTPS. Il peut être sur une autre VM.
@@ -25,7 +26,7 @@ Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et K
 - Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
 - curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
 - Facultatif : une IPv4 LAN attribuée à la VM si l'on souhaite limiter l'écoute réseau à cette seule interface.
-- Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné.
+- Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
 Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant toute modification. Si aucun Portainer Server n'existe, la VM de gestion doit d'abord être désignée et son installation/initialisation effectuée ; le profil ne peut pas choisir cette VM centrale à la place de l'administrateur et ne remplace jamais une instance existante.
 
@@ -50,8 +51,10 @@ Pendant l'installation, un chemin est demandé séparément pour chaque service 
 | Navidrome | Dossier contenant la musique | `/music` |
 | Audiobookshelf | Dossier contenant les livres audio et podcasts | `/library` |
 | Kavita | Dossier contenant les mangas, BD et livres numériques | `/library` |
+| Immich — imports | Dossier de destination des photos et vidéos importées (écriture requise) | `/data` |
+| Immich — base | Dossier local pour PostgreSQL, idéalement SSD ; NFS/SMB interdits | `/var/lib/postgresql/data` |
 
-Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application.
+Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 et transmis à Portainer.
 
 Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Tous les stockages médias sont montés en lecture seule dans les conteneurs.
 
@@ -63,7 +66,7 @@ L'installateur demande les chemins de stockage pour chaque service choisi, puis 
 
 ~~~bash
 cd profiles/divertissement
-sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita
+sudo bash install.sh --services jellyfin,navidrome,audiobookshelf,kavita,immich
 ~~~
 
 Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Cette option est facultative ; laisser le champ vide publie les ports sur toutes les interfaces.
@@ -83,6 +86,8 @@ Options disponibles :
 | --navidrome-music-dir PATH | Dossier musical de Navidrome |
 | --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts |
 | --kavita-library-dir PATH | Dossier mangas, BD et livres numériques |
+| --immich-upload-dir PATH | Dossier photos/vidéos importées par Immich (écriture requise) |
+| --immich-db-dir PATH | Dossier local existant pour PostgreSQL Immich (pas de NFS/SMB) |
 | --data-dir PATH | Racine des configurations et données persistantes |
 | --bind IPv4 | Adresse LAN de cette VM (facultatif ; vide = toutes les interfaces) |
 | --portainer-url URL | URL HTTPS de Portainer Server |
@@ -97,7 +102,7 @@ Options disponibles :
 | --check | Vérifier les stacks existantes |
 | --non-interactive | Interdire les questions interactives |
 
-Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les quatre stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
+Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Les cinq stacks sont créées via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
 
 ## 6. Déploiement Portainer, édition et idempotence
 
@@ -135,6 +140,7 @@ Données persistantes :
 ├── audiobookshelf/config/
 ├── audiobookshelf/metadata/
 ├── kavita/
+├── immich/cache/
 ├── stacks/<service>/compose.yaml
 └── backups/portainer/
 ~~~
@@ -149,6 +155,7 @@ Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette in
 | Navidrome | http://adresse-de-la-VM:4533 |
 | Audiobookshelf | http://adresse-de-la-VM:13378 |
 | Kavita | http://adresse-de-la-VM:5000 |
+| Immich | http://adresse-de-la-VM:2283 |
 
 ## 8. Vérification
 
@@ -188,7 +195,7 @@ Avant une mise à jour d'image :
 4. examiner toute migration majeure ;
 5. déployer avec le script ou depuis Portainer.
 
-Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x.
+Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effectuer une sauvegarde complète avant migration. Audiobookshelf 3.x est volontairement laissé hors du tag par défaut pour éviter une migration majeure automatique depuis 2.x. Immich utilise les images v4, PostgreSQL VectorChord et Valkey selon la configuration de déploiement recommandée par le projet.
 
 ## 11. Dépannage
 
