@@ -12,5 +12,5 @@ services:
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/config:/config
       - ${DATA_DIR:-/opt/homelab/divertissement}/audiobookshelf/metadata:/metadata
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:13378:80"
+      - "${BIND_ADDRESS:?Definir BIND_ADDRESS avec l IPv4 LAN de la VM}:13378:80"
     restart: unless-stopped
