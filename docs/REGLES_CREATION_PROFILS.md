@@ -103,38 +103,101 @@ Toute action qui modifie sensiblement la sécurité, l'exposition réseau,
 le pare-feu, le routage ou les accès doit être expliquée et soumise à
 confirmation lorsqu'elle n'a pas été explicitement demandée.
 
-7. DÉPLOIEMENT DES SERVICES AVEC PORTAINER
----------------------------------------------
-Portainer doit être la méthode de déploiement et de gestion privilégiée
-pour tous les services qui peuvent raisonnablement fonctionner en conteneur.
+7. DÉPLOIEMENT AUTOMATIQUE ET GESTION AVEC PORTAINER
+-------------------------------------------------------
+Portainer est la plateforme centrale privilégiée pour déployer et gérer
+tous les services qui peuvent raisonnablement fonctionner en conteneur.
+L'objectif est que les services soient automatiquement déployés dans
+Portainer par les scripts du profil, puis restent administrables depuis
+son interface Web.
 
-Règles :
-- Privilégier Docker Engine et Docker Compose, avec déploiement des
-  applications sous forme de stacks gérées par Portainer.
-- Fournir, pour chaque service conteneurisable, les fichiers nécessaires
-  à son déploiement (Compose, variables d'environnement d'exemple,
-  volumes et réseaux) et documenter leur utilisation dans Portainer.
-- Organiser les stacks et leurs ressources de façon claire, avec des noms
-  explicites et cohérents avec le profil.
-- Persister les données et configurations dans des volumes ou dossiers
-  dédiés ; ne pas dépendre du système de fichiers éphémère d'un conteneur.
-- Épingler ou encadrer les versions des images lorsque c'est pertinent,
-  éviter `latest` en production et documenter la procédure de mise à jour.
-- Ne jamais stocker de secrets en clair dans les fichiers versionnés.
-- Vérifier l'état des conteneurs, leurs journaux, leurs volumes et leurs
-  mécanismes de redémarrage après déploiement.
+7.1. Installation et rattachement de Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Détecter si Docker et Portainer sont déjà présents avant toute installation.
+- Si aucune instance de gestion n'est disponible, installer automatiquement
+  Portainer Server sur la VM désignée comme serveur de gestion, après
+  validation des prérequis et des paramètres nécessaires.
+- Sur la VM qui héberge Portainer Server, privilégier l'environnement local
+  Docker connecté par le socket Docker lorsque cela convient ; un Agent
+  local n'est pas obligatoire dans ce cas.
+- Pour chaque autre VM Docker à administrer, installer automatiquement
+  l'agent Portainer approprié et rattacher/enregistrer cet environnement
+  dans Portainer lorsque les informations d'accès nécessaires sont fournies.
+- Choisir entre Agent classique et Edge Agent selon la topologie réseau :
+  Agent classique lorsque le serveur Portainer peut joindre directement
+  l'agent sur le réseau local ; Edge Agent lorsque le modèle de connexion
+  sortante est plus adapté. Documenter le choix et les ports requis.
+- Ne jamais écraser une installation Portainer existante, remplacer ses
+  données persistantes ou réinitialiser ses identifiants sans confirmation.
+- Préserver les données de Portainer dans un volume persistant et documenter
+  sa sauvegarde et sa restauration.
 
+7.2. Déploiement automatique des stacks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Les scripts de profils doivent déployer automatiquement les services
+  conteneurisables dans l'environnement Portainer cible, sans demander à
+  l'utilisateur de recopier manuellement les fichiers Compose dans l'UI.
+- Privilégier l'API officielle Portainer pour créer les stacks Compose
+  dans l'environnement sélectionné. Une autre méthode automatisable et
+  officiellement prise en charge peut être utilisée si elle répond aux
+  mêmes exigences.
+- Chaque stack doit être créée avec un nom stable, explicite et unique,
+  lié au profil et au service.
+- Fournir les fichiers Compose et les fichiers de variables d'exemple dans
+  le dépôt du profil ; ne jamais versionner de secrets ou mots de passe réels.
+- Déployer les stacks de manière idempotente : détecter une stack existante
+  et proposer une mise à jour contrôlée plutôt que créer des doublons.
+- Ne jamais supprimer une stack, ses volumes ou ses données lors d'une
+  mise à jour ordinaire sans demande et confirmation explicites.
+- Vérifier après déploiement que la stack apparaît dans Portainer et que
+  ses conteneurs sont démarrés et fonctionnels.
+
+7.3. Modification depuis l'interface Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Toute stack déployée automatiquement doit rester visible et gérable dans
+  l'interface Portainer.
+- Lorsque la fonctionnalité est prise en charge par la méthode de
+  déploiement retenue, l'utilisateur doit pouvoir consulter et modifier
+  le contenu Compose, les variables et les paramètres de la stack depuis
+  Portainer, puis appliquer/redéployer les changements.
+- Pour satisfaire cette exigence, privilégier les stacks gérées par
+  Portainer avec contenu Compose enregistré dans Portainer (déploiement
+  via l'éditeur Web/API). Les stacks pilotées par Git peuvent être utilisées
+  si elles sont nécessaires, mais leur mode de modification et de
+  synchronisation doit être clairement expliqué ; ne pas promettre une
+  édition directe qui serait bloquée par leur mode de gestion.
+- Documenter les éventuelles limites d'édition selon le type de stack,
+  l'édition de Portainer et la méthode de déploiement.
+- Éviter qu'une réexécution du script écrase silencieusement les modifications
+  manuelles effectuées dans Portainer. Avant une mise à jour, détecter ou
+  signaler les écarts et demander le comportement à appliquer.
+
+7.4. API, authentification et secrets
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Utiliser l'API officielle Portainer et un compte disposant uniquement des
+  droits nécessaires à l'environnement et aux stacks concernés.
+- Demander ou générer les jetons d'accès de façon sécurisée ; ne jamais les
+  inscrire en dur dans les scripts, les fichiers Compose ou le dépôt Git.
+- Stocker les secrets localement avec des permissions restrictives, ou les
+  demander au moment de l'exécution selon le mode interactif/non interactif.
+- Ne jamais afficher les mots de passe, jetons ou clés dans les journaux.
+- Gérer les erreurs API, délais d'attente, certificats TLS et réponses
+  d'authentification ; arrêter proprement si l'API n'est pas disponible.
+- Ne pas désactiver la vérification TLS pour contourner un problème de
+  certificat, sauf exception explicitement documentée et validée.
+
+7.5. Exceptions à Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Si un service ne peut pas être déployé correctement ou de manière fiable
-avec Docker/Portainer (par exemple un agent système, un composant noyau,
-un service étroitement lié à l'hôte ou une fonction réseau nécessitant
-l'accès direct au système), une installation native Debian est autorisée.
-Cette exception doit être justifiée dans le README.md du profil et sa
-procédure de gestion doit être documentée.
+avec Docker/Portainer (agent système, composant noyau, service étroitement
+lié à l'hôte ou fonction nécessitant un accès direct au système), une
+installation native Debian est autorisée. Cette exception doit être
+justifiée dans le README.md du profil et sa procédure de gestion documentée.
 
-Portainer et Docker constituent un prérequis commun lorsqu'un profil repose
-sur des stacks. Le profil doit vérifier leur disponibilité et expliquer
-comment les installer ou les rendre disponibles, sans réinstaller ni
-remplacer une instance existante sans validation.
+Docker et Portainer constituent un prérequis pour tout profil qui déploie
+des stacks. Le profil doit vérifier leur disponibilité et expliquer leur
+installation ou leur rattachement sans réinstaller ni remplacer une
+instance existante sans validation.
 
 8. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
 ------------------------------------
@@ -178,7 +241,7 @@ demande et d'une validation explicites.
 - Ne jamais demander interactivement une information en mode automatisé
   sans mécanisme de valeur ou d'erreur explicite.
 
-8. DOCUMENTATION OBLIGATOIRE
+10. DOCUMENTATION OBLIGATOIRE
 -----------------------------
 Chaque profil doit avoir un README.md contenant au minimum :
 1. Objectif et cas d'utilisation.
@@ -199,7 +262,7 @@ La documentation doit être mise à jour dans le même changement que les script
 lorsqu'un service, une dépendance, un port, un prérequis ou un comportement
 évolue.
 
-9. VÉRIFICATIONS AVANT VALIDATION
+11. VÉRIFICATIONS AVANT VALIDATION
 ---------------------------------
 Avant de considérer un profil comme terminé :
 - vérifier la syntaxe des scripts (notamment avec bash -n) ;
@@ -216,7 +279,7 @@ Quand un test réel n'est pas possible, le signaler clairement dans la
 documentation ou le compte rendu. Ne jamais prétendre qu'un test a réussi
 s'il n'a pas été exécuté.
 
-10. AJOUT ET MAINTENANCE D'UN PROFIL
+12. AJOUT ET MAINTENANCE D'UN PROFIL
 ------------------------------------
 Pour chaque nouveau profil :
 1. Vérifier qu'un profil existant ne couvre pas déjà le même besoin.
@@ -233,7 +296,7 @@ Pour chaque nouveau profil :
 Toute modification ultérieure doit préserver ces règles et mettre à jour
 les tests et la documentation concernés.
 
-11. PRINCIPES GÉNÉRAUX
+13. PRINCIPES GÉNÉRAUX
 ----------------------
 - Privilégier la simplicité, la lisibilité et la maintenance.
 - Préférer les paquets Debian ou les dépôts officiels des éditeurs.
