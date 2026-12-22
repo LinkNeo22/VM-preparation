@@ -51,6 +51,7 @@ jobs:
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-create-data-dirs"
+          bash ./profiles/standards/prepare-vm-debian.sh --help | grep -q -- "--profile-bootstrap"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
