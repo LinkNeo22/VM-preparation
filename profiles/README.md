@@ -31,7 +31,7 @@ profiles/
         └── immich/compose.yaml
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés vérifient le socle, installent leurs seuls outils spécifiques, configurent leur stockage et déploient les applications conteneurisées dans Portainer. Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés vérifient le socle, installent leurs seuls outils spécifiques, configurent leur stockage et déploient les applications conteneurisées dans Portainer. L'infrastructure Portainer (Server central et rattachement des Agents) est gérée par un profil dédié ; les profils applicatifs ne modifient jamais cette infrastructure. Une application = une stack indépendante, modifiable depuis l'interface Portainer.
 
 ## Lancer un profil
 
