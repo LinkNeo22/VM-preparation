@@ -1290,6 +1290,9 @@ full_setup() {
     fi
 
     success "Préparation complète terminée. Vérifie les opérations ci-dessus avant de déployer tes services."
+    printf 'completed_at=%s\n' "$(date --iso-8601=seconds)" > "$CONFIG_DIR/standards-completed"
+    chmod 600 "$CONFIG_DIR/standards-completed"
+    success "Le socle standards est marqué comme terminé."
 }
 
 # -----------------------------------------------------------------------------
