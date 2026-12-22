@@ -13,7 +13,7 @@ while (($#)); do
     *) die "Option inconnue : $1" ;;
   esac
 done
-[[ -z "$SERVICES" || "$SERVICES" =~ ^(jellyfin|navidrome,audiobookshelf,kavita,immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+[[ -z "$SERVICES" || "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
 args=(check --wait "$WAIT_SECONDS")
 [[ -z "$SERVICES" ]] || args+=(--services "$SERVICES")
