@@ -1,6 +1,6 @@
 # Profil Divertissement
 
-Version 2.0.1 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
+Version 2.1.0 — profil multimédia Debian 12/13. Il prépare les données et déploie automatiquement quatre stacks Compose autonomes dans Portainer via son API officielle. Chaque application reste visible, modifiable et redéployable indépendamment depuis l'interface Web Portainer.
 
 Le profil ne déploie jamais les quatre applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée.
 
@@ -8,10 +8,10 @@ Le profil ne déploie jamais les quatre applications dans un unique Compose. Il 
 
 | Stack Portainer | Fonction | Port LAN/TCP | Bibliothèques |
 |---|---|---:|---|
-| divertissement-jellyfin | Films et séries | 8096 | Films/, Series/ |
-| divertissement-navidrome | Musique et streaming audio | 4533 | Musique/ |
-| divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Livres-audio/, Podcasts/ |
-| divertissement-kavita | Mangas, BD et livres numériques | 5000 | Mangas/, BD/, Livres-numeriques/ |
+| divertissement-jellyfin | Films et séries | 8096 | Dossier multimédia choisi à l'installation |
+| divertissement-navidrome | Musique et streaming audio | 4533 | Dossier musical choisi à l'installation |
+| divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Dossier de bibliothèques choisi à l'installation |
+| divertissement-kavita | Mangas, BD et livres numériques | 5000 | Dossier de bibliothèques choisi à l'installation |
 
 Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et Kavita 0.9.2. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
@@ -25,7 +25,7 @@ Images épinglées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0 et K
 - Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
 - curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
 - Facultatif : une IPv4 LAN attribuée à la VM si l'on souhaite limiter l'écoute réseau à cette seule interface.
-- Stockage monté et répertoires médias déjà présents.
+- Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné.
 
 Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent du socle standard et de la gestion d'infrastructure. Il vérifie la disponibilité de Portainer Server et de l'endpoint avant toute modification. Si aucun Portainer Server n'existe, la VM de gestion doit d'abord être désignée et son installation/initialisation effectuée ; le profil ne peut pas choisir cette VM centrale à la place de l'administrateur et ne remplace jamais une instance existante.
 
@@ -40,29 +40,26 @@ Le profil ne réinstalle ni Docker ni Portainer Agent : ces éléments relèvent
 
 La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portainer-api-key avec des permissions root-only (0600). Elle n'est jamais intégrée au dépôt, aux fichiers Compose, aux variables de stack ou aux journaux.
 
-## 4. Préparer les bibliothèques médias
+## 4. Choisir les stockages des services
 
-Par défaut, le profil attend les répertoires suivants. Les créer sur le stockage local ou NFS avant l'installation :
+Pendant l'installation, un chemin est demandé séparément pour chaque service sélectionné. Les quatre chemins peuvent être différents ou pointer vers le même stockage :
 
-~~~text
-/srv/media/
-├── Films/
-├── Series/
-├── Musique/
-├── Livres-audio/
-├── Podcasts/
-├── Mangas/
-├── BD/
-└── Livres-numeriques/
-~~~
+| Service | Chemin demandé | Dossier visible dans le conteneur |
+|---|---|---|
+| Jellyfin | Dossier contenant les films, séries et autres médias | `/media` |
+| Navidrome | Dossier contenant la musique | `/music` |
+| Audiobookshelf | Dossier contenant les livres audio et podcasts | `/library` |
+| Kavita | Dossier contenant les mangas, BD et livres numériques | `/library` |
 
-Si le stockage est un montage NFS, vérifier qu'il est monté avant d'exécuter le profil. Le script vérifie que chaque dossier nécessaire existe et refuse de continuer si un dossier manque ; il n'écrit pas accidentellement sur le système de fichiers local sous-jacent à un montage absent.
+Jellyfin et Navidrome utilisent directement le dossier choisi. Pour Audiobookshelf et Kavita, le dossier complet est monté dans le conteneur ; après l'installation, ajouter les bibliothèques et sélectionner les sous-dossiers depuis l'interface de l'application.
+
+Les chemins doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Tous les stockages médias sont montés en lecture seule dans les conteneurs.
 
 ## 5. Installation et déploiement automatique
 
 Depuis la racine du dépôt :
 
-L'installateur demande l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande aussi éventuellement l'IPv4 locale à utiliser pour publier les services : laisser ce champ vide pour ne pas imposer d'adresse et écouter sur toutes les interfaces réseau.
+L'installateur demande les chemins de stockage pour chaque service choisi, puis l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande aussi éventuellement l'IPv4 locale à utiliser pour publier les services : laisser ce champ vide pour ne pas imposer d'adresse et écouter sur toutes les interfaces réseau.
 
 ~~~bash
 cd profiles/divertissement
@@ -82,7 +79,10 @@ Options disponibles :
 | Option | Rôle |
 |---|---|
 | --services LIST | Choisir un ou plusieurs services (tous par défaut) |
-| --media-dir PATH | Racine des bibliothèques médias |
+| --jellyfin-media-dir PATH | Dossier médias de Jellyfin |
+| --navidrome-music-dir PATH | Dossier musical de Navidrome |
+| --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts |
+| --kavita-library-dir PATH | Dossier mangas, BD et livres numériques |
 | --data-dir PATH | Racine des configurations et données persistantes |
 | --bind IPv4 | Adresse LAN de cette VM (facultatif ; vide = toutes les interfaces) |
 | --portainer-url URL | URL HTTPS de Portainer Server |
@@ -196,7 +196,7 @@ Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effe
 - Erreur TLS : installer la CA appropriée et relancer avec --ca-cert. Ne pas désactiver la validation TLS.
 - Endpoint non disponible : vérifier son statut dans Portainer, l'Agent et la connectivité entre Server et VM.
 - Mauvais hôte Docker : vérifier l'endpoint ID ; le script refuse de déployer sur une autre VM.
-- Dossier média absent : vérifier le montage NFS/stockage puis créer le dossier demandé.
+- Dossier média absent : vérifier le montage NFS/stockage puis fournir le chemin absolu du dossier existant.
 - Port occupé : identifier le service qui utilise le port avant de changer le port ou d'arrêter un service.
 - Stack divergente : comparer le Compose dans Portainer ; ne pas utiliser --force-update avant d'avoir sauvegardé les modifications.
 - Conteneur arrêté : consulter les logs du conteneur depuis Portainer et vérifier les permissions des dossiers.
