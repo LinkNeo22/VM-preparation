@@ -77,6 +77,28 @@ for service in ${SERVICES//,/ }; do
     immich) value="$IMMICH_UPLOAD_DIR"; db_value="$IMMICH_DB_DIR" ;;
   esac
   [[ -n "$value" && -d "$value" ]] || die "Le stockage de $service est absent ou non monté : $value"
+  if [[ "$service" != "immich" ]]; then
+    python3 - "$PUID" "$PGID" "$value" "$service" <<'PY'
+import os, sys
+uid, gid = int(sys.argv[1]), int(sys.argv[2])
+path, service = sys.argv[3], sys.argv[4]
+pid = os.fork()
+if pid == 0:
+    try:
+        os.setgroups([])
+        os.setgid(gid)
+        os.setuid(uid)
+        if not os.access(path, os.R_OK | os.X_OK):
+            raise PermissionError(path)
+        os._exit(0)
+    except Exception as exc:
+        print(f"Permissions insuffisantes pour {service} avec UID:GID {uid}:{gid} : {exc}", file=sys.stderr)
+        os._exit(1)
+_, status = os.waitpid(pid, 0)
+if status != 0:
+    raise SystemExit(1)
+PY
+  fi
   if [[ "$service" == "immich" ]]; then
     [[ -n "$db_value" && -d "$db_value" ]] || die "Le dossier de base PostgreSQL Immich doit exister : $db_value"
     [[ -w "$value" ]] || die "Le stockage photos Immich doit être accessible en écriture : $value"
