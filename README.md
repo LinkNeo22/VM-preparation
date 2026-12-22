@@ -338,3 +338,12 @@ Le workflow GitHub Actions déclenché par le tag vérifie la syntaxe Bash, Shel
 
 L'installateur `install.sh` télécharge uniquement les artefacts d'une release publiée. Les VM déjà préparées ne sont pas mises à jour automatiquement.
 
+
+## Préparation des stacks et importation différée dans Portainer
+
+Le profil Divertissement peut désormais préparer une VM sans Portainer Server. Sans connexion Portainer configurée, son mode par défaut est `prepare` : il génère les Compose, les variables et un manifeste sous `DATA_DIR/deployments/`, sans démarrer les applications.
+
+Trois modes sont disponibles : `prepare` (préparation locale), `direct` (déploiement immédiat dans Portainer Server) et l'importation différée depuis une machine d'administration avec `profiles/common/portainer-import.py`.
+
+Le flux complet, les contrôles d'identité de la VM, l'export sans secrets et les limites techniques sont décrits dans [la documentation d'importation Portainer](docs/PORTAINER_IMPORT_DIFFERE.md) et [le guide des outils communs](profiles/common/README.md).
+

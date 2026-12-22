@@ -432,3 +432,17 @@ les tests et la documentation concernés.
 - Favoriser les opérations réversibles et les sauvegardes préalables.
 - Ne jamais supposer qu'une VM est vierge : détecter l'existant.
 - Documenter toute exception à ces règles et la justifier.
+
+16. PRÉPARATION LOCALE ET IMPORTATION DIFFÉRÉE
+------------------------------------------------
+Les profils qui gèrent des applications Docker Compose doivent séparer la génération des déploiements de leur importation dans Portainer lorsqu'une VM doit pouvoir être préparée sans serveur central.
+
+- Réutiliser le mécanisme commun de `profiles/common/` ; ne pas réimplémenter le format de manifeste ni le client API Portainer dans chaque profil.
+- Générer un Compose autonome par application, les variables requises et un manifeste versionné décrivant profil, VM cible, identité Docker, stacks, services et chemins de stockage.
+- Ne jamais inscrire de jeton Portainer dans le manifeste ou dans une archive.
+- Garder les fichiers locaux contenant des secrets avec des permissions restrictives ; expurger les secrets des archives et les demander de manière sécurisée à l'import.
+- L'importateur doit utiliser l'API officielle Portainer, conserver TLS, sélectionner un endpoint, contrôler l'identité de la cible et refuser tout écrasement de stack existante.
+- La vérification des chemins hôte doit être réalisée sur la VM cible : l'API Docker distante ne fournit pas un accès arbitraire au système de fichiers de l'hôte.
+- Le mode préparation ne doit jamais exécuter `docker compose up`, démarrer les conteneurs applicatifs ou dépendre de Portainer Server.
+- Documenter séparément préparation, déploiement direct et importation différée, ainsi que les limites de vérification à distance.
+

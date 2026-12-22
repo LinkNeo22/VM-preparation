@@ -248,3 +248,30 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
+
+## 15. Préparation sans Portainer et importation différée
+
+Le mode par défaut est `prepare` lorsqu'aucune URL et aucun endpoint Portainer ne sont configurés. Il exécute Standards, vérifie Docker/Compose, génère les Compose sélectionnés, leurs fichiers `stack.env` et un manifeste versionné sous `DATA_DIR/deployments/`, puis s'arrête sans créer de conteneur applicatif.
+
+Exemple :
+
+```bash
+sudo bash install.sh --mode prepare \
+  --services jellyfin,navidrome,audiobookshelf,kavita,immich \
+  --data-dir /srv/appdata \
+  --jellyfin-media-dir /srv/media/films \
+  --navidrome-music-dir /srv/media/musique \
+  --audiobookshelf-library-dir /srv/media/livres-audio \
+  --kavita-library-dir /srv/media/livres \
+  --immich-upload-dir /srv/photos/immich \
+  --immich-db-dir /srv/ssd/immich-postgres
+```
+
+Après la préparation, exécuter `python3 profiles/common/verify-target.py --directory DOSSIER` depuis la racine du dépôt, sur la VM cible. Exporter ensuite le dossier avec `python3 profiles/common/deployment.py export --directory DOSSIER --output deployment.zip`. L'archive remplace les secrets par des marqueurs et ne contient aucun jeton Portainer.
+
+Sur la machine d'administration, décompresser l'archive et lancer `python3 profiles/common/portainer-import.py --directory DOSSIER`. L'importateur demande l'URL HTTPS, le jeton API de manière masquée, puis l'endpoint. Il vérifie l'identifiant du moteur Docker, le nom de VM et la preuve de vérification locale. Les secrets expurgés sont redemandés de manière masquée.
+
+Pour conserver le comportement de déploiement immédiat, utiliser explicitement `--mode direct` (ou `--direct`). Les stacks existantes restent protégées par le mécanisme historique du mode direct ; l'importateur différé refuse toute collision et ne met jamais à jour une stack existante.
+
+Voir [la documentation du mécanisme commun](../common/README.md) et [le guide complet](../../docs/PORTAINER_IMPORT_DIFFERE.md).
+
