@@ -65,11 +65,11 @@ env_for() {
     chmod 0600 "$secret_file"
     printf '%s' "$DB_PASSWORD" > "$secret_file"
     if ! result="$(jq -n --rawfile db_password "$secret_file" \
-      --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" --arg external "$IMMICH_EXTERNAL_LIBRARY_DIR" \
+      --arg upload "$IMMICH_UPLOAD_DIR" --arg db "$IMMICH_DB_DIR" \
       --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" --arg tz "$TZ" --arg version "$IMMICH_VERSION" \
       --arg db_user "$DB_USERNAME" --arg db_name "$DB_DATABASE_NAME" \
       --arg puid "$PUID" --arg pgid "$PGID" \
-      '[{name:"IMMICH_UPLOAD_DIR",value:$upload},{name:"IMMICH_DB_DIR",value:$db},{name:"IMMICH_EXTERNAL_LIBRARY_DIR",value:$external},
+      '[{name:"IMMICH_UPLOAD_DIR",value:$upload},{name:"IMMICH_DB_DIR",value:$db},
         {name:"DB_PASSWORD",value:$db_password},{name:"DB_USERNAME",value:$db_user},
         {name:"DB_DATABASE_NAME",value:$db_name},{name:"IMMICH_VERSION",value:$version},
         {name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},
@@ -83,20 +83,12 @@ env_for() {
   fi
   image_key="$(image_variable "$service")"
   image_value="${!image_key}"
-  local storage_key storage_value
-  case "$service" in
-    jellyfin) storage_key=JELLYFIN_MEDIA_DIR; storage_value="$JELLYFIN_MEDIA_DIR" ;;
-    navidrome) storage_key=NAVIDROME_MUSIC_DIR; storage_value="$NAVIDROME_MUSIC_DIR" ;;
-    audiobookshelf) storage_key=AUDIOBOOKSHELF_LIBRARY_DIR; storage_value="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
-    kavita) storage_key=KAVITA_LIBRARY_DIR; storage_value="$KAVITA_LIBRARY_DIR" ;;
-  esac
-  jq -n --arg storage_key "$storage_key" --arg storage_value "$storage_value" --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" \
+  jq -n --arg data "$DATA_DIR" --arg bind "$BIND_ADDRESS" \
     --arg puid "$PUID" --arg pgid "$PGID" --arg tz "$TZ" \
     --arg image_key "$image_key" --arg image_value "$image_value" \
-    '[{name:$storage_key,value:$storage_value},{name:"DATA_DIR",value:$data},
-      {name:"BIND_ADDRESS",value:$bind},{name:"PUID",value:$puid},
-      {name:"PGID",value:$pgid},{name:"TZ",value:$tz},
-      {name:$image_key,value:$image_value}]'
+    '[{name:"DATA_DIR",value:$data},{name:"BIND_ADDRESS",value:$bind},
+      {name:"PUID",value:$puid},{name:"PGID",value:$pgid},
+      {name:"TZ",value:$tz},{name:$image_key,value:$image_value}]'
 }
 hash_text() { printf '%s' "$1" | sha256sum | awk '{print $1}'; }
 save_state() {
