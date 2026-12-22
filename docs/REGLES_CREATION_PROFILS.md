@@ -60,43 +60,52 @@ Les scripts doivent :
   provoquer de doublons ni dégrader une installation existante ;
 - ne pas effectuer de suppression destructive sans confirmation explicite.
 
-4. EXÉCUTION OBLIGATOIRE DU PROFIL STANDARDS
-----------------------------------------------
-Chaque VM doit obligatoirement passer par le profil commun
-`profiles/standards/` avant l'installation de tout profil spécialisé.
+4. BASE COMMUNE OBLIGATOIRE : LE PROFIL STANDARDS
+----------------------------------------------------
+Chaque profil spécialisé doit obligatoirement être construit comme une
+extension du profil commun `profiles/standards/`. Il ne constitue pas une
+préparation indépendante de Debian : il s'appuie sur le socle Standards
+et ajoute uniquement les composants, services et configurations propres
+à son usage.
 
-Le profil `standards` constitue la base commune de préparation Debian.
-Il doit être exécuté une seule fois par VM, avant le ou les profils
-spécialisés sélectionnés.
+Le profil `standards` est la fondation commune de toutes les VM. Il doit
+fournir et configurer les éléments génériques nécessaires. Le profil
+spécialisé doit réutiliser cette base au lieu de la recréer, de la remplacer
+ou de maintenir une seconde implémentation parallèle.
 
 Ordre d'exécution obligatoire :
 1. Détecter l'état de la VM et vérifier les prérequis.
-2. Exécuter le profil `standards` pour préparer et mettre à niveau
-   le socle commun de la VM.
+2. Exécuter le profil `standards` afin de préparer le socle commun.
 3. Vérifier que le profil `standards` s'est terminé correctement.
-4. Exécuter ensuite le ou les profils spécialisés demandés.
+4. Exécuter le profil spécialisé sélectionné pour ajouter ses éléments
+   spécifiques, en réutilisant les fonctions et composants du socle.
 5. Effectuer les vérifications finales du socle et des services spécialisés.
 
-Règles :
-- Aucun profil spécialisé ne doit réimplémenter ou réinstaller les éléments
-  déjà pris en charge par `standards`, sauf nécessité technique documentée.
-- Chaque profil spécialisé doit considérer le socle `standards` comme
-  un prérequis et vérifier que les composants communs nécessaires sont
-  disponibles avant de poursuivre.
-- Si le profil `standards` échoue, interrompre l'installation des profils
-  spécialisés. Ne pas continuer sur une VM dans un état incomplet.
-- Le mécanisme principal de sélection/exécution des profils doit garantir
-  cet ordre automatiquement ; l'utilisateur ne doit pas avoir à lancer
-  manuellement le profil `standards` avant chaque profil spécialisé.
-- Si plusieurs profils spécialisés sont sélectionnés, exécuter le socle
-  commun une seule fois, puis les profils spécialisés dans un ordre
-  déterminé par leurs dépendances.
-- Le profil `standards` doit rester générique : il installe et configure
-  uniquement les composants communs à toutes les VM. Les services propres
-  à un usage (DNS, multimédia, supervision, base de données, etc.) doivent
-  être installés uniquement par le profil spécialisé correspondant.
-- Documenter clairement les responsabilités du socle commun afin d'éviter
-  les doublons et les conflits entre profils.
+Règles obligatoires :
+- Tout profil spécialisé doit déclarer et vérifier sa dépendance au profil
+  `standards`.
+- Le profil spécialisé doit être conçu en complément du socle : il ajoute
+  ses services, paquets, fichiers, configurations et contrôles spécifiques,
+  sans refaire la préparation générale déjà assurée par Standards.
+- Réutiliser les fonctions, variables, conventions, journaux et mécanismes
+  communs existants. Ne pas copier-coller leur implémentation dans les profils.
+- Ne pas réinstaller, reconfigurer ou remplacer un composant du socle commun,
+  sauf nécessité technique réelle, explicitement justifiée et documentée.
+- Garder dans `standards` uniquement ce qui est commun à toutes les VM.
+  Les services propres à un usage (multimédia, DNS, supervision, bases de
+  données, etc.) appartiennent exclusivement aux profils spécialisés.
+- Si le profil `standards` échoue ou si un prérequis commun indispensable
+  manque, interrompre le profil spécialisé. Ne pas poursuivre sur une VM
+  dans un état incomplet.
+- Le moteur principal de sélection/exécution doit garantir automatiquement
+  l'exécution préalable de Standards ; l'utilisateur ne doit pas avoir à
+  lancer lui-même les deux profils dans le bon ordre.
+- Standards ne doit être exécuté qu'une fois par VM et par cycle de
+  préparation, même lorsque plusieurs profils spécialisés sont sélectionnés.
+- Plusieurs profils spécialisés peuvent ensuite être cumulés ; ils doivent
+  respecter leurs dépendances et éviter les doublons ou conflits entre eux.
+- Le README de chaque profil doit préciser ce qu'il réutilise de Standards,
+  ce qu'il ajoute et les éventuelles exceptions à cette séparation.
 
 5. INTÉGRATION AU SOCLE COMMUN
 ------------------------------
