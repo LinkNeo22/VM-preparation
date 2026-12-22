@@ -712,6 +712,46 @@ restore_previous_nfs_mount() {
     fi
 }
 
+write_nfs_state_entry() {
+    local mountpoint="$1"
+    local source="$2"
+    local docker_used="$3"
+    local managed="$4"
+    local mode="$5"
+    local state_tmp state_backup
+
+    state_tmp="$(mktemp "${NFS_STATE_FILE}.XXXXXX")"
+    state_backup="$(mktemp "${NFS_STATE_FILE}.backup.XXXXXX")"
+    if ! cp -a "$NFS_STATE_FILE" "$state_backup"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible de sauvegarder l'état NFS."
+        return 1
+    fi
+    if ! awk -F '\t' -v mp="$mountpoint" '$1 != mp {print}' "$NFS_STATE_FILE" > "$state_tmp"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible de préparer l'état NFS."
+        return 1
+    fi
+
+    printf '%s\t%s\t%s\t%s\t%s\n' "$mountpoint" "$source" "$docker_used" "$managed" "$mode" >> "$state_tmp"
+    chmod --reference="$NFS_STATE_FILE" "$state_tmp"
+
+    if ! mv -f "$state_tmp" "$NFS_STATE_FILE"; then
+        rm -f "$state_tmp" "$state_backup"
+        error "Impossible d'enregistrer l'état NFS."
+        return 1
+    fi
+    if ! refresh_docker_nfs_dependency; then
+        cp -a "$state_backup" "$NFS_STATE_FILE"
+        refresh_docker_nfs_dependency || true
+        rm -f "$state_backup"
+        error "Impossible de recharger systemd ; l'ancien état NFS a été restauré."
+        return 1
+    fi
+
+    rm -f "$state_backup"
+}
+
 state_get_mount() {
     local mountpoint="$1"
     awk -F '\t' -v mp="$mountpoint" '$1 == mp { print $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$NFS_STATE_FILE" 2>/dev/null || true
@@ -795,11 +835,9 @@ add_nfs_share() {
 
         if [[ "$old_managed" != "yes" ]]; then
             if [[ "$old_source" == "$source" && "$old_mode" == "$mode" ]]; then
-                tmp="$(mktemp)"
-                awk -F '\t' -v mp="$mountpoint" -v docker="$docker_used" 'BEGIN{OFS="\t"} $1 == mp {$3=docker} {print}' "$NFS_STATE_FILE" > "$tmp"
-                cat "$tmp" > "$NFS_STATE_FILE"
-                rm -f "$tmp"
-                refresh_docker_nfs_dependency
+                if ! write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"; then
+                    return 1
+                fi
                 success "Le partage NFS existant est conservé ; son utilisation par Docker a été mise à jour."
                 return 0
             fi
@@ -834,9 +872,8 @@ add_nfs_share() {
                 return 1
             fi
             info "Le même partage existe déjà dans /etc/fstab ; le script ne modifie pas cette entrée."
-            printf '%s\t%s\t%s\tno\t%s\n' "$mountpoint" "$source" "$docker_used" "$mode" >> "$NFS_STATE_FILE"
-            refresh_docker_nfs_dependency
-            return 0
+            write_nfs_state_entry "$mountpoint" "$source" "$docker_used" "no" "$mode"
+            return $?
         fi
 
     fi
@@ -892,7 +929,6 @@ add_nfs_share() {
 
     chmod --reference=/etc/fstab "$fstab_tmp"
     chmod --reference="$NFS_STATE_FILE" "$state_tmp"
-    cp -a /etc/fstab "/etc/fstab.prepare-vm.$(date +%Y%m%d-%H%M%S).bak"
 
     # Le montage existant n'est arrêté qu'après validation complète de la nouvelle
     # table. En cas d'échec, la configuration et l'automontage précédents reviennent.
