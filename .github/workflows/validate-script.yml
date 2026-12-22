@@ -39,27 +39,24 @@ jobs:
         run: |
           shellcheck --severity=error prepare-vm-debian.sh install.sh
           find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
-      - name: Validate entertainment profile CLI
+      - name: Validate profile CLI
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
-          bash ./profiles/divertissement/install.sh --help | grep -q -- "--portainer-url"
           test "$(bash ./profiles/divertissement/install.sh --version)" = "2.4.0"
-          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--confirm-create-data-dirs"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-create-data-dirs"
+          bash ./profiles/divertissement/configure.sh --help | grep -q -- "--confirm-create-data-dirs"
           bash ./profiles/standards/prepare-vm-debian.sh --help | grep -q -- "--profile-bootstrap"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
-      - name: Validate Compose files
+      - name: Validate Compose templates
         run: |
-          mkdir -p /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
-          sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external
-          sudo chown 999:999 /tmp/test-immich-db
+          mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
           export JELLYFIN_MEDIA_DIR=/tmp/test-jellyfin
           export NAVIDROME_MUSIC_DIR=/tmp/test-music
           export AUDIOBOOKSHELF_LIBRARY_DIR=/tmp/test-audiobooks
@@ -77,7 +74,32 @@ jobs:
           grep -q '^AUDIOBOOKSHELF_LIBRARY_DIR=$' profiles/divertissement/.env.example
           grep -q '^KAVITA_LIBRARY_DIR=$' profiles/divertissement/.env.example
           grep -q '^IMMICH_UPLOAD_DIR=$' profiles/divertissement/.env.example
-          grep -q '^IMMICH_DB_DIR=
+          grep -q '^IMMICH_DB_DIR=$' profiles/divertissement/.env.example
+          grep -q '^IMMICH_EXTERNAL_LIBRARY_DIR=$' profiles/divertissement/.env.example
+          grep -q '^DATA_DIR=$' profiles/divertissement/.env.example
+      - name: Validate generated multiple-library Compose files
+        run: |
+          mkdir -p /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db
+          sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external
+          sudo chown 999:999 /tmp/test-immich-db
+          sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services jellyfin \
+            --jellyfin-media-dir /tmp/test-jellyfin \
+            --jellyfin-media-dir /tmp/test-jellyfin-extra \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
+            --confirm-create-data-dirs --force-config
+          grep -Fq 'target: /media/library-2' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
+          grep -Fq 'source: "/tmp/test-jellyfin-extra"' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
+          sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/jellyfin/compose.yaml config --quiet
+          sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db \
+            --immich-external-library-dir /tmp/test-immich-external \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
+            --confirm-create-data-dirs --force-config
+          grep -Fq 'target: /external/library-1' /tmp/test-profile-data/stacks/immich/compose.yaml
+          grep -Fq 'source: "/tmp/test-immich-external"' /tmp/test-profile-data/stacks/immich/compose.yaml
+          sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/immich/compose.yaml config --quiet
       - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
@@ -92,7 +114,7 @@ jobs:
         debian: [bookworm, trixie]
     runs-on: ubuntu-latest
     container:
-      image: debian:${{ matrix.debian }}-slim
+      image: debian:\${{ matrix.debian }}-slim
       options: --user 0:0
     steps:
       - name: Checkout
@@ -114,84 +136,5 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
-          grep -q "Fin du script." /tmp/prepare-vm-menu.log
- profiles/divertissement/.env.example
-          grep -q '^DATA_DIR=
-      - name: Validate Portainer API payload JSON
-        run: |
-          jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
-            --argjson env '[{"name":"IMMICH_UPLOAD_DIR","value":"/tmp/test-immich-upload"},{"name":"DB_PASSWORD","value":"ciTestPassword0123456789abcdef"}]' \
-            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
-          jq -e '.Name == "divertissement-immich" and ([.Env[].name] | index("DB_PASSWORD") != null)' /tmp/portainer-payload.json
-
-  startup-smoke-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        debian: [bookworm, trixie]
-    runs-on: ubuntu-latest
-    container:
-      image: debian:${{ matrix.debian }}-slim
-      options: --user 0:0
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Install smoke-test dependencies
-        run: |
-          apt-get update
-          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
-      - name: Run read-only system diagnostic
-        shell: bash
-        run: |
-          test ! -e /etc/prepare-vm-debian
-          test ! -e /var/log/prepare-vm-debian.log
-          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
-          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
-          test ! -e /etc/prepare-vm-debian
-          test ! -e /var/log/prepare-vm-debian.log
-      - name: Start the script and exit from its menu
-        shell: bash
-        run: |
-          set -o pipefail
-          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
-          grep -q "Fin du script." /tmp/prepare-vm-menu.log
- profiles/divertissement/.env.example
-      - name: Validate Portainer API payload JSON
-        run: |
-          jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
-            --argjson env '[{"name":"IMMICH_UPLOAD_DIR","value":"/tmp/test-immich-upload"},{"name":"DB_PASSWORD","value":"ciTestPassword0123456789abcdef"}]' \
-            '{Name:$name,StackFileContent:$compose,Env:$env,FromAppTemplate:false}' >/tmp/portainer-payload.json
-          jq -e '.Name == "divertissement-immich" and ([.Env[].name] | index("DB_PASSWORD") != null)' /tmp/portainer-payload.json
-
-  startup-smoke-test:
-    strategy:
-      fail-fast: false
-      matrix:
-        debian: [bookworm, trixie]
-    runs-on: ubuntu-latest
-    container:
-      image: debian:${{ matrix.debian }}-slim
-      options: --user 0:0
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Install smoke-test dependencies
-        run: |
-          apt-get update
-          apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
-      - name: Run read-only system diagnostic
-        shell: bash
-        run: |
-          test ! -e /etc/prepare-vm-debian
-          test ! -e /var/log/prepare-vm-debian.log
-          bash ./prepare-vm-debian.sh --check | tee /tmp/prepare-vm-check.log
-          grep -q "DIAGNOSTIC DE PRÉPARATION" /tmp/prepare-vm-check.log
-          test ! -e /etc/prepare-vm-debian
-          test ! -e /var/log/prepare-vm-debian.log
-      - name: Start the script and exit from its menu
-        shell: bash
-        run: |
-          set -o pipefail
-          printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
+          printf '\\n0\\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
           grep -q "Fin du script." /tmp/prepare-vm-menu.log
