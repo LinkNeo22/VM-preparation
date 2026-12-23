@@ -2,13 +2,20 @@
 set -Eeuo pipefail
 umask 027
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/reseau"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
 DATA_DIR=""
 BIND_ADDRESS=""
 SERVICES=""
+MODE="prepare"
+PORTAINER_URL=""
+ENDPOINT_ID=""
+API_KEY_FILE=""
+CA_CERT=""
+CHECK=0
+CONFIRM_IMPORT=0
 NON_INTERACTIVE=0
 DRY_RUN=0
 FORCE_CONFIG=0
@@ -31,12 +38,19 @@ usage() {
   cat <<'EOF'
 Profil Réseau — services DNS et reverse proxy facultatifs.
 Usage: sudo bash install.sh [options]
+  --mode MODE              prepare (défaut) ou direct (import immédiat dans Portainer)
   --services SERVICE       adguardhome, pihole, technitium, unbound, nginx-proxy-manager ou traefik
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
   --confirm-standards      Autoriser Standards en mode non interactif
   --confirm-create-data-dirs Autoriser la création de DATA_DIR
+  --portainer-url URL      URL HTTPS de Portainer Server (mode direct)
+  --endpoint-id ID         Endpoint Docker Portainer (mode direct)
+  --api-key-file FILE      Fichier local protégé du jeton API Portainer
+  --ca-cert FILE           CA privée facultative (TLS reste vérifié)
+  --confirm-import         Confirmer l’import en mode non interactif
+  --check                  Vérifier toutes les stacks préparées
   --force-config           Sauvegarder puis remplacer les fichiers générés
   --dry-run                Simuler sans modification
   --non-interactive        Interdire les questions interactives
@@ -48,12 +62,19 @@ EOF
 
 while (($#)); do
   case "$1" in
+    --mode) (($# >= 2)) || die "Valeur manquante pour --mode"; MODE="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante pour --services"; SERVICES="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante pour --data-dir"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante pour --bind"; BIND_ADDRESS="$2"; shift 2 ;;
     --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift ;;
     --confirm-standards) CONFIRM_STANDARDS=1; shift ;;
     --confirm-create-data-dirs) CONFIRM_CREATE_DATA_DIRS=1; shift ;;
+    --portainer-url) (($# >= 2)) || die "Valeur manquante pour --portainer-url"; PORTAINER_URL="$2"; shift 2 ;;
+    --endpoint-id) (($# >= 2)) || die "Valeur manquante pour --endpoint-id"; ENDPOINT_ID="$2"; shift 2 ;;
+    --api-key-file) (($# >= 2)) || die "Valeur manquante pour --api-key-file"; API_KEY_FILE="$2"; shift 2 ;;
+    --ca-cert) (($# >= 2)) || die "Valeur manquante pour --ca-cert"; CA_CERT="$2"; shift 2 ;;
+    --confirm-import) CONFIRM_IMPORT=1; shift ;;
+    --check) CHECK=1; shift ;;
     --force-config) FORCE_CONFIG=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
