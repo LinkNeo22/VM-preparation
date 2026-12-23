@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 027
 
-VERSION="0.4.0"
+VERSION="0.5.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/reseau"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -22,6 +22,13 @@ FORCE_CONFIG=0
 CONFIRM_STANDARDS=0
 ALLOW_ALL_INTERFACES=0
 CONFIRM_CREATE_DATA_DIRS=0
+CONFIRM_DHCP_AUTHORITY=0
+KEA_INTERFACE=""
+KEA_SUBNET=""
+KEA_POOL=""
+KEA_ROUTER=""
+KEA_DNS=""
+KEA_VALID_LIFETIME=3600
 
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
@@ -36,14 +43,21 @@ SERVICES=""
 
 usage() {
   cat <<'EOF'
-Profil Réseau — services DNS et reverse proxy facultatifs.
+Profil Réseau — services DNS, DHCP et reverse proxy facultatifs.
 Usage: sudo bash install.sh [options]
   --mode MODE              prepare (défaut) ou direct (import immédiat dans Portainer)
   --services SERVICE       un service facultatif, ou none pour ne rien préparer
-  Services : adguardhome, pihole, technitium, unbound, nginx-proxy-manager, traefik
+  Services : adguardhome, pihole, technitium, unbound, nginx-proxy-manager, traefik, kea
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
+  --kea-interface NAME     Interface LAN de Kea DHCPv4
+  --kea-subnet CIDR        Sous-réseau IPv4 servi par Kea
+  --kea-pool RANGE         Plage IPv4 début-fin
+  --kea-router IPv4        Passerelle annoncée aux clients
+  --kea-dns LIST           Serveurs DNS IPv4 séparés par des virgules
+  --kea-valid-lifetime N  Durée des baux en secondes (défaut : 3600)
+  --confirm-dhcp-authority Confirmer qu’aucun autre DHCP ne distribuera de baux
   --confirm-standards      Autoriser Standards en mode non interactif
   --confirm-create-data-dirs Autoriser la création de DATA_DIR et des sous-dossiers de service
   --portainer-url URL      URL HTTPS de Portainer Server (mode direct)
@@ -56,7 +70,7 @@ Usage: sudo bash install.sh [options]
   --dry-run                Simuler sans modification
   --non-interactive        Interdire les questions interactives
   --version --help
-DNS principal : un seul choix ; reverse proxy : un seul choix. Unbound est complémentaire.
+DNS principal : un seul choix ; reverse proxy : un seul choix. Unbound est complémentaire. Kea DHCPv4 est indépendant.
 Le mode prepare ne démarre aucun conteneur ; le mode direct importe les stacks via Portainer.
 EOF
 }
@@ -68,6 +82,13 @@ while (($#)); do
     --data-dir) (($# >= 2)) || die "Valeur manquante pour --data-dir"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante pour --bind"; BIND_ADDRESS="$2"; shift 2 ;;
     --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift ;;
+    --kea-interface) (($# >= 2)) || die "Valeur manquante pour --kea-interface"; KEA_INTERFACE="$2"; shift 2 ;;
+    --kea-subnet) (($# >= 2)) || die "Valeur manquante pour --kea-subnet"; KEA_SUBNET="$2"; shift 2 ;;
+    --kea-pool) (($# >= 2)) || die "Valeur manquante pour --kea-pool"; KEA_POOL="$2"; shift 2 ;;
+    --kea-router) (($# >= 2)) || die "Valeur manquante pour --kea-router"; KEA_ROUTER="$2"; shift 2 ;;
+    --kea-dns) (($# >= 2)) || die "Valeur manquante pour --kea-dns"; KEA_DNS="$2"; shift 2 ;;
+    --kea-valid-lifetime) (($# >= 2)) || die "Valeur manquante pour --kea-valid-lifetime"; KEA_VALID_LIFETIME="$2"; shift 2 ;;
+    --confirm-dhcp-authority) CONFIRM_DHCP_AUTHORITY=1; shift ;;
     --confirm-standards) CONFIRM_STANDARDS=1; shift ;;
     --confirm-create-data-dirs) CONFIRM_CREATE_DATA_DIRS=1; shift ;;
     --portainer-url) (($# >= 2)) || die "Valeur manquante pour --portainer-url"; PORTAINER_URL="$2"; shift 2 ;;
@@ -112,6 +133,7 @@ if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   echo "  4. Unbound (résolveur récursif complémentaire)"
   echo "  5. Nginx Proxy Manager (reverse proxy)"
   echo "  6. Traefik (reverse proxy)"
+  echo "  7. Kea DHCPv4 (serveur DHCP — attention, un seul DHCP actif par réseau)"
   echo "  0. Ne préparer aucun service / quitter"
   read -r -p "Choix [0] : " choice
   case "${choice:-0}" in
@@ -122,10 +144,11 @@ if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
     4) SERVICES=unbound ;;
     5) SERVICES=nginx-proxy-manager ;;
     6) SERVICES=traefik ;;
+    7) SERVICES=kea ;;
     *) die "Choix invalide." ;;
   esac
 fi
-[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik)$ ]] || die "Choisir un service valide. Tous sont facultatifs ; utiliser le menu 0 pour ne rien préparer."
+[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik|kea)$ ]] || die "Choisir un service valide. Tous sont facultatifs ; utiliser le menu 0 pour ne rien préparer."
 
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "Racine persistante des configurations réseau (chemin absolu) : " DATA_DIR
@@ -140,10 +163,10 @@ if not path.startswith("/") or any(not (c.isalnum() or c in allowed) for c in pa
     raise SystemExit("DATA_DIR doit contenir uniquement lettres, chiffres, espaces, /, _, . et -.")
 PY
 
-if [[ -z "$BIND_ADDRESS" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
+if [[ "$SERVICES" != kea && -z "$BIND_ADDRESS" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "IPv4 LAN attribuée à cette VM (vide = toutes interfaces) : " BIND_ADDRESS
 fi
-if [[ -z "$BIND_ADDRESS" && $ALLOW_ALL_INTERFACES -eq 0 ]]; then
+if [[ "$SERVICES" != kea && -z "$BIND_ADDRESS" && $ALLOW_ALL_INTERFACES -eq 0 ]]; then
   if (( NON_INTERACTIVE )) || [[ ! -t 0 ]]; then
     die "Fournir --bind ou confirmer --allow-all-interfaces."
   fi
@@ -165,8 +188,48 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/");print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "Cette IPv4 n'est pas attribuée à la VM."
 fi
 
+if [[ "$SERVICES" == kea ]]; then
+  [[ -z "$BIND_ADDRESS" ]] || die "Kea utilise --kea-interface et non --bind ; ne pas fournir --bind avec Kea."
+  if [[ -z "$KEA_INTERFACE" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Interface réseau LAN pour Kea (ex. ens18) : " KEA_INTERFACE; fi
+  if [[ -z "$KEA_SUBNET" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Sous-réseau IPv4 à desservir (CIDR) : " KEA_SUBNET; fi
+  if [[ -z "$KEA_POOL" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Plage DHCP (début-fin) : " KEA_POOL; fi
+  if [[ -z "$KEA_ROUTER" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Passerelle annoncée aux clients : " KEA_ROUTER; fi
+  if [[ -z "$KEA_DNS" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Serveurs DNS annoncés (IPv4 séparées par des virgules) : " KEA_DNS; fi
+  [[ -n "$KEA_INTERFACE" && -n "$KEA_SUBNET" && -n "$KEA_POOL" && -n "$KEA_ROUTER" && -n "$KEA_DNS" ]] || die "Kea exige --kea-interface, --kea-subnet, --kea-pool, --kea-router et --kea-dns."
+  [[ "$KEA_VALID_LIFETIME" =~ ^[0-9]+$ ]] || die "--kea-valid-lifetime doit être un nombre de secondes."
+  command -v ip >/dev/null 2>&1 || die "iproute2 requis pour Kea."
+  ip link show dev "$KEA_INTERFACE" >/dev/null 2>&1 || die "Interface réseau inconnue : $KEA_INTERFACE."
+  if (( CONFIRM_DHCP_AUTHORITY == 0 )); then
+    if (( NON_INTERACTIVE )) || [[ ! -t 0 ]]; then
+      die "Kea exige --confirm-dhcp-authority : désactiver d'abord le DHCP existant du réseau."
+    fi
+    echo "[ATTENTION] Kea deviendra un serveur DHCPv4 actif sur le réseau de cette interface."
+    echo "[ATTENTION] Un seul serveur DHCP doit distribuer des baux sur ce segment."
+    read -r -p "As-tu désactivé le DHCP de la box/routeur et de tout autre serveur ? Saisir OUI pour confirmer : " answer
+    [[ "$answer" == OUI ]] || die "Préparation de Kea annulée."
+    CONFIRM_DHCP_AUTHORITY=1
+  fi
+  mapfile -t kea_interface_cidrs < <(ip -o -4 addr show dev "$KEA_INTERFACE" | awk '{print $4}')
+  (("\${#kea_interface_cidrs[@]}" > 0)) || die "Aucune adresse IPv4 n'est configurée sur $KEA_INTERFACE."
+  KEA_INTERFACE_ADDRESS="$(python3 - "$KEA_SUBNET" "\${kea_interface_cidrs[@]}" <<'PY'
+import ipaddress,sys
+try:
+    network=ipaddress.ip_network(sys.argv[1], strict=True)
+    matches=[str(ipaddress.ip_interface(item).ip) for item in sys.argv[2:] if ipaddress.ip_interface(item).ip in network]
+except ValueError as exc:
+    raise SystemExit(f"Sous-réseau ou adresse d'interface invalide : {exc}")
+if len(matches) != 1:
+    raise SystemExit("L'interface doit avoir exactement une IPv4 dans le sous-réseau DHCP choisi.")
+print(matches[0])
+PY
+  )" || die "Impossible de déterminer l'adresse IPv4 de Kea sur le sous-réseau."
+fi
+
 if (( DRY_RUN )); then
-  log "DRY-RUN : service=$SERVICES ; données=$DATA_DIR ; liaison=${BIND_ADDRESS:-toutes interfaces}"
+  log "DRY-RUN : service=$SERVICES ; données=$DATA_DIR ; liaison=${BIND_ADDRESS:-interface dédiée ou toutes interfaces}"
+  if [[ "$SERVICES" == kea ]]; then
+    log "DRY-RUN Kea : interface=$KEA_INTERFACE ; IP=$KEA_INTERFACE_ADDRESS ; subnet=$KEA_SUBNET ; pool=$KEA_POOL ; router=$KEA_ROUTER ; DNS=$KEA_DNS ; durée=$KEA_VALID_LIFETIME ; autorité DHCP confirmée=$CONFIRM_DHCP_AUTHORITY"
+  fi
   exit 0
 fi
 [[ $EUID -eq 0 ]] || die "Exécuter avec sudo."
@@ -218,6 +281,7 @@ case "$SERVICES" in
   unbound) ports=(5335) ;;
   nginx-proxy-manager) ports=(80 81 443) ;;
   traefik) ports=(80 443) ;;
+  kea) ports=(67) ;;
 esac
 # Empêcher la préparation de deux solutions concurrentes qui réclament les mêmes ports.
 case "$SERVICES" in
@@ -290,6 +354,7 @@ case "$SERVICES" in
   unbound) required_dirs+=("$DATA_DIR/unbound/conf" "$DATA_DIR/unbound/state") ;;
   nginx-proxy-manager) required_dirs+=("$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt") ;;
   traefik) required_dirs+=("$DATA_DIR/traefik/dynamic") ;;
+  kea) required_dirs+=("$DATA_DIR/kea/conf" "$DATA_DIR/kea/leases") ;;
 esac
 missing_dirs=()
 for directory in "${required_dirs[@]}"; do
@@ -369,6 +434,35 @@ if [[ "$SERVICES" == unbound ]]; then
     key_mode="$(stat -c '%a' "$unbound_key")"
     (( (8#$key_mode & 007) == 0 )) || die "root.key est trop accessible ; retirer les droits aux autres utilisateurs."
     chmod 0640 "$unbound_key"
+  fi
+fi
+if [[ "$SERVICES" == kea ]]; then
+  kea_conf_source="$DATA_DIR/kea/conf/kea-dhcp4.conf"
+  [[ ! -L "$kea_conf_source" ]] || die "Le fichier de configuration Kea ne doit pas être un lien symbolique."
+  kea_conf_tmp="$kea_conf_source.tmp.$"
+  python3 "$SCRIPT_DIR/render_kea_config.py" \
+    --interface "$KEA_INTERFACE" \
+    --interface-address "$KEA_INTERFACE_ADDRESS" \
+    --subnet "$KEA_SUBNET" \
+    --pool "$KEA_POOL" \
+    --router "$KEA_ROUTER" \
+    --dns "$KEA_DNS" \
+    --valid-lifetime "$KEA_VALID_LIFETIME" \
+    --output "$kea_conf_tmp"
+  chmod 0640 "$kea_conf_tmp"
+  if [[ -e "$kea_conf_source" ]]; then
+    if cmp -s "$kea_conf_tmp" "$kea_conf_source"; then
+      rm -f "$kea_conf_tmp"
+      log "Configuration Kea existante identique : réutilisation."
+    elif (( FORCE_CONFIG )); then
+      cp -a "$kea_conf_source" "$kea_conf_source.backup.$(date +%Y%m%d%H%M%S)"
+      mv "$kea_conf_tmp" "$kea_conf_source"
+    else
+      rm -f "$kea_conf_tmp"
+      die "Configuration Kea existante différente. Sauvegarder puis utiliser --force-config."
+    fi
+  else
+    mv "$kea_conf_tmp" "$kea_conf_source"
   fi
 fi
 
