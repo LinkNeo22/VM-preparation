@@ -1,0 +1,12 @@
+services:
+  portainer-agent:
+    image: ${PORTAINER_AGENT_IMAGE:?PORTAINER_AGENT_IMAGE is required}
+    container_name: portainer_agent
+    restart: unless-stopped
+    ports:
+      - "${AGENT_BIND_ADDRESS}:${AGENT_PORT}:9001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "${DOCKER_VOLUMES_DIR}:/var/lib/docker/volumes"
+    security_opt:
+      - no-new-privileges:true
