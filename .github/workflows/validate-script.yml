@@ -55,7 +55,7 @@ jobs:
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.0"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.1"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
