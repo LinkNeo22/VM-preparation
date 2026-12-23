@@ -6,7 +6,7 @@ Ce dossier regroupe les scripts communs de préparation d'une VM Debian, indépe
 
 - `prepare-vm-debian.sh` : implémentation canonique du socle commun de préparation (Debian 12 et 13).
 
-Il prépare le système, les outils essentiels, Docker en option, les montages NFS et QEMU Guest Agent. Il ne déploie pas les applications propres aux profils métier et n'installe pas Portainer Server ou Portainer Agent. Ces composants sont gérés exclusivement par le profil spécialisé Portainer.
+Il prépare le système, les outils essentiels, Docker en option, les montages NFS et QEMU Guest Agent. Le menu interactif propose aussi une installation facultative de Portainer Agent sur la VM courante (option 4). Cette action installe l'Agent localement ; elle ne crée pas automatiquement l'environnement dans Portainer Server et ne remplace pas son rattachement manuel. Le socle Standards n'installe jamais Portainer Server. Le profil Administration fournit le bootstrap local de Portainer Server ; la gestion et l'enrôlement centralisé des Agents distants ne sont pas automatisés par la version actuelle.
 
 ## Point d'entrée historique
 
