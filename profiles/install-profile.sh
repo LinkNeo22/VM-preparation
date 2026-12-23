@@ -16,7 +16,7 @@ Les options après --profile sont transmises au script install.sh du profil.
 EOF
 }
 if [[ "${1:-}" == "--list-profiles" || "${1:-}" == "--list" ]]; then
-  printf '%s\n' divertissement reseau
+  printf '%s\n' administration divertissement reseau
   exit 0
 fi
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -33,15 +33,20 @@ else
   echo "Profils spécialisés disponibles :"
   echo "  1. Divertissement (multimédia)"
   echo "  2. Réseau (DNS et reverse proxy)"
+  echo "  3. Administration (Portainer, supervision, diagnostic)"
   read -r -p "Choisir un profil [1] : " choice
   choice="${choice:-1}"
   case "$choice" in
     1) PROFILE="divertissement" ;;
     2) PROFILE="reseau" ;;
+    3) PROFILE="administration" ;;
     *) echo "[ERREUR] Choix invalide." >&2; exit 2 ;;
   esac
 fi
 case "$PROFILE" in
+  administration)
+    exec bash "$SCRIPT_DIR/administration/install.sh" "$@"
+    ;;
   divertissement)
     exec bash "$SCRIPT_DIR/divertissement/install.sh" "$@"
     ;;

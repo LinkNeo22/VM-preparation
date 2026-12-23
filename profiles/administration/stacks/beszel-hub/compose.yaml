@@ -1,0 +1,12 @@
+services:
+  beszel:
+    image: henrygd/beszel:latest
+    container_name: administration-beszel
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS}:8090:8090"
+    volumes:
+      - ${BESZEL_DATA_DIR}:/beszel_data
+      - ${BESZEL_SOCKET_DIR}:/beszel_socket
+    security_opt:
+      - no-new-privileges:true
