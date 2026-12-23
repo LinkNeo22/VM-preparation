@@ -24,6 +24,11 @@ profiles/
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
+├── reseau/
+│   ├── install.sh
+│   ├── check.sh
+│   ├── README.md
+│   └── stacks/
 └── divertissement/
     ├── install.sh
     ├── configure.sh
