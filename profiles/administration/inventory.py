@@ -9,7 +9,7 @@ SCHEMA_VERSION = 1
 PROVIDERS = {"proxmox", "vmware", "hyper-v", "libvirt", "virtualbox", "cloud", "other", "none"}
 STATUSES = {"unknown", "online", "offline", "maintenance"}
 ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
-FIELDS = ("name", "role", "provider", "hypervisor_node", "vm_id", "address", "os", "status", "profiles", "tags", "notes")
+FIELDS = ("name", "role", "provider", "hypervisor", "hypervisor_node", "vm_id", "address", "os", "status", "profiles", "tags", "notes")
 
 class InventoryError(Exception):
     pass
@@ -71,6 +71,7 @@ def main():
     add.add_argument("--name", required=True)
     add.add_argument("--role", default="managed")
     add.add_argument("--provider", choices=sorted(PROVIDERS), default="other")
+    add.add_argument("--hypervisor", default="")
     add.add_argument("--hypervisor-node", default="")
     add.add_argument("--vm-id", default="")
     add.add_argument("--address", default="")
@@ -79,8 +80,7 @@ def main():
     add.add_argument("--profiles", default="")
     add.add_argument("--tags", default="")
     add.add_argument("--notes", default="")
-    show = sub.add_parser("show", help="Afficher une VM")
-    show.add_argument("id")
+    sub.add_parser("show", help="Afficher une VM").add_argument("id")
     update = sub.add_parser("update", help="Modifier une VM")
     update.add_argument("id")
     for field in FIELDS:

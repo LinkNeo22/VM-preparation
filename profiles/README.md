@@ -29,7 +29,11 @@ profiles/
 │   ├── configure.sh
 │   ├── check.sh
 │   ├── inventory.py
-│   ├── inventory/README.md
+│   ├── hypervisor_connectors.py
+│   ├── inventory/
+│   │   ├── README.md
+│   │   ├── HYPERVISEURS.md
+│   │   └── export-hyperv.ps1
 │   └── stacks/
 │       ├── portainer/compose.yaml
 │       ├── uptime-kuma/compose.yaml
@@ -95,3 +99,8 @@ sudo bash profiles/install-profile.sh --profile divertissement
 ~~~
 
 Sans option --profile, le sélecteur affiche un menu interactif. Les options après le nom du profil sont transmises à son installateur.
+
+
+## Inventaire des hyperviseurs
+
+Le profil Administration propose un inventaire local utilisable manuellement, ainsi que des connecteurs facultatifs en lecture seule pour Proxmox VE, VMware vCenter et Microsoft Hyper-V. Voir [la documentation des connecteurs](administration/inventory/HYPERVISEURS.md). Aucun fournisseur n'est obligatoire ; la découverte ne modifie jamais les VM et la synchronisation demande une validation explicite.
