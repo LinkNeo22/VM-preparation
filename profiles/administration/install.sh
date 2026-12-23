@@ -11,6 +11,7 @@ CONFIRM_STANDARDS=0
 NON_INTERACTIVE=0
 BOOTSTRAP_PORTAINER=0
 FORCE_CONFIG=0
+ALLOW_ALL_INTERFACES=0
 die(){ echo "[ERREUR] $*" >&2; exit 1; }
 usage(){
 cat <<'EOF'
@@ -22,7 +23,8 @@ Usage: sudo bash install.sh [options]
   --bootstrap-portainer    Installer/démarrer explicitement Portainer CE local
   --confirm-standards      Autoriser Standards en mode non interactif
   --non-interactive        Interdire les questions
-  --force-config           Autoriser le remplacement après sauvegarde manuelle
+  --force-config           Sauvegarder les fichiers générés avant remplacement
+  --allow-all-interfaces   Confirmer l'écoute sur toutes les interfaces
   --help
 Le mode normal prépare les Compose sans démarrer les applications.
 EOF
@@ -36,6 +38,7 @@ while (($#)); do
     --non-interactive) NON_INTERACTIVE=1; shift;;
     --bootstrap-portainer) BOOTSTRAP_PORTAINER=1; shift;;
     --force-config) FORCE_CONFIG=1; shift;;
+    --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift;;
     -h|--help) usage; exit 0;;
     *) die "Option inconnue : $1";;
   esac
@@ -59,8 +62,8 @@ fi
 if [[ -z "$BIND_ADDRESS" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "IPv4 LAN configurée sur cette VM : " BIND_ADDRESS
 fi
-[[ -n "$BIND_ADDRESS" ]] || die "--bind IPv4 obligatoire."
-python3 - "$BIND_ADDRESS" <<'PY'
+if [[ -n "$BIND_ADDRESS" ]]; then
+  python3 - "$BIND_ADDRESS" <<'PY'
 import ipaddress,sys
 try:
     ip=ipaddress.ip_address(sys.argv[1])
@@ -68,7 +71,17 @@ try:
 except Exception:
     raise SystemExit("Adresse IPv4 invalide.")
 PY
-ip -o -4 addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$BIND_ADDRESS" || die "Cette IPv4 n'est pas configurée sur la VM."
+  ip -o -4 addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$BIND_ADDRESS" || die "Cette IPv4 n'est pas configurée sur la VM."
+else
+  if (( NON_INTERACTIVE )); then
+    (( ALLOW_ALL_INTERFACES )) || die "Sans --bind, ajouter --allow-all-interfaces pour confirmer l'écoute sur toutes les interfaces."
+  else
+    read -r -p "Aucune IPv4 fournie : autoriser l'écoute sur toutes les interfaces ? [o/N] " answer
+    [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Fournir --bind ou confirmer --allow-all-interfaces."
+    ALLOW_ALL_INTERFACES=1
+  fi
+  BIND_ADDRESS="0.0.0.0"
+fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
 for service in "${selected[@]}"; do
@@ -77,8 +90,13 @@ for service in "${selected[@]}"; do
   seen[$service]=1
 done
 (("${#selected[@]}" > 0)) || die "Sélection vide."
-if [[ -e "$DATA_DIR" && -n "$(find "$DATA_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" && $FORCE_CONFIG -eq 0 ]]; then
-  die "DATA_DIR non vide ; sauvegarder et examiner avant --force-config."
+if [[ -e "$DATA_DIR" && -n "$(find "$DATA_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
+  (( FORCE_CONFIG )) || die "DATA_DIR non vide ; vérifier les données et utiliser --force-config pour sauvegarder les configurations."
+  backup="${DATA_DIR}.config-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+  install -d -m 0700 "$backup"
+  [[ ! -f "$DATA_DIR/.env" ]] || cp -a "$DATA_DIR/.env" "$backup/"
+  [[ ! -d "$DATA_DIR/stacks" ]] || cp -a "$DATA_DIR/stacks" "$backup/"
+  echo "[INFO] Sauvegarde des configurations : $backup"
 fi
 install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
 for service in "${selected[@]}"; do
