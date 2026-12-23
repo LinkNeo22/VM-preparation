@@ -158,3 +158,38 @@ Le fichier `DATA_DIR/.env` sert à générer le dossier de déploiement. Après 
 ### Déploiement direct
 
 Après avoir initialisé Portainer Server et créé son compte administrateur, il est possible d'utiliser `--mode direct` pour lancer l'importateur commun à la fin de la préparation. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint, puis conserve ses contrôles de cible et de conflit. Ne pas combiner `--mode direct` avec `--bootstrap-portainer` : le premier démarrage de Portainer nécessite une initialisation manuelle avant l'import. Le mode par défaut reste `prepare`.
+
+
+## Sauvegarde, restauration et retour arrière
+
+Les données persistantes sont conservées sous `DATA_DIR`. Le fichier `.env` contient des secrets indispensables à la reconnexion aux bases : le sauvegarder séparément, avec des permissions strictes, et ne jamais le joindre à une archive de transfert.
+
+Pour NetBox, effectuer une sauvegarde cohérente en arrêtant temporairement le worker et le serveur Web, puis exporter PostgreSQL et les fichiers associés :
+
+```bash
+docker stop administration-netbox-worker administration-netbox
+install -d -m 0700 /chemin/de/sauvegarde/netbox
+docker exec administration-netbox-postgres pg_dump -U netbox -d netbox \
+  > /chemin/de/sauvegarde/netbox/netbox.sql
+tar -C /chemin/reel/DATA_DIR/netbox -czf \
+  /chemin/de/sauvegarde/netbox/netbox-files.tar.gz \
+  configuration media reports scripts
+cp -a /chemin/reel/DATA_DIR/.env /chemin/de/sauvegarde/netbox/env
+chmod 0600 /chemin/de/sauvegarde/netbox/env
+docker start administration-netbox
+```
+
+Conserver également les données PostgreSQL et Valkey si l'objectif est une restauration complète à l'identique ; pour une sauvegarde portable, le dump SQL, les médias, les scripts, les rapports et la configuration constituent les éléments applicatifs à restaurer. Tester périodiquement la restauration sur une instance isolée avant de considérer la sauvegarde comme valide.
+
+Pour restaurer, arrêter les stacks NetBox dans Portainer, restaurer les répertoires et le fichier `.env` sauvegardés, démarrer PostgreSQL et Valkey, réimporter le dump SQL dans la base NetBox vide, puis démarrer NetBox et son worker. Ne jamais restaurer un dump sur une base contenant des données à conserver. Vérifier la compatibilité des versions NetBox/PostgreSQL avant toute restauration croisée.
+
+Pour un retour arrière, supprimer les stacks facultatives depuis Portainer après sauvegarde. Ne pas utiliser `docker compose down -v` et ne pas supprimer `DATA_DIR` automatiquement : les volumes bind-mountés contiennent les données. Le bootstrap Portainer peut être arrêté avec son Compose local, mais son dossier de données doit être conservé tant que l'instance doit pouvoir être restaurée. Aucune commande de désinstallation destructive n'est fournie.
+
+## Dépannage
+
+- **NetBox ne démarre pas** : vérifier les logs des cinq conteneurs, l'état de PostgreSQL/Valkey, les secrets conservés dans `.env` et l'état de santé des dépendances.
+- **Échec d'écriture des médias/rapports/scripts** : vérifier que les répertoires correspondants sont `root:root` avec écriture groupe (`0770`) ; relancer `verify-target.py` après correction.
+- **Erreur d'hôte autorisé** : vérifier `NETBOX_ALLOWED_HOSTS` dans le `stack.env` du dossier de déploiement réellement importé.
+- **Port 8085 déjà utilisé** : identifier le processus ou conteneur qui publie ce port. Seul le conteneur Web NetBox peut être considéré comme propriétaire du port.
+- **Base inaccessible après reconfiguration** : restaurer le `.env` sauvegardé. Ne jamais générer un nouveau mot de passe DB pour une base PostgreSQL déjà initialisée.
+- **Une stack n'apparaît pas dans Portainer** : vérifier que le dossier de déploiement est complet, que la preuve de cible est présente et que l'endpoint sélectionné correspond à l'identité Docker du manifeste.
