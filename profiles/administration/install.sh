@@ -48,8 +48,10 @@ while (($#)); do
   esac
 done
 if [[ -r "$STATE_DIR/config.env" ]]; then
-  previous_portainer_state="$(grep "^PORTAINER_EXPECT_RUNNING=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1)"
-  previous_bootstrap_state="$(grep "^BOOTSTRAP_PORTAINER=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1)"
+  # Les anciennes versions de config.env ne contiennent pas encore ces clés.
+  # Avec set -e, grep sans correspondance doit rester un cas normal.
+  previous_portainer_state="$(grep "^PORTAINER_EXPECT_RUNNING=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1 || true)"
+  previous_bootstrap_state="$(grep "^BOOTSTRAP_PORTAINER=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1 || true)"
   if [[ "$previous_portainer_state" == "1" || "$previous_bootstrap_state" == "1" ]]; then PORTAINER_EXPECT_RUNNING=1; fi
 fi
 (( BOOTSTRAP_PORTAINER )) && PORTAINER_EXPECT_RUNNING=1
