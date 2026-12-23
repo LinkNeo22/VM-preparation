@@ -1,0 +1,20 @@
+name: reseau-traefik
+services:
+  traefik:
+    image: traefik:v3.8.3
+    container_name: reseau-traefik
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --api.dashboard=true
+      - --ping=true
+    volumes:
+      - ${DATA_DIR:?DATA_DIR must be set}/traefik/dynamic:/etc/traefik/dynamic:ro
+    ports:
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}80:80/tcp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}443:443/tcp"
