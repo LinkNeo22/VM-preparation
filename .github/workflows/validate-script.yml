@@ -53,9 +53,9 @@ jobs:
       - name: Validate profile CLI
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -qx "administration"
-bash ./profiles/install-profile.sh --list-profiles | grep -qx "divertissement"
-bash ./profiles/administration/install.sh --help | grep -q -- "--bootstrap-portainer"
-bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
+          bash ./profiles/install-profile.sh --list-profiles | grep -qx "divertissement"
+          bash ./profiles/administration/install.sh --help | grep -q -- "--bootstrap-portainer"
+          bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
           test "$(bash ./profiles/divertissement/install.sh --version)" = "2.6.0"
