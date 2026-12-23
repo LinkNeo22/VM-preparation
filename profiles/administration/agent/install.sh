@@ -64,6 +64,9 @@ if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
   bash "$STANDARDS_SCRIPT" --profile-bootstrap
 fi
 
+if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" == "Enforcing" ]]; then
+  die "SELinux est en mode Enforcing ; ce bootstrap ne passe pas automatiquement en mode --privileged. Adapter la politique SELinux explicitement ou utiliser une méthode prise en charge."
+fi
 command -v docker >/dev/null 2>&1 || die "Docker est requis."
 docker info >/dev/null 2>&1 || die "Daemon Docker indisponible."
 docker compose version >/dev/null 2>&1 || die "Plugin Docker Compose absent."
