@@ -141,6 +141,7 @@ def main():
                 resumed.append((app, found.get("Id")))
             else:
                 conflicts.append(name)
+            continue
         compose_path = safe_child(directory, app["compose"])
         if not compose_path.is_file():
             fail(f"Compose absent : {app['compose']}")
