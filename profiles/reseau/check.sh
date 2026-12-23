@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 CONFIG_FILE="/etc/vm-preparation/profiles/reseau/config.env"
-SERVICES=""
+REQUESTED_SERVICES=""
 WAIT_SECONDS=60
 
 die() { echo "[ERREUR] $*" >&2; exit 1; }
@@ -12,7 +12,7 @@ usage() {
 
 while (($#)); do
   case "$1" in
-    --services) (($# >= 2)) || die "Valeur manquante pour --services"; SERVICES="$2"; shift 2 ;;
+    --services) (($# >= 2)) || die "Valeur manquante pour --services"; REQUESTED_SERVICES="$2"; shift 2 ;;
     --wait) (($# >= 2)) || die "Valeur manquante pour --wait"; WAIT_SECONDS="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Option inconnue : $1" ;;
@@ -23,11 +23,9 @@ done
 [[ -r "$CONFIG_FILE" ]] || die "Profil Réseau non préparé : $CONFIG_FILE absent."
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
-SERVICES="${SERVICES:-}"
+SERVICES="${REQUESTED_SERVICES:-${SERVICES:-}}"
 [[ -n "$SERVICES" ]] || die "Aucun service enregistré dans la configuration."
 [[ "$SERVICES" =~ ^(adguardhome|pihole|technitium)$ ]] || die "Service enregistré invalide."
-REQUESTED_SERVICES="$SERVICES"
-if [[ -n "${2:-}" ]]; then :; fi
 
 command -v docker >/dev/null 2>&1 || die "Docker absent."
 command -v curl >/dev/null 2>&1 || die "curl absent."
