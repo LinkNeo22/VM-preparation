@@ -14,6 +14,10 @@ FORCE_CONFIG=0
 CONFIRM_STANDARDS=0
 ALLOW_ALL_INTERFACES=0
 CONFIRM_CREATE_DATA_DIRS=0
+if [[ -r "$CONFIG_FILE" ]]; then
+ # shellcheck disable=SC1090
+ source "$CONFIG_FILE"
+fi
 usage() {
 cat <<'EOF'
 Profil Réseau — DNS local (AdGuard Home, Pi-hole ou Technitium).
@@ -22,7 +26,6 @@ Usage: sudo bash install.sh --services SERVICE --data-dir PATH [options]
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4               IPv4 LAN de cette VM (recommandé)
   --allow-all-interfaces    Confirmer l'écoute sur toutes les interfaces
-  --mode prepare|direct     prepare par défaut ; direct importe via le moteur commun
   --confirm-standards       Autoriser l'exécution automatique de Standards en non interactif
   --confirm-create-data-dirs Autoriser la création des répertoires de données
   --force-config            Sauvegarder puis remplacer les Compose locaux générés
@@ -52,11 +55,15 @@ while (($#)); do
   *) die "Option inconnue : $1" ;;
  esac
 done
-[[ "$MODE" == prepare || "$MODE" == direct ]] || die "--mode doit être prepare ou direct."
+[[ "$MODE" == prepare ]] || die "Seul le mode prepare est disponible dans cette première version ; utiliser l’import différé commun."
 [[ "$SERVICES" =~ ^(adguardhome|pihole|technitium)$ ]] || die "Choisir exactement un service : adguardhome, pihole ou technitium."
-if [[ -r "$CONFIG_FILE" ]]; then
- # shellcheck disable=SC1090
- source "$CONFIG_FILE"
+if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
+ echo "Choisir un serveur DNS principal :"
+ echo "  1. AdGuard Home"
+ echo "  2. Pi-hole"
+ echo "  3. Technitium DNS"
+ read -r -p "Choix [1-3] : " choice
+ case "${choice:-1}" in 1) SERVICES=adguardhome ;; 2) SERVICES=pihole ;; 3) SERVICES=technitium ;; *) die "Choix invalide." ;; esac
 fi
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
  read -r -p "Racine persistante des configurations réseau (chemin absolu) : " DATA_DIR
