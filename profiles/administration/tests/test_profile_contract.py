@@ -66,6 +66,7 @@ class AdministrationProfileContractTests(unittest.TestCase):
         installer = self.read("profiles/administration/install.sh")
         checker = self.read("profiles/administration/check.sh")
         self.assertIn("PORTAINER_EXPECT_RUNNING", installer)
+        self.assertIn("|| true)", installer)
         self.assertIn("PORTAINER_EXPECT_RUNNING", checker)
         self.assertIn('ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"', installer)
         self.assertIn("running", checker)
