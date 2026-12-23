@@ -2,7 +2,7 @@ name: reseau-unbound
 services:
   unbound:
     network_mode: bridge
-    image: 11notes/unbound:1.26.2
+    image: 11notes/unbound:1.26.3
     container_name: reseau-unbound
     restart: unless-stopped
     read_only: true
@@ -13,7 +13,7 @@ services:
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "53"
     volumes:
-      - ${DATA_DIR:?DATA_DIR must be set}/unbound/conf/unbound.conf:/unbound/etc/unbound.conf:ro
+      - ${DATA_DIR:?DATA_DIR must be set}/unbound/conf/unbound.conf:/unbound/etc/default.conf:ro
       - ${DATA_DIR:?DATA_DIR must be set}/unbound/state:/unbound/state
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}5335:53/tcp"
