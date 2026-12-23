@@ -319,6 +319,7 @@ fi
 if [[ "$SERVICES" == unbound ]]; then
   unbound_conf_source="$SCRIPT_DIR/stacks/unbound/unbound.conf"
   unbound_conf_target="$DATA_DIR/unbound/conf/unbound.conf"
+  [[ ! -L "$unbound_conf_target" ]] || die "unbound.conf ne doit pas être un lien symbolique."
   [[ -r "$unbound_conf_source" ]] || die "Configuration Unbound modèle absente."
   docker_bridge_cidr="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
   [[ -n "$docker_bridge_cidr" ]] || die "Impossible de détecter le sous-réseau du bridge Docker."
