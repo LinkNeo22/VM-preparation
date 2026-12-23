@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ${DATA_DIR}/kea/conf:/etc/kea:ro
+      - ${DATA_DIR}/kea/conf/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro
       - ${DATA_DIR}/kea/leases:/var/lib/kea
     cap_drop:
       - ALL
