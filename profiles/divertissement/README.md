@@ -206,6 +206,7 @@ Sauvegarder régulièrement :
 - le dossier de base PostgreSQL indiqué par IMMICH_DB_DIR, avec une sauvegarde cohérente de la base Immich ;
 - le dossier d’import Immich indiqué par IMMICH_UPLOAD_DIR ;
 - le fichier $DATA_DIR/.env ;
+- le volume Docker MariaDB de RomM : effectuer un dump cohérent avant toute mise à jour ou migration (par exemple avec `docker exec divertissement-romm-db sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" romm' > romm-db.sql`, en protégeant le fichier de sauvegarde) ;
 - le contenu des bibliothèques médias selon la politique de stockage ;
 - la configuration Portainer et son volume de données sur le serveur de gestion ;
 - le jeton API séparément, dans un gestionnaire de secrets (ne pas l'inclure dans les archives partagées).
