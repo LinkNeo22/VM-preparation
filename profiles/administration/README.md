@@ -29,7 +29,7 @@ Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services d
 - Fournir l'adresse IPv4 LAN réellement configurée sur cette VM avec --bind. Il est possible de ne pas la fournir, mais cela exige une confirmation explicite avec --allow-all-interfaces et publie les ports sur toutes les interfaces. Aucune adresse IP ni aucun nom de domaine n'est codé en dur.
 - Les interfaces Web sont publiées uniquement sur l'adresse fournie. Le profil ne modifie pas le pare-feu ; autoriser les ports depuis le réseau d'administration uniquement.
 - Le socket Docker donne des privilèges équivalents à root : Portainer et Dozzle doivent rester réservés à des administrateurs de confiance.
-- Portainer CE écoute en HTTPS sur 9443 ; le port 8000 sert au tunnel Edge Agent si ce mode est choisi ultérieurement.
+- Ports publiés par les Compose actuels : Portainer CE HTTPS TCP 9443 et TCP 8000 (canal Edge Agent, non utilisé/configuré automatiquement par cette version) ; Uptime Kuma TCP 3001 ; Beszel Hub TCP 8090 ; Dozzle TCP 8888 vers le port interne 8080. Ces ports sont liés à `BIND_ADDRESS`, ou à `0.0.0.0` après confirmation explicite.
 - Ne pas exposer directement les interfaces d'administration sur Internet. Utiliser un VPN ou un reverse proxy HTTPS correctement configuré.
 
 ## Préparer et démarrer
@@ -85,7 +85,7 @@ Le profil Administration est le point d'arrivée prévu pour le transfert des ar
 
 ## Limites
 
-- Le profil ne configure pas automatiquement les Agents sur les autres VM : chaque Agent doit être installé sur sa VM cible et autorisé dans Portainer.
+- Le profil ne configure pas automatiquement les Agents sur les autres VM : chaque Agent doit être installé sur sa VM cible et autorisé dans Portainer. Le menu Standards propose une installation manuelle de l'Agent sur la VM courante ; cette opération n'effectue pas l'enrôlement dans le serveur central. Le profil Administration ne pousse pas d'Agent à distance.
 - Le récepteur de transfert temporaire n'est pas encore implémenté.
 - Beszel nécessite un agent sur chaque hôte surveillé ; cette première version ne les installe pas à distance.
 - Les tags d'images sont déclarés dans les Compose et doivent être revus avant les mises à jour.
