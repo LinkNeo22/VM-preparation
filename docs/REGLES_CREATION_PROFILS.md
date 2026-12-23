@@ -433,16 +433,154 @@ les tests et la documentation concernés.
 - Ne jamais supposer qu'une VM est vierge : détecter l'existant.
 - Documenter toute exception à ces règles et la justifier.
 
-16. PRÉPARATION LOCALE ET IMPORTATION DIFFÉRÉE
-------------------------------------------------
-Les profils qui gèrent des applications Docker Compose doivent séparer la génération des déploiements de leur importation dans Portainer lorsqu'une VM doit pouvoir être préparée sans serveur central.
+16. CONTRAT OBLIGATOIRE DE DÉPLOIEMENT PORTAINER POUR TOUS LES PROFILS
+----------------------------------------------------------------------------
 
-- Réutiliser le mécanisme commun de `profiles/common/` ; ne pas réimplémenter le format de manifeste ni le client API Portainer dans chaque profil.
-- Générer un Compose autonome par application, les variables requises et un manifeste versionné décrivant profil, VM cible, identité Docker, stacks, services et chemins de stockage.
-- Ne jamais inscrire de jeton Portainer dans le manifeste ou dans une archive.
-- Garder les fichiers locaux contenant des secrets avec des permissions restrictives ; expurger les secrets des archives et les demander de manière sécurisée à l'import.
-- L'importateur doit utiliser l'API officielle Portainer, conserver TLS, sélectionner un endpoint, contrôler l'identité de la cible et refuser tout écrasement de stack existante.
-- La vérification des chemins hôte doit être réalisée sur la VM cible : l'API Docker distante ne fournit pas un accès arbitraire au système de fichiers de l'hôte.
-- Le mode préparation ne doit jamais exécuter `docker compose up`, démarrer les conteneurs applicatifs ou dépendre de Portainer Server.
-- Documenter séparément préparation, déploiement direct et importation différée, ainsi que les limites de vérification à distance.
+Tout nouveau profil, ainsi que toute évolution d'un profil existant qui
+déploie des applications Docker/Compose, doit obligatoirement suivre
+l'architecture commune de préparation locale et d'importation différée.
+Cette règle est un contrat d'architecture : aucun profil ne doit inventer
+son propre système de génération, d'export ou d'import Portainer.
 
+16.1. Réutiliser le moteur commun
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Utiliser les outils fournis dans `profiles/common/` : `deployment.py`,
+  `verify-target.py`, `portainer-import.py` et le client API commun.
+- Ne pas recopier ces outils dans le dossier du profil et ne pas réécrire
+  dans le profil le format du manifeste, l'export d'archive, la vérification
+  de cible ou les appels API Portainer.
+- Le profil reste responsable de ses applications : choix des services,
+  collecte des paramètres, génération de leurs Compose et variables,
+  validation métier, documentation et vérifications propres aux applications.
+- Le moteur commun reste responsable des opérations transversales :
+  manifeste, identité de la VM et du moteur Docker, empreintes des fichiers,
+  protection des secrets, archive de transfert, vérification de cible et
+  import dans Portainer.
+- Si le moteur commun ne prend pas encore en charge un besoin d'un nouveau
+  profil (type de déploiement, métadonnée, variable ou service), faire évoluer
+  `profiles/common/` de manière générique et rétrocompatible, avec ses tests
+  et sa documentation. Ne pas contourner cette limite avec un importateur
+  spécifique au profil.
+- Toute nouvelle application doit être ajoutée explicitement au mécanisme
+  commun de validation/enregistrement des applications si celui-ci utilise
+  une liste autorisée. Ajouter les tests correspondants. Ne jamais supposer
+  qu'un service non enregistré sera accepté automatiquement.
+
+16.2. Cycle obligatoire en trois modes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Chaque profil applicatif doit proposer et documenter les modes suivants,
+lorsqu'il contient des services Docker/Compose :
+
+1. `prepare` (mode par défaut) : prépare la VM, exécute/préserve le socle
+   Standards, vérifie les prérequis et les stockages, génère les fichiers
+   Compose et variables de chaque application, puis appelle le moteur commun
+   pour produire un dossier de déploiement avec manifeste. Ce mode ne doit
+   pas nécessiter Portainer Server, ne doit pas appeler son API et ne doit
+   jamais exécuter `docker compose up` ni démarrer les applications.
+2. `direct` : option explicite permettant de déployer immédiatement les
+   stacks préparées vers le Portainer Server central, au moyen du mécanisme
+   commun/API officielle. Vérifier l'endpoint et l'identité de la VM avant
+   toute création. Ce mode ne doit pas constituer une implémentation parallèle.
+3. Import différé : après préparation et vérification sur la VM cible,
+   exporter l'archive expurgée, la transférer vers une machine d'administration
+   et utiliser `profiles/common/portainer-import.py` pour importer les stacks.
+   L'import ne doit pas dépendre de l'exécution du profil applicatif sur la
+   machine d'administration.
+
+Si un profil ne peut pas offrir l'un de ces modes pour une raison technique,
+il doit documenter précisément la limitation et obtenir une évolution du
+moteur commun plutôt que modifier silencieusement le contrat.
+
+16.3. Format et contenu du déploiement
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Générer un Compose autonome par application/service déployable. Une
+  application = une stack Portainer indépendante, sauf justification
+  technique documentée et validée.
+- Utiliser des noms de stacks stables, uniques et prévisibles, préfixés ou
+  autrement rattachés au profil. Ne pas utiliser de nom aléatoire à chaque
+  exécution.
+- Produire les fichiers attendus par le moteur commun : Compose, variables
+  d'environnement et exemples expurgés, ainsi qu'un manifeste versionné.
+  Respecter exactement le schéma et les conventions définis dans
+  `profiles/common/README.md` et le code commun.
+- Le manifeste doit permettre d'identifier au minimum le profil, la cible
+  (identité de VM et Docker), les applications/stacks, les fichiers et leurs
+  empreintes, les variables nécessaires et les chemins de stockage hôte.
+- Les chemins inscrits dans les montages Compose sont ceux de la VM cible.
+  Ils ne doivent jamais être remplacés par des chemins de la machine
+  d'administration. Les destinations dans les conteneurs doivent être
+  distinctes et documentées.
+- Conserver les choix de configuration et de stockage de manière persistante
+  pour permettre une nouvelle préparation sans perdre les paramètres.
+- Vérifier les fichiers Compose et toutes les variables référencées avant
+  de produire le manifeste. Arrêter proprement si une valeur obligatoire
+  manque ou si un fichier est invalide.
+
+16.4. Secrets, transfert et intégrité
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Ne jamais versionner de secrets réels, jetons Portainer, mots de passe ou
+  clés privées.
+- Protéger les fichiers locaux contenant des secrets par des permissions
+  restrictives (au minimum équivalentes à 0600 pour les fichiers sensibles).
+- Ne jamais inclure les secrets en clair dans le manifeste, les journaux,
+  les exemples ou l'archive transférée. Les demander de nouveau de manière
+  sécurisée au moment de l'import si nécessaire.
+- Ne jamais enregistrer le jeton API Portainer dans le dossier de déploiement,
+  le manifeste, l'archive ou l'historique.
+- Vérifier les empreintes des Compose et du manifeste à l'import. Refuser
+  l'import si les fichiers ont été modifiés depuis la préparation, sauf
+  procédure explicite de nouvelle préparation.
+- Transférer l'archive par un canal de confiance. Une preuve de vérification
+  opérationnelle n'est pas nécessairement une signature cryptographique ;
+  ne jamais la présenter comme telle.
+
+16.5. Vérification de la cible et comportement de l'import
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Exécuter `verify-target.py` sur la VM qui héberge réellement Docker, avant
+  l'export. Vérifier localement les chemins hôte, leur existence/accessibilité,
+  les ports et l'identité de la machine lorsque ces contrôles sont applicables.
+- Ne pas prétendre que l'API Portainer ou Docker Agent peut vérifier
+  arbitrairement l'arborescence ou les permissions de l'hôte distant.
+- L'importateur commun doit utiliser l'API officielle Portainer avec TLS
+  vérifié, sélectionner explicitement l'endpoint et comparer son identité
+  Docker à celle du manifeste.
+- Refuser les endpoints non pris en charge, les cibles non correspondantes,
+  les stacks déjà existantes ou tout conflit non résolu. Ne jamais mettre à
+  jour, écraser ou supprimer silencieusement une stack existante.
+- Après création, contrôler l'état des stacks/containers et enregistrer un
+  historique sans y écrire de secrets.
+- Les profils ne doivent pas appeler directement l'API Portainer pour
+  contourner ces contrôles, ni créer un deuxième client API local.
+
+16.6. Tests et documentation obligatoires
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Pour chaque nouveau profil ou application ajoutée :
+- Ajouter des tests qui vérifient la génération des Compose, la séparation
+  des stacks, les variables requises, les chemins de stockage et l'absence
+  de secrets dans l'export.
+- Tester le mode `prepare` en s'assurant qu'aucun déploiement ou démarrage
+  applicatif n'est déclenché et qu'aucun accès à Portainer Server n'est requis.
+- Ajouter ou adapter des tests du moteur commun pour les nouveaux formats,
+  métadonnées ou types d'applications.
+- Tester les refus d'import en cas de cible incorrecte, de stack existante,
+  de fichier modifié ou de preuve absente, selon les cas concernés.
+- Documenter les commandes réelles du profil pour préparer, vérifier,
+  exporter, transférer et importer ; distinguer clairement les actions
+  exécutées sur la VM cible de celles exécutées sur la machine d'administration.
+- Documenter les ports, chemins hôte/conteneur, variables, secrets à fournir,
+  limites de vérification et opérations nécessitant une confirmation.
+- Ne déclarer un import réel validé que s'il a été exécuté contre un
+  Portainer Server de test. Les tests simulés et les tests unitaires doivent
+  être identifiés comme tels.
+
+16.7. Référence d'implémentation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Avant de développer un profil, lire et respecter :
+- `profiles/common/README.md` : procédure et commandes communes ;
+- `docs/PORTAINER_IMPORT_DIFFERE.md` : architecture et flux d'import ;
+- le code et les tests de `profiles/common/` : contrat technique effectif.
+
+En cas de divergence entre un exemple de profil et le moteur commun, le
+contrat du moteur commun et cette règle prévalent. Toute évolution du
+contrat doit être faite dans `profiles/common/`, testée, documentée et
+prise en compte par les profils déjà existants.
