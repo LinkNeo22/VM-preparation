@@ -104,6 +104,8 @@ def discover(networks: list[str], targets: list[str], port: int, timeout: float,
              max_addresses: int = MAX_SCAN_ADDRESSES, workers: int = 32) -> tuple[list[dict], list[dict]]:
     """Probe only explicitly supplied hosts and IPv4 CIDRs; never infer or scan a LAN."""
     validate_port(port)
+    if not 0.1 <= timeout <= 10:
+        raise AgentError("Le délai de contrôle doit être compris entre 0,1 et 10 secondes.")
     if not 1 <= workers <= 128:
         raise AgentError("Le nombre de sondes simultanées doit être compris entre 1 et 128.")
     candidates: set[str] = set()
@@ -191,6 +193,8 @@ def add_agent(client: PortainerClient, address: str, name: str, expected_docker_
         raise AgentError("Réponse Portainer invalide lors de la lecture des environnements.")
     existing_url = next((item for item in endpoints if str(item.get("URL", "")).rstrip("/") == url), None)
     if existing_url:
+        if existing_url.get("Type") != 2:
+            raise AgentError("Cette URL est déjà enregistrée dans Portainer, mais pas comme Agent classique. Aucun changement effectué.")
         endpoint_id = existing_url.get("Id")
         if not isinstance(endpoint_id, int):
             raise AgentError("Un environnement utilise déjà cette URL, mais son identifiant Portainer est invalide.")
