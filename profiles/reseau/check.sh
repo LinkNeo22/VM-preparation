@@ -7,7 +7,7 @@ WAIT_SECONDS=60
 
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 usage() {
-  echo "Usage: sudo bash check.sh [--services adguardhome|pihole|technitium] [--wait SECONDS]"
+  echo "Usage: sudo bash check.sh [--services adguardhome|pihole|technitium|unbound] [--wait SECONDS]"
 }
 
 while (($#)); do
@@ -25,7 +25,7 @@ done
 source "$CONFIG_FILE"
 SERVICES="${REQUESTED_SERVICES:-${SERVICES:-}}"
 [[ -n "$SERVICES" ]] || die "Aucun service enregistré dans la configuration."
-[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium)$ ]] || die "Service enregistré invalide."
+[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound)$ ]] || die "Service enregistré invalide."
 
 command -v docker >/dev/null 2>&1 || die "Docker absent."
 command -v curl >/dev/null 2>&1 || die "curl absent."
@@ -39,23 +39,25 @@ echo "[OK] Compose $SERVICES valide."
 
 container_name="reseau-$SERVICES"
 case "$SERVICES" in
-  adguardhome) admin_ports=(3000 80) ;;
-  pihole) admin_ports=(80) ;;
-  technitium) admin_ports=(5380) ;;
+  adguardhome) admin_ports=(3000 80); dns_port=53 ;;
+  pihole) admin_ports=(80); dns_port=53 ;;
+  technitium) admin_ports=(5380); dns_port=53 ;;
+  unbound) admin_ports=(); dns_port=5335 ;;
 esac
 host="${BIND_ADDRESS:-127.0.0.1}"
 
 dns_probe() {
-  python3 - "$host" <<'PY'
+  python3 - "$host" "$dns_port" <<'PY'
 import secrets, socket, struct, sys
 server = sys.argv[1]
+port = int(sys.argv[2])
 identifier = secrets.randbelow(65536)
 # Query NS for the DNS root: no user domain or hard-coded LAN address is needed.
 packet = struct.pack("!HHHHHH", identifier, 0x0100, 1, 0, 0, 0) + b"\x00" + struct.pack("!HH", 2, 1)
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 sock.settimeout(3)
 try:
-    sock.sendto(packet, (server, 53))
+    sock.sendto(packet, (server, port))
     response, _ = sock.recvfrom(4096)
 except OSError as exc:
     raise SystemExit(f"DNS UDP/53 sans réponse : {exc}")
@@ -93,6 +95,10 @@ check_once() {
       admin_ok=1
     fi
   done
+  if [[ "$SERVICES" == unbound ]]; then
+    admin_ok=1
+    echo "[INFO] Unbound ne fournit pas d’interface Web ; administration par fichier de configuration."
+  fi
   if (( admin_ok == 0 )); then
     echo "[ATTENTE] Interface d'administration non joignable sur les ports attendus : ${admin_ports[*]}."
     return 1
