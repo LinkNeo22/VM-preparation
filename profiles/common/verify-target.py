@@ -47,7 +47,7 @@ def main():
             "navidrome": {"divertissement-navidrome"},
             "audiobookshelf": {"divertissement-audiobookshelf"},
             "kavita": {"divertissement-kavita"},
-            "immich": {"divertissement-immich-server"}
+            "immich": {"divertissement-immich-server"}, "romm": {"divertissement-romm", "divertissement-romm-db"}
         }
         for service in selected_services:
             port = ports[service]
