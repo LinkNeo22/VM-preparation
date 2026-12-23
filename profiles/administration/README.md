@@ -229,3 +229,18 @@ Pour un retour arrière, supprimer les stacks facultatives depuis Portainer apr�
 - **Port 8085 déjà utilisé** : identifier le processus ou conteneur qui publie ce port. Seul le conteneur Web NetBox peut être considéré comme propriétaire du port.
 - **Base inaccessible après reconfiguration** : restaurer le `.env` sauvegardé. Ne jamais générer un nouveau mot de passe DB pour une base PostgreSQL déjà initialisée.
 - **Une stack n'apparaît pas dans Portainer** : vérifier que le dossier de déploiement est complet, que la preuve de cible est présente et que l'endpoint sélectionné correspond à l'identité Docker du manifeste.
+
+
+## Inventaire et connecteurs hyperviseurs
+
+L'inventaire local peut être alimenté manuellement ou par des connecteurs facultatifs :
+
+- Proxmox VE : API en lecture seule pour les VM QEMU et conteneurs LXC.
+- VMware vCenter : API REST vSphere en lecture seule. Les hôtes ESXi autonomes ne sont pas encore pris en charge.
+- Microsoft Hyper-V : export local via PowerShell sur l'hôte Windows, puis import du fichier JSON sur la VM Administration.
+
+Aucun connecteur n'est activé automatiquement et aucun hyperviseur n'est requis. Les connexions API utilisent HTTPS avec validation TLS et des identifiants saisis de manière masquée. Les connecteurs ne démarrent, n'arrêtent, ne créent, ne suppriment ou ne modifient aucune VM.
+
+Consulter [la documentation de l'inventaire et des connecteurs](inventory/README.md) et [les procédures Proxmox, VMware et Hyper-V](inventory/HYPERVISEURS.md).
+
+La synchronisation commence par une simulation. L'option --apply est nécessaire pour écrire dans l'inventaire. Les adresses, rôles, profils, tags et notes saisis manuellement sont préservés ; aucune entrée absente de la source n'est supprimée.
