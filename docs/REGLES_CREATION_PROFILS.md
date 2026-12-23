@@ -686,7 +686,14 @@ Périmètre :
   Cette exception doit être explicite (`--bootstrap-portainer`) et limitée
   à Portainer Server.
 - Portainer Agent : installé sur chaque VM distante à administrer ; il ne
-  doit pas être lancé par défaut sur la VM centrale.
+  doit pas être lancé par défaut sur la VM centrale. Son bootstrap local est
+  une exception explicite au moteur d'import, car il constitue le canal
+  d'administration nécessaire au déploiement des autres stacks sur cet hôte.
+  Le script dédié doit préparer par défaut et ne démarrer l'Agent qu'avec une
+  option explicite ; les contrôles de cible et de sécurité restent
+  obligatoires. L'ajout de l'environnement dans Portainer Server est
+  documenté et confirmé par l'administrateur. Edge Agent reste une variante
+  distincte.
 - Uptime Kuma : supervision de disponibilité, facultative.
 - Beszel Hub : supervision des ressources, facultative et nécessitant des
   agents sur les hôtes suivis.
