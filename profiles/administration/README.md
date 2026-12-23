@@ -11,13 +11,13 @@ Il regroupe les fonctions d'administration déjà nécessaires au projet (Docker
 | Service | Rôle | Statut |
 |---|---|---|
 | Portainer CE Server | Interface centrale de gestion des environnements Docker et des stacks | Principal, démarrage local explicite |
-| Portainer Agent | Relie une VM Docker distante à Portainer Server | Déjà déployé sur les VM ; découverte et rattachement depuis Administration |
+| Portainer Agent | Agent installé sur les VM distantes à administrer | Installation explicite sur chaque VM distante via `agent/install.sh` |
 | Uptime Kuma | Surveillance de disponibilité HTTP/TCP et alertes | Facultatif |
 | Beszel Hub | Supervision légère des ressources des VM via des agents Beszel | Facultatif |
 | Dozzle | Consultation des journaux Docker accessibles au moteur local | Facultatif, accès local uniquement |
 | NetBox Community | Inventaire DCIM/IPAM : sites, équipements, hyperviseurs, VM, racks, interfaces, adresses et liens | Facultatif, stack autonome avec PostgreSQL et Valkey |
 
-Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, le profil découvre les Agents déjà déployés et les ajoute comme environnements Portainer. Il ne les installe, ne les met à jour et ne les redémarre jamais. Ne pas exposer le port Agent à Internet ; limiter son accès au réseau d'administration. Le port Agent par défaut est 9001/TCP et doit être joignable depuis Portainer Server.
+Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, installer un Agent sur chaque hôte puis l'ajouter comme environnement dans Portainer. L'Agent n'est jamais lancé sur la VM centrale par défaut. Ne pas exposer le port Agent à Internet ; limiter son accès à la VM Administration et au réseau d'administration.
 
 Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services de supervision ne sont pas nécessaires au fonctionnement de Portainer.
 
@@ -62,6 +62,39 @@ Cette commande démarre uniquement Portainer Server via Docker Compose local. El
 
 Ensuite, préparer/importer les stacks facultatives via l'outil commun, en ciblant l'endpoint local de Portainer. Ne jamais importer une stack Portainer dans Portainer lui-même.
 
+## Installer un Portainer Agent sur une VM distante
+
+Cette opération se fait **sur chaque VM distante**, pas sur la VM Administration. Le script est une exception de bootstrap au moteur d'import : Portainer ne peut pas déployer l'Agent qui lui sert précisément à joindre l'hôte. L'installation locale est donc explicite (`--install`) et le mode par défaut ne fait que préparer les fichiers.
+
+```bash
+sudo bash profiles/administration/agent/install.sh \
+  --data-dir /srv/portainer-agent \
+  --bind <IPv4_LAN_DE_LA_VM_DISTANTE>
+```
+
+Sans `--bind`, il faut confirmer explicitement `--allow-all-interfaces`. Le script détecte le répertoire Docker des volumes depuis `docker info` ; `--docker-volumes-dir` permet de fournir un chemin non standard. Le Compose monte le socket Docker et le répertoire des volumes, mais ne monte pas la racine complète de l'hôte. Le port d'écoute par défaut est TCP 9001 ; `--port` permet de le modifier. Aucun pare-feu n'est modifié.
+
+Après vérification des fichiers, démarrer l'Agent explicitement :
+
+```bash
+sudo bash profiles/administration/agent/install.sh \
+  --data-dir /srv/portainer-agent \
+  --bind <IPv4_LAN_DE_LA_VM_DISTANTE> \
+  --install
+```
+
+Dans Portainer Server : **Environments → Add environment → Docker Standalone → Agent**. Saisir l'adresse de la VM distante et le port choisi, sans préfixe `https://` (ex. `<IPv4_LAN_DE_LA_VM_DISTANTE>:9001`). La connexion Agent utilise HTTPS avec un certificat généré par l'Agent. L'Agent standard doit être joignable depuis Portainer Server sur le port TCP choisi. Restreindre le pare-feu de l'hôte et les ACL réseau à la VM Administration ; ne jamais publier ce port sur Internet.
+
+L'Agent standard utilise un mécanisme de première connexion (le premier Portainer qui le revendique est autorisé). Pour l'image `portainer/agent:lts` utilisée ici, `AGENT_SECRET_TIMEOUT` vaut 72 heures par défaut lorsqu'il n'est pas défini : un Agent non revendiqué peut rester en attente jusqu'à cette durée. Restreindre strictement le port à Portainer Server pendant cette période. La configuration standard du projet ne définit pas de `AGENT_SECRET` personnalisé. Si Portainer Server a été configuré avec un secret partagé, ne pas utiliser cette procédure telle quelle : l'Agent doit recevoir exactement le même secret de manière sécurisée. Cette option sera ajoutée dans une évolution dédiée plutôt que de faire passer le secret en argument de ligne de commande.
+
+Cette variante d'Agent autonome est documentée par Portainer comme une option historique, sans les fonctions Edge ni les politiques Edge. Pour les VM derrière NAT ou sans port entrant accessible, préférer Edge Agent ; son enrôlement dépend de clés et paramètres générés par l'assistant Portainer et fera l'objet d'une intégration distincte.
+
+Contrôler l'Agent sur la VM distante :
+
+```bash
+sudo bash profiles/administration/agent/check.sh
+```
+
 ## Import des services facultatifs
 
 Après avoir initialisé Portainer et créé son jeton API, importer le dossier de déploiement créé sous DATA_DIR/deployments/ :
@@ -71,53 +104,6 @@ sudo python3 profiles/common/portainer-import.py --directory "<dossier de déplo
 ~~~
 
 L'importateur commun demande l'URL HTTPS, le jeton API masqué et l'endpoint. Il vérifie l'identité de la cible, les empreintes, les conflits et demande une confirmation avant de créer les stacks. Les stacks restent indépendantes et administrables dans Portainer.
-
-## Découvrir et rattacher les Portainer Agents existants
-
-Les Agents sont supposés déjà installés et démarrés sur les VM distantes. Le profil Administration ne touche pas à leur installation : il sonde leur interface HTTPS, puis crée un environnement de type Agent dans Portainer Server via l'API officielle.
-
-### Découverte
-
-Indiquer explicitement le ou les réseaux IPv4 autorisés à sonder. Aucun réseau n'est détecté ni scanné automatiquement. La limite est de 4096 adresses par exécution ; découper les plages plus grandes. Les hôtes isolés ou les noms DNS peuvent être donnés avec `--target`.
-
-```bash
-python3 profiles/administration/portainer-agents.py discover \
-  --network "<CIDR_DU_RESEAU_ADMINISTRATION>" --json
-
-# Ou tester uniquement des hôtes précis :
-python3 profiles/administration/portainer-agents.py discover \
-  --target "<IP_OU_NOM_DNS_VM_1>" \
-  --target "<IP_OU_NOM_DNS_VM_2>"
-```
-
-La découverte vérifie le handshake TLS et la réponse HTTP 204 du point public `/ping` de l'Agent. Elle affiche l'empreinte SHA-256 du certificat présenté. Les autres hôtes sont simplement ignorés comme candidats ; aucune connexion SSH, aucun identifiant distant et aucune modification de VM ne sont utilisés.
-
-### Ajouter un Agent
-
-Avant l'ajout, vérifier l'empreinte TLS affichée par la découverte au moyen d'un canal de confiance. Puis indiquer l'adresse de l'Agent, le nom à afficher dans Portainer et le nom Docker attendu :
-
-```bash
-python3 profiles/administration/portainer-agents.py add \
-  --address "<IP_OU_NOM_DNS_DE_L_AGENT>" \
-  --name "<NOM_AFFICHÉ_DANS_PORTAINER>" \
-  --expected-docker-name "<NOM_D_HOTE_DOCKER_ATTENDU>" \
-  --portainer-url "https://<ADRESSE_PORTAINER>:9443"
-```
-
-Le jeton API est demandé de façon masquée. Il peut aussi être lu depuis un fichier local protégé en mode 0600 avec `--api-key-file`. Une CA privée Portainer peut être fournie avec `--ca-cert` ; la vérification TLS du serveur Portainer reste active.
-
-L'ajout exige de fournir une empreinte SHA-256 obtenue indépendamment (ou de la saisir lorsqu'elle est demandée), puis une confirmation explicite (`AJOUTER`) après affichage de l'empreinte et des identités attendues. L'option `--yes` n'est acceptée qu'avec `--expected-fingerprint`. Portainer utilise le mode TLS skip-verify pour les certificats auto-signés habituels des Agents : c'est pourquoi l'empreinte doit être contrôlée séparément avant la confirmation. Le script vérifie ensuite le nom retourné par Docker Engine via Portainer. En cas d'identité inattendue ou d'échec de connexion après création, il conserve l'environnement pour inspection et ne le supprime jamais automatiquement.
-
-Le script détecte les URL d'Agent déjà enregistrées et évite les doublons ; il vérifie alors également l'identité Docker existante. Il ne renomme, ne supprime et ne modifie aucun environnement déjà présent.
-
-### Réseau et limites
-
-- Le port par défaut est 9001/TCP ; il peut être adapté avec `--port` si l'Agent a été configuré autrement.
-- Le test de découverte est exécuté depuis la VM Administration. Vérifier également que Portainer Server lui-même peut joindre l'Agent sur ce port.
-- La découverte CIDR prend en charge IPv4. Les adresses IPv6 et les noms DNS sont acceptés comme cibles individuelles avec `--target` ou `--address`.
-- Les Agents Edge ne sont pas pris en charge par ce flux : ils utilisent un mécanisme de connexion sortante distinct.
-- Un Agent protégé par un secret partagé doit être configuré avec le même secret côté Portainer Server ; ce cas dépend de la configuration globale de Portainer et doit être vérifié avant l'ajout.
-- Le compte et le jeton API utilisés doivent disposer des droits administrateur nécessaires à la création d'environnements.
 
 ## Vérification
 
@@ -133,7 +119,7 @@ Le profil Administration est le point d'arrivée prévu pour le transfert des ar
 
 ## Limites
 
-- Le profil ne configure ni n’installe les Agents sur les autres VM : ils doivent déjà être déployés et joignables. Le script de découverte les rattache ensuite à Portainer.
+- Les Agents standards sont préparés et démarrés explicitement sur chaque VM distante ; leur ajout comme environnement dans Portainer Server reste une étape manuelle. Edge Agent n'est pas encore intégré.
 - Le récepteur de transfert temporaire n'est pas encore implémenté.
 - Beszel nécessite un agent sur chaque hôte surveillé ; cette première version ne les installe pas à distance.
 - Les tags d'images sont déclarés dans les Compose et doivent être revus avant les mises à jour.
@@ -214,6 +200,8 @@ Les données persistantes sont conservées sous `DATA_DIR`. Le fichier `.env` co
 Pour NetBox, effectuer une sauvegarde cohérente en arrêtant temporairement le worker et le serveur Web, puis exporter PostgreSQL et les fichiers associés :
 
 ```bash
+restart_netbox() { docker start administration-netbox administration-netbox-worker >/dev/null 2>&1 || true; }
+trap restart_netbox EXIT
 docker stop administration-netbox-worker administration-netbox
 install -d -m 0700 /chemin/de/sauvegarde/netbox
 docker exec administration-netbox-postgres pg_dump -U netbox -d netbox \
@@ -223,7 +211,8 @@ tar -C /chemin/reel/DATA_DIR/netbox -czf \
   configuration media reports scripts
 cp -a /chemin/reel/DATA_DIR/.env /chemin/de/sauvegarde/netbox/env
 chmod 0600 /chemin/de/sauvegarde/netbox/env
-docker start administration-netbox
+docker start administration-netbox administration-netbox-worker
+trap - EXIT
 ```
 
 Conserver également les données PostgreSQL et Valkey si l'objectif est une restauration complète à l'identique ; pour une sauvegarde portable, le dump SQL, les médias, les scripts, les rapports et la configuration constituent les éléments applicatifs à restaurer. Tester périodiquement la restauration sur une instance isolée avant de considérer la sauvegarde comme valide.
