@@ -55,15 +55,15 @@ class PortainerClient:
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name):
                 raise ValueError("Nom de champ multipart invalide.")
             text = str(value)
-            if "\\r" in text or "\\n" in text:
+            if "\r" in text or "\n" in text:
                 raise ValueError("Valeur multipart contenant un retour à la ligne interdit.")
             chunks.extend((
-                f"--{boundary}\\r\\n".encode(),
-                f'Content-Disposition: form-data; name="{name}"\\r\\n\\r\\n'.encode(),
+                f"--{boundary}\r\n".encode(),
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
                 text.encode("utf-8"),
-                b"\\r\\n",
+                b"\r\n",
             ))
-        chunks.append(f"--{boundary}--\\r\\n".encode())
+        chunks.append(f"--{boundary}--\r\n".encode())
         request = urllib.request.Request(
             self.base_url + "/api" + path,
             data=b"".join(chunks),
