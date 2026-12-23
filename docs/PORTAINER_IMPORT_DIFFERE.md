@@ -6,8 +6,8 @@ La préparation d'une VM et le déploiement des applications sont deux opératio
 
 ## Modes du profil Divertissement
 
-- \`prepare\` : mode par défaut lorsqu'aucune URL/connexion Portainer n'est configurée. Exécute Standards, vérifie Docker/Compose, demande les paramètres et stockages, génère les cinq Compose sélectionnés, les fichiers de variables et le manifeste. Ne démarre aucun conteneur applicatif.
-- \`direct\` : conserve le déploiement direct existant dans Portainer Server via son API officielle.
+- \`prepare\` : mode par défaut dans tous les cas, même si des paramètres Portainer sont déjà enregistrés. Exécute Standards, vérifie Docker/Compose, demande les paramètres et stockages, génère les Compose sélectionnés, les fichiers de variables et le manifeste. Ne contacte pas Portainer et ne démarre aucun conteneur applicatif.
+- \`direct\` : option explicite qui prépare la VM, vérifie la cible et appelle le même importateur commun que le mode différé. Aucun client API parallèle n'est maintenu dans le profil.
 - \`import différé\` : utilise le dossier exporté et \`profiles/common/portainer-import.py\` depuis une machine d'administration.
 
 Options :
@@ -20,7 +20,7 @@ Les paramètres Portainer enregistrés ne changent jamais le mode par défaut : 
 
 1. Sur la VM Divertissement, exécuter \`install.sh --mode prepare\` avec les chemins de stockage.
 2. Repérer le dossier généré sous \`DATA_DIR/deployments/\`.
-3. Sur cette même VM, exécuter \`verify-target.py --directory DOSSIER\`.
+3. La préparation exécute automatiquement \`verify-target.py\` sur la VM cible ; il peut être relancé manuellement pour refaire le contrôle.
 4. Exporter le dossier avec \`deployment.py export\`. L'archive ne contient aucun secret réel.
 5. Transférer et décompresser l'archive sur la machine d'administration.
 6. Exécuter \`portainer-import.py --directory DOSSIER\`.
@@ -41,6 +41,9 @@ Voir [profiles/common/README.md](../profiles/common/README.md) pour les commande
 - L'importation via l'API crée des stacks Compose Standalone dont le contenu est enregistré dans Portainer et administrable depuis son interface.
 
 Le format actuel du manifeste est la version 1. Toute évolution incompatible doit incrémenter \`manifest_version\`.
+
+
+Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
 
 
 Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
