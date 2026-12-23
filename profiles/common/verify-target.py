@@ -43,10 +43,10 @@ def main():
                 checked.append({"service": app["service"], "path": str(path), "readable": True, "kind": "file"})
     service_ports = {
         "jellyfin": [8096], "navidrome": [4533], "audiobookshelf": [13378],
-        "kavita": [5000], "immich": [2283],
+        "kavita": [5000], "immich": [2283], "uptime-kuma": [3001],\n        "beszel-hub": [8090], "dozzle": [8888],
         "adguardhome": [53, 3000, 80], "pihole": [53, 80],
         "technitium": [53, 5380, 53443], "unbound": [5335],
-        "nginx-proxy-manager": [80, 81, 443], "traefik": [80, 443],
+        "nginx-proxy-manager": [80, 81, 443], "traefik": [80, 443],\n        "romm": [8080],
     }
     selected_services = {app["service"] for app in manifest["applications"]}
     unknown_services = selected_services - service_ports.keys()
@@ -67,7 +67,7 @@ def main():
             "navidrome": {"divertissement-navidrome"},
             "audiobookshelf": {"divertissement-audiobookshelf"},
             "kavita": {"divertissement-kavita"},
-            "immich": {"divertissement-immich-server"},
+            "immich": {"divertissement-immich-server"},\n            "romm": {"divertissement-romm", "divertissement-romm-db"},\n            "uptime-kuma": {"administration-uptime-kuma"},\n            "beszel-hub": {"administration-beszel"},\n            "dozzle": {"administration-dozzle"},
             "adguardhome": {"reseau-adguardhome"}, "pihole": {"reseau-pihole"},
             "technitium": {"reseau-technitium"}, "unbound": {"reseau-unbound"},
             "nginx-proxy-manager": {"reseau-nginx-proxy-manager"}, "traefik": {"reseau-traefik"}
