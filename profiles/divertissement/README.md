@@ -2,7 +2,7 @@
 
 Version 2.6.0 — profil multimédia Debian 12/13. Par défaut, il prépare localement une stack Compose indépendante pour chaque service sélectionné, sans Portainer et sans démarrer les applications. Il peut aussi importer les stacks dans Portainer avec le moteur commun du dépôt, en mode différé ou en mode direct explicite. Chaque application importée reste visible et modifiable depuis l'interface Web Portainer.
 
-Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita, Immich et RomM sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
+Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita, Immich et RomM sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les six services dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
 
 ## 1. Services
 
@@ -19,7 +19,7 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 
 ## 2. Prérequis
 
-- Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les cinq services. Immich recommande au moins 6 Gio de RAM et 2 cœurs CPU (8 Gio et 4 cœurs conseillés).
+- Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les services du profil. Immich recommande au moins 6 Gio de RAM et 2 cœurs CPU (8 Gio et 4 cœurs conseillés).
 - Le socle profiles/standards/ est obligatoire et lancé automatiquement avant le profil spécialisé si son marqueur est absent. Le script demande confirmation en mode interactif. En mode non interactif, ajouter --confirm-standards pour autoriser la mise à niveau Debian, l'installation des outils communs, l'activation des mises à jour automatiques et l'installation de Docker depuis les dépôts Debian si Docker est absent. Si Docker est déjà présent, il n'est pas réinstallé ni remplacé.
 - Docker Engine installé et daemon actif sur la VM cible.
 - Portainer Server, un endpoint Docker en ligne et un jeton API sont nécessaires uniquement pour l'import différé ou le mode `direct`. Le mode `prepare` ne contacte jamais Portainer.
