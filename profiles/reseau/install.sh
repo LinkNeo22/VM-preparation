@@ -312,6 +312,7 @@ for directory in "${required_dirs[@]}"; do
     install -d -m 0750 "$directory"
   fi
 done
+[[ ! -L "$DATA_DIR/traefik/dynamic/empty.yaml" ]] || die "Le fichier Traefik empty.yaml ne doit pas être un lien symbolique."
 if [[ "$SERVICES" == traefik && ! -e "$DATA_DIR/traefik/dynamic/empty.yaml" ]]; then
   install -m 0640 "$SCRIPT_DIR/stacks/traefik/dynamic/empty.yaml" "$DATA_DIR/traefik/dynamic/empty.yaml"
 fi
