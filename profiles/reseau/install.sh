@@ -516,6 +516,7 @@ else
   [[ -z "$API_KEY_FILE" ]] || import_args+=(--api-key-file "$API_KEY_FILE")
   [[ -z "$CA_CERT" ]] || import_args+=(--ca-cert "$CA_CERT")
   (( CONFIRM_IMPORT )) && import_args+=(--yes)
+  (( CONFIRM_DHCP_AUTHORITY )) && import_args+=(--confirm-dhcp-authority)
   python3 "$COMMON_DIR/portainer-import.py" "${import_args[@]}"
   log "Import direct terminé via le moteur commun Portainer."
 fi
