@@ -15,9 +15,11 @@ et `reseau`. Le socle commun `standards` est une dépendance technique et
 n'est pas un profil métier sélectionnable dans ce menu.
 Les autres rubriques ci-dessous décrivent des possibilités à étudier ; elles
 ne doivent pas être présentées comme déjà installées ou implémentées.
-Chaque profil installe et configure les services indiqués. Les profils doivent
-pouvoir être sélectionnés seuls ou combinés, avec gestion des dépendances,
-conflits, prérequis, ports et vérifications après installation.
+Les profils disponibles installent et configurent les services correspondant
+à leur périmètre. Les autres rubriques décrivent des objectifs et des pistes
+d'évolution ; elles ne sont pas nécessairement implémentées. Les profils
+doivent pouvoir être sélectionnés seuls ou combinés, avec gestion des
+dépendances, conflits, prérequis, ports et vérifications après installation.
 
 1. INFRASTRUCTURE / VIRTUALISATION
 ----------------------------------
