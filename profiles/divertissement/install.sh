@@ -35,7 +35,7 @@ usage() {
   cat <<'EOF'
 Profil Divertissement v2.5.0 — préparation locale et déploiement Portainer.
 Usage: sudo bash install.sh [options]
-  --mode MODE           prepare (défaut sans Portainer) ou direct
+  --mode MODE           prepare (mode par défaut) ou direct
   --prepare-only        Alias de --mode prepare
   --direct              Alias de --mode direct
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (jellyfin par défaut)
