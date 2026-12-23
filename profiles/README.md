@@ -59,7 +59,7 @@ profiles/
         └── immich/compose.yaml
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. Le profil Administration fournit le Portainer Server central et les outils de supervision ; les Agents s'exécutent sur les VM distantes.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Administration est particulier : Portainer Server est initialisé localement avec `--bootstrap-portainer`, tandis que ses services complémentaires passent par le moteur commun. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. Le profil Administration fournit le Portainer Server central et les outils de supervision ; les Agents s'exécutent sur les VM distantes.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
 
 ## Lancer un profil
 
