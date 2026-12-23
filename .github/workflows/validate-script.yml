@@ -56,8 +56,9 @@ jobs:
           python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py profiles/reseau/render_unbound_config.py profiles/reseau/render_kea_config.py
           python3 -m unittest discover -s profiles/common/tests -v
           python3 -m unittest discover -s profiles/reseau/tests -v
-          python3 -m py_compile profiles/administration/inventory.py profiles/administration/stacks/netbox/configuration.py
+          python3 -m py_compile profiles/administration/inventory.py profiles/administration/hypervisor-connectors.py profiles/administration/stacks/netbox/configuration.py
           python3 -m unittest discover -s profiles/administration/tests -v
+          python3 profiles/administration/hypervisor-connectors.py --help
       - name: Validate profile CLI
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -qx "administration"
