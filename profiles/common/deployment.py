@@ -8,7 +8,7 @@ FORMAT_VERSION = 1
 SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
 PROFILE_SERVICES = {
     "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich"},
-    "reseau": {"adguardhome", "pihole", "technitium"},
+    "reseau": {"adguardhome", "pihole", "technitium", "unbound"},
 }
 
 def fail(message: str) -> None:
@@ -92,6 +92,7 @@ def prepare(args) -> Path:
         example.write_text("".join(f"{k}={'<SECRET_REQUIRED>' if k in secret_keys else env_values[k]}\n" for k in refs), encoding="utf-8")
         os.chmod(example, 0o640)
         storage = {k: env_values[k] for k in refs if k.endswith("_DIR") and env_values.get(k)}
+        storage_files = {}
         bind_sources = []
         bind_sources.extend(
             next((group for group in match if group), "")
@@ -107,7 +108,10 @@ def prepare(args) -> Path:
                 return env_values[variable]
             source_path = re.sub(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::[^}]*)?\}', replace_variable, source_path)
             if source_path.startswith("/"):
-                storage[f"compose_bind_{index}"] = source_path
+                if Path(source_path).is_file():
+                    storage_files[f"compose_file_bind_{index}"] = source_path
+                else:
+                    storage[f"compose_bind_{index}"] = source_path
         applications.append({
             "service": service, "stack_name": f"{args.profile}-{service}",
             "compose": f"{service}/compose.yaml", "stack_env": f"{service}/stack.env",
@@ -115,7 +119,8 @@ def prepare(args) -> Path:
             "compose_sha256": sha256(compose.encode()),
             "stack_env_sha256": sha256(stack_env.read_bytes()),
             "environment_variables": refs, "secret_variables": secret_keys,
-            "non_secret_variables": public_keys, "storage_paths": storage
+            "non_secret_variables": public_keys, "storage_paths": storage,
+            "storage_files": storage_files
         })
     manifest = {
         "manifest_version": FORMAT_VERSION, "profile": args.profile,
