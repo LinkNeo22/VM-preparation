@@ -46,7 +46,7 @@ if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
     read -r -p "Exécuter Standards avant Administration ? [o/N] " answer
     [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Standards est obligatoire."
   else die "Standards absent ; confirmer explicitement son exécution."; fi
-  bash "$ROOT_DIR/standards/prepare-vm-debian.sh" --profile-bootstrap --confirm-standards
+  bash "$ROOT_DIR/standards/prepare-vm-debian.sh" --profile-bootstrap
 fi
 command -v docker >/dev/null 2>&1 || die "Docker est requis."
 docker info >/dev/null 2>&1 || die "Daemon Docker indisponible."
