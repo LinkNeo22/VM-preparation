@@ -34,15 +34,16 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 
 Le dépôt propose des profils spécialisés dans le dossier profiles/. Le socle commun est préparé par profiles/standards/ ; le sélecteur central est profiles/install-profile.sh.
 
-Lister les profils et lancer le profil Divertissement ou Réseau :
+Lister les profils et lancer les profils Administration, Divertissement ou Réseau :
 
 ~~~bash
 bash profiles/install-profile.sh --list-profiles
+sudo bash profiles/install-profile.sh --profile administration
 sudo bash profiles/install-profile.sh --profile divertissement
 sudo bash profiles/install-profile.sh --profile reseau
 ~~~
 
-Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application. Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau v0.5.0 propose des services facultatifs : AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (résolveur récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy). Le menu permet de n'en sélectionner aucun ou d'en ajouter plusieurs compatibles. Il prend en charge la préparation locale, l'import différé et le mode direct via le moteur commun Portainer. Kea DHCPv4 est intégré dans une stack indépendante en réseau hôte Docker. L'interface, le sous-réseau, la plage, la passerelle et les DNS doivent être fournis ; l'adresse de la VM doit être stable et hors de la plage, et l'installation exige une confirmation explicite que tout DHCP concurrent a été désactivé. Aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
+Le profil Administration prépare Portainer CE Server (bootstrap local explicite avec `--bootstrap-portainer`) et des stacks facultatives Uptime Kuma, Beszel Hub et Dozzle ; il n'installe pas les Agents sur les VM distantes. Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application (Jellyfin, Navidrome, Audiobookshelf, Kavita, Immich et RomM). Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau v0.5.0 propose des services facultatifs : AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (résolveur récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy). Le menu permet de n'en sélectionner aucun ou d'en ajouter plusieurs compatibles. Il prend en charge la préparation locale, l'import différé et le mode direct via le moteur commun Portainer. Kea DHCPv4 est intégré dans une stack indépendante en réseau hôte Docker. L'interface, le sous-réseau, la plage, la passerelle et les DNS doivent être fournis ; l'adresse de la VM doit être stable et hors de la plage, et l'installation exige une confirmation explicite que tout DHCP concurrent a été désactivé. Aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
 
 ## 3. Prérequis et comportement
 
