@@ -80,10 +80,13 @@ def main():
             "nginx-proxy-manager": {"reseau-nginx-proxy-manager"}, "traefik": {"reseau-traefik"}
         }
         for service in selected_services:
+            # Pour NetBox, seul le conteneur Web publie 8085. Les dépendances
+            # (PostgreSQL/Valkey/worker) ne doivent jamais masquer un conflit.
+            allowed_port_owners = {"administration-netbox"} if service == "netbox" else expected_containers[service]
             for port in service_ports[service]:
                 occupied_by_host = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
                 occupied_by_container = any(f":{port}->" in line for line in docker_published_ports)
-                if (occupied_by_host or occupied_by_container) and not (running & expected_containers[service]):
+                if (occupied_by_host or occupied_by_container) and not (running & allowed_port_owners):
                     fail(f"Port TCP/UDP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
     proof = dict(actual)
     proof.update({"checks_passed":True,"checked_storage":checked,"checked_ports":selected_ports,
