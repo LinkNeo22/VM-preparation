@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Proxmox VE and VMware vCenter discovery plus safe inventory import."""
 from __future__ import annotations
-import argparse, base64, getpass, hashlib, json, os, ssl, sys, urllib.error, urllib.parse, urllib.request
+import argparse, base64, copy, getpass, hashlib, json, os, ssl, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from inventory import InventoryError, load, save
@@ -110,11 +110,23 @@ def discover_vmware(args):
 def validate_export(data):
     if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("provider") not in PROVIDERS or not isinstance(data.get("vms"), list):
         raise InventoryError("Export hyperviseur invalide : version, fournisseur ou liste vms incorrecte.")
+    hypervisor = data.get("hypervisor", "")
+    if not isinstance(hypervisor, str):
+        raise InventoryError("Le champ hypervisor doit être une chaîne.")
+    seen_ids = set()
     for item in data["vms"]:
         if not isinstance(item, dict) or not isinstance(item.get("vm_id"), str) or not item["vm_id"].strip() or not isinstance(item.get("name"), str) or not item["name"].strip():
             raise InventoryError("Chaque VM doit posséder un vm_id et un nom texte non vides.")
+        vm_id = item["vm_id"].strip()
+        if vm_id in seen_ids:
+            raise InventoryError(f"VM dupliquée dans l'export : {vm_id}")
+        seen_ids.add(vm_id)
         if item.get("status", "unknown") not in {"unknown", "online", "offline", "maintenance"}:
             raise InventoryError("État de VM invalide dans l'export.")
+        for field in ("cpu_count", "memory_bytes", "disk_bytes"):
+            value = item.get(field)
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+                raise InventoryError(f"Ressource invalide dans l'export : {field}.")
     return data
 
 def stable_id(provider, hypervisor, vm_id):
@@ -122,7 +134,11 @@ def stable_id(provider, hypervisor, vm_id):
 
 def merge_export(inventory, exported):
     exported = validate_export(exported)
-    records, seen = inventory["vms"], set()
+    # Work on a deep copy: any conflict or malformed record must leave the
+    # caller's inventory untouched, even when it occurs late in the export.
+    records = copy.deepcopy(inventory["vms"])
+    original_records = inventory["vms"]
+    seen = set()
     added = updated = 0
     hypervisor = str(exported.get("hypervisor") or "")
     for source in exported["vms"]:
@@ -133,8 +149,6 @@ def merge_export(inventory, exported):
         seen.add(key)
         matches = [vm for vm in records if (vm.get("provider"), vm.get("hypervisor"), vm.get("vm_id")) == key]
         if not matches:
-            # Attach an existing manual entry when it has a provider and native
-            # VM ID but no hypervisor identifier yet; only an unambiguous match.
             matches = [vm for vm in records if vm.get("provider") == key[0]
                        and vm.get("vm_id") == vm_id and not vm.get("hypervisor")]
         if len(matches) > 1:
@@ -159,8 +173,9 @@ def merge_export(inventory, exported):
             record["kind"] = str(source["kind"])
         for field in ("cpu_count", "memory_bytes", "disk_bytes"):
             value = source.get(field)
-            if isinstance(value, int) and value >= 0:
+            if value is not None:
                 record[field] = value
+    inventory["vms"] = records
     return added, updated
 
 def main():
