@@ -35,7 +35,7 @@ Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services d
 
 ## Préparer et démarrer
 
-Le comportement par défaut est la préparation locale : génération et validation des Compose, sans démarrage des applications et sans contact avec Portainer.
+Le comportement par défaut est `--mode prepare` : génération et validation des Compose, sans démarrage des applications et sans contact avec Portainer. Par défaut, seul Portainer est sélectionné ; Uptime Kuma, Beszel, Dozzle et NetBox doivent être demandés explicitement avec `--services`.
 
 ~~~bash
 sudo bash profiles/administration/install.sh \
@@ -78,7 +78,7 @@ L'importateur commun demande l'URL HTTPS, le jeton API masqué et l'endpoint. Il
 sudo bash profiles/administration/check.sh
 ~~~
 
-Le contrôle valide les Compose locaux et affiche les conteneurs Administration présents. Il ne prétend pas vérifier la santé fonctionnelle des services distants.
+Le contrôle valide les Compose locaux et affiche l’état de chaque conteneur attendu. Les stacks différées non importées sont signalées comme absentes, sans être considérées comme une erreur en mode normal. Utiliser `sudo bash profiles/administration/check.sh --require-running` pour exiger que tous les conteneurs des services sélectionnés soient démarrés. Ce contrôle ne vérifie pas la santé fonctionnelle des services distants.
 
 ## Transfert temporaire depuis les autres profils
 
@@ -149,3 +149,12 @@ Pour l'utiliser, ouvrir les paramètres de Portainer, renseigner l'URL dans App 
 Ce catalogue est externe et communautaire : il n'est ni maintenu ni garanti par VM-preparation. Les modèles peuvent être incomplets, obsolètes ou demander des privilèges importants. Lire et vérifier chaque Compose, les images, les volumes, les ports, les variables et les permissions avant de déployer. Les modèles du catalogue ne suivent pas automatiquement les règles VM-preparation sur les chemins de stockage, les secrets et la préparation différée.
 
 Aucun catalogue officiel VM-preparation n'est créé, intégré ou configuré automatiquement. L'utilisateur choisit librement s'il souhaite ajouter un catalogue tiers dans Portainer.
+
+
+### Modifier les hôtes autorisés NetBox après préparation
+
+Le fichier `DATA_DIR/.env` sert à générer le dossier de déploiement. Après une préparation, l'importateur utilise la copie `stack.env` située dans le dossier `DATA_DIR/deployments/administration-*/netbox/`. Si le nom DNS ou les hôtes autorisés changent après la préparation, modifier `NETBOX_ALLOWED_HOSTS` dans ce `stack.env` avant l'import. Ne pas modifier uniquement le `DATA_DIR/.env` en pensant que l'archive déjà générée sera actualisée. Pour une nouvelle préparation, modifier plutôt `DATA_DIR/.env` puis relancer le profil.
+
+### Déploiement direct
+
+Après avoir initialisé Portainer Server et créé son compte administrateur, il est possible d'utiliser `--mode direct` pour lancer l'importateur commun à la fin de la préparation. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint, puis conserve ses contrôles de cible et de conflit. Ne pas combiner `--mode direct` avec `--bootstrap-portainer` : le premier démarrage de Portainer nécessite une initialisation manuelle avant l'import. Le mode par défaut reste `prepare`.
