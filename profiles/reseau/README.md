@@ -8,7 +8,7 @@ Le profil propose **un seul serveur DNS principal par VM**, au choix :
 
 | Service | Usage | Ports publiés |
 |---|---|---|
-| AdGuard Home | DNS filtrant, interface initiale de configuration | TCP/UDP 53, TCP 3000 |
+| AdGuard Home | DNS filtrant, interface d'administration initiale puis configurée | TCP/UDP 53, TCP 3000 et 80 |
 | Pi-hole | DNS filtrant et blocage publicitaire | TCP/UDP 53, TCP 80 |
 | Technitium DNS | Serveur DNS polyvalent avec interface d'administration | TCP/UDP 53, TCP 5380 et 53443 |
 
