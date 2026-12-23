@@ -126,7 +126,7 @@ NetBox ne découvre pas automatiquement les machines et ne remplace pas la super
 
 La stack `netbox` comprend NetBox, son worker, PostgreSQL et deux instances Valkey (files de tâches et cache). Elle reste indépendante des autres stacks. Les volumes persistants sont créés sous `DATA_DIR/netbox/`, la configuration et les secrets sont générés localement. Les secrets ne sont pas inclus en clair dans les archives exportées ; ils doivent être renseignés dans Portainer lors de l'import.
 
-Le port Web local est 8085, lié à l'adresse choisie avec `--bind`. La liste `NETBOX_ALLOWED_HOSTS` est initialisée avec cette adresse ; si NetBox est accédé par un nom DNS, ajouter ce nom dans cette variable du fichier `.env` avant l'import. En mode `--allow-all-interfaces`, la valeur initiale est `*` : limiter alors l'accès par pare-feu ou proxy et définir une liste d'hôtes plus stricte. Ne pas exposer NetBox sur Internet. Après le premier démarrage, créer le compte administrateur :
+Le port Web local est 8085, lié à l'adresse choisie avec `--bind`. La liste `NETBOX_ALLOWED_HOSTS` est initialisée avec cette adresse ; si NetBox est accédé par un nom DNS, ajouter ce nom dans cette variable du fichier `.env` avant la préparation (ou dans le `stack.env` du dossier de déploiement déjà généré). En mode `--allow-all-interfaces`, la valeur initiale est `*` : limiter alors l'accès par pare-feu ou proxy et définir une liste d'hôtes plus stricte. Ne pas exposer NetBox sur Internet. Après le premier démarrage, créer le compte administrateur :
 
 ```bash
 docker exec -it administration-netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py createsuperuser
