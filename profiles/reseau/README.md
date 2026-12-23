@@ -25,6 +25,8 @@ Le catalogue détaillé des services et leurs ports :
 
 AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilisent tous le port 53. Unbound est complémentaire : il écoute sur le port hôte 5335 et peut donc coexister avec l'un des trois serveurs principaux. Le script prépare une seule stack par exécution ; relancer le profil pour ajouter un service complémentaire. Les stacks existantes ne sont ni arrêtées ni supprimées. Le secret Pi-hole est conservé dans le fichier .env même si d'autres services sont ajoutés ensuite.
 
+**Compatibilité des ports :** AdGuard Home et Pi-hole utilisent le port 80, également requis par Nginx Proxy Manager et Traefik. Ces paires ne peuvent donc pas partager la même VM avec les ports actuels du profil. Technitium DNS peut cohabiter avec un reverse proxy. Nginx Proxy Manager et Traefik sont mutuellement exclusifs. Le script refuse les combinaisons incompatibles avant de préparer la stack.
+
 Kea DHCP reste à intégrer séparément : ISC recommande une configuration réseau de type ipvlan pour les conteneurs DHCP, car une simple publication de port Docker ne suffit pas à recevoir correctement les broadcasts des clients sans adresse IP. La préparation de Kea demandera donc une interface, un sous-réseau, une adresse dédiée au conteneur, une plage DHCP et les options réseau. Aucun déploiement ne devra être autorisé avant vérification de l'absence d'un autre serveur DHCP.
 
 ## Standards et prérequis
