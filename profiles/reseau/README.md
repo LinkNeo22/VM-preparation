@@ -23,11 +23,11 @@ AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilis
 - Le profil lance automatiquement `profiles/standards/prepare-vm-debian.sh --profile-bootstrap` si le marqueur Standards manque. En mode non interactif, ajouter `--confirm-standards`.
 - Docker Engine actif et plugin Docker Compose V2, fournis par le socle.
 - Les ports 53 TCP/UDP et le port d'administration choisi doivent être libres. Le script arrête l'opération en cas de conflit ; il ne désactive pas systemd-resolved, dnsmasq, un autre DNS ou un pare-feu.
-- Une IPv4 LAN attribuée à la VM est recommandée. Sans `--bind`, une confirmation explicite autorise la publication sur toutes les interfaces ; cela n'autorise pas pour autant l'exposition Internet. Restreindre l'accès au LAN avec le pare-feu et le routeur.
+- Une IPv4 LAN attribuée à la VM est recommandée. Sans `--bind`, une confirmation explicite autorise la publication sur toutes les interfaces ; restreindre l'accès au LAN avec le pare-feu et le routeur. Pour Unbound, les ACL générées limitent en plus les requêtes au bridge Docker et, si `--bind` est fourni, au sous-réseau privé de l'interface détectée.
 
 ## Préparation
 
-Le mode par défaut est `prepare`. Il ne démarre aucun conteneur DNS et ne change pas le résolveur de Debian. Il génère un Compose et un dossier de déploiement pour import différé.
+Le mode par défaut est `prepare`. Il ne démarre aucun conteneur DNS et ne change pas le résolveur de Debian. Il génère un Compose et un dossier de déploiement pour import différé. Les quatre stacks utilisent le bridge Docker par défaut afin que le serveur principal puisse joindre Unbound sans réseau externe précréé.
 
 Mode interactif :
 
@@ -45,7 +45,7 @@ sudo bash profiles/install-profile.sh --profile reseau \
   --confirm-standards
 ```
 
-Pour Pi-hole ou Technitium, remplacer `adguardhome` par `pihole` ou `technitium`. Pour préparer Unbound, relancer le profil avec `--services unbound` ; il peut être ajouté après le serveur DNS principal sans remplacer sa stack. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
+Pour Pi-hole ou Technitium, remplacer `adguardhome` par `pihole` ou `technitium`. Pour préparer Unbound, relancer le profil avec `--services unbound` ; il peut être ajouté après le serveur DNS principal sans remplacer sa stack. Unbound écoute sur le port hôte 5335 ; pour l'utiliser comme upstream, saisir manuellement l'adresse LAN de la VM et le port 5335 dans l'interface du serveur DNS principal. Aucun upstream n'est modifié automatiquement. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
 
 Les Compose sont copiés sous `DATA_DIR/stacks/SERVICE/compose.yaml`, validés avec Docker Compose, puis préparés par `profiles/common/deployment.py`. Le moteur commun produit un manifeste et l'archive d'import expurgée des secrets. Le contrôle local `verify-target.py` est exécuté sur la VM cible. Aucun appel à Portainer n'est effectué en mode prepare.
 
@@ -69,7 +69,7 @@ Le contenu Compose est enregistré dans Portainer ; chaque serveur DNS constitue
 
 ## Stockage et secrets
 
-Le profil demande une racine persistante explicite. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Unbound conserve sa configuration et son fichier de confiance DNSSEC dans `DATA_DIR/unbound/conf/` ; son fichier `root.key` est détenu par l'UID 1000 utilisé par le conteneur. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair. Unbound n'expose pas d'interface Web ; sa configuration est administrée par son fichier Compose/configuration et son interface DNS.
+Le profil demande une racine persistante explicite. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Unbound conserve sa configuration et son fichier de confiance DNSSEC dans `DATA_DIR/unbound/conf/` ; son fichier `root.key` est détenu par l'UID 1000 utilisé par le conteneur. L'ACL Unbound est construite à partir du sous-réseau réellement détecté sur le bridge Docker et du préfixe privé de `BIND_ADDRESS`. Si `--bind` est omis, Unbound n'accepte que les requêtes provenant du bridge Docker et de sa boucle locale ; l'accès direct depuis le LAN est alors refusé. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair. Unbound n'expose pas d'interface Web ; sa configuration est administrée par son fichier Compose/configuration. L'image [11notes/unbound](https://github.com/11notes/docker-unbound) est épinglée sur la version 1.26.2 et fonctionne sans privilèges root.
 
 Les fichiers Compose et variables ne contiennent aucune adresse IP ou aucun domaine prédéfini. Le paramètre `BIND_ADDRESS` est fourni par l'exécutant ; il peut être omis uniquement après confirmation explicite d'une publication sur toutes les interfaces.
 
