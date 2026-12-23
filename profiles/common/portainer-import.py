@@ -80,7 +80,7 @@ def main():
     if not apps:
         fail("Aucune application dans le manifeste.")
     if any(app.get("service") == "kea" for app in apps):
-        print("\\n[AVERTISSEMENT DHCP] Kea peut distribuer des adresses IP sur le réseau local.")
+        print("\n[AVERTISSEMENT DHCP] Kea peut distribuer des adresses IP sur le réseau local.")
         print("Vérifier immédiatement que le DHCP de la box/routeur et tout autre DHCP concurrent sont désactivés.")
         if args.confirm_dhcp_authority:
             print("[OK] Autorité DHCP confirmée par --confirm-dhcp-authority.")
