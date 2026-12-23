@@ -95,9 +95,9 @@ class ImportSimulationTests(unittest.TestCase):
                 {"ID":"engine-123","Name":"target-vm","Swarm":{"LocalNodeState":"inactive"}},
                 []
             ]
-            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \\
-                 patch.object(portainer_import, "request", side_effect=responses), \\
-                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \\
+            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \
+                 patch.object(portainer_import, "request", side_effect=responses), \
+                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \
                  patch("builtins.input", return_value="7"):
                 with self.assertRaises(SystemExit):
                     portainer_import.main()
@@ -120,9 +120,9 @@ class ImportSimulationTests(unittest.TestCase):
                 [{"Id":42,"Name":"test-app","EndpointId":7}],
                 [{"Names":["/app-container"],"State":"running"}]
             ]
-            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \\
-                 patch.object(portainer_import, "request", side_effect=responses), \\
-                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \\
+            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \
+                 patch.object(portainer_import, "request", side_effect=responses), \
+                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \
                  patch("builtins.input", return_value="7"):
                 portainer_import.main()
             self.assertEqual(len(responses), 4)
