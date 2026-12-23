@@ -177,7 +177,8 @@ def add_agent(client: PortainerClient, address: str, name: str, expected_docker_
     if not expected or len(expected) > 255 or any(ord(char) < 32 for char in expected):
         raise AgentError("Le nom d'hôte Docker attendu est obligatoire.")
     probe = probe_result or probe_agent(host, port, timeout)
-    url = f"tcp://{host}:{port}"
+    endpoint_host = f"[{host}]" if ":" in host else host
+    url = f"tcp://{endpoint_host}:{port}"
     endpoints = client.request("GET", "/endpoints")
     if not isinstance(endpoints, list):
         raise AgentError("Réponse Portainer invalide lors de la lecture des environnements.")
