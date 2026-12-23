@@ -195,6 +195,8 @@ fi
 
 if [[ "$SERVICES" == kea ]]; then
   [[ -z "$BIND_ADDRESS" ]] || die "Kea utilise --kea-interface et non --bind ; ne pas fournir --bind avec Kea."
+  [[ "$(uname -m)" == x86_64 ]] || die "L'image officielle ISC Kea 3.2.1 est publiée pour linux/amd64 uniquement."
+
   if [[ -z "$KEA_INTERFACE" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Interface réseau LAN pour Kea (ex. ens18) : " KEA_INTERFACE; fi
   if [[ -z "$KEA_SUBNET" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Sous-réseau IPv4 à desservir (CIDR) : " KEA_SUBNET; fi
   if [[ -z "$KEA_POOL" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Plage DHCP (début-fin) : " KEA_POOL; fi
@@ -310,6 +312,16 @@ case "$SERVICES" in
       [[ ! -f "$DATA_DIR/stacks/$dns/compose.yaml" ]] || die "Le reverse proxy utilise le port 80, déjà réservé par le DNS $dns. Utilisez une autre VM."
     done ;;
 esac
+if [[ "$SERVICES" == kea ]] && command -v pgrep >/dev/null 2>&1; then
+  for daemon in kea-dhcp4 dhcpd; do
+    if pgrep -x "$daemon" >/dev/null 2>&1; then
+      die "Un serveur DHCP local ($daemon) est déjà actif ; arrêter et vérifier ce service avant de continuer."
+    fi
+  done
+  if pgrep -x dnsmasq >/dev/null 2>&1; then
+    log "[ATTENTION] dnsmasq est actif sur l'hôte ; vérifier sa configuration DHCP avant de confirmer l'autorité Kea."
+  fi
+fi
 expected_container="reseau-$SERVICES"
 if ! docker ps --format '{{.Names}}' | grep -Fxq "$expected_container"; then
   for port in "${ports[@]}"; do
