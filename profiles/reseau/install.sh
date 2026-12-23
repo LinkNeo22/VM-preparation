@@ -356,6 +356,14 @@ if [[ "$SERVICES" == unbound ]]; then
     die "root.key doit être un fichier normal possédé par l'UID 1000 du conteneur Unbound."
   else
     grep -Eq '^\.[[:space:]]+IN[[:space:]]+(DS|DNSKEY)[[:space:]]' "$unbound_key" || die "root.key existant ne contient pas d'ancre DNS racine reconnue."
+    current_anchor="$(grep -E '^\.[[:space:]]+IN[[:space:]]+DS[[:space:]]+38696[[:space:]]' "$SCRIPT_DIR/stacks/unbound/root.key" || true)"
+    [[ -n "$current_anchor" ]] || die "Ancre DNSSEC KSK-2024 absente du modèle."
+    if grep -Eq '^\.[[:space:]]+IN[[:space:]]+DS[[:space:]]+38696[[:space:]]' "$unbound_key"; then
+      grep -Fqx "$current_anchor" "$unbound_key" || die "L'ancre KSK-2024 présente dans root.key ne correspond pas à la valeur IANA attendue."
+    else
+      printf '\\n%s\\n' "$current_anchor" >> "$unbound_key"
+      log "Ancre DNSSEC KSK-2024 ajoutée au root.key existant."
+    fi
     key_mode="$(stat -c '%a' "$unbound_key")"
     (( (8#$key_mode & 007) == 0 )) || die "root.key est trop accessible ; retirer les droits aux autres utilisateurs."
     chmod 0640 "$unbound_key"
