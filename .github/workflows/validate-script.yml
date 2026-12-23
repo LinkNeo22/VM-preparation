@@ -52,10 +52,13 @@ jobs:
           python3 -m unittest discover -s profiles/common/tests -v
       - name: Validate profile CLI
         run: |
-          bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
+          bash ./profiles/install-profile.sh --list-profiles | grep -qx "administration"
+bash ./profiles/install-profile.sh --list-profiles | grep -qx "divertissement"
+bash ./profiles/administration/install.sh --help | grep -q -- "--bootstrap-portainer"
+bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.1"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.6.0"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
@@ -68,6 +71,17 @@ jobs:
           if bash ./profiles/divertissement/install.sh --dry-run --services jellyfin,jellyfin; then echo "Duplicate services must be rejected." >&2; exit 1; fi
       - name: Validate Compose templates
         run: |
+          mkdir -p /tmp/test-administration/portainer /tmp/test-administration/uptime-kuma /tmp/test-administration/beszel /tmp/test-administration/beszel_socket
+          cat >/tmp/test-administration/.env <<'EOF'
+          BIND_ADDRESS=127.0.0.1
+          PORTAINER_DATA_DIR=/tmp/test-administration/portainer
+          UPTIME_KUMA_DATA_DIR=/tmp/test-administration/uptime-kuma
+          BESZEL_DATA_DIR=/tmp/test-administration/beszel
+          BESZEL_SOCKET_DIR=/tmp/test-administration/beszel_socket
+          EOF
+          for file in profiles/administration/stacks/*/compose.yaml; do
+            docker compose --env-file /tmp/test-administration/.env -f "$file" config --quiet
+          done
           mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
           export JELLYFIN_MEDIA_DIR=/tmp/test-jellyfin
           export NAVIDROME_MUSIC_DIR=/tmp/test-music
