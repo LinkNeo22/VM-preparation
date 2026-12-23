@@ -66,6 +66,7 @@ def main():
     parser.add_argument("--endpoint-id", type=int, help="Endpoint Docker à utiliser sans sélection interactive")
     parser.add_argument("--api-key-file", help="Fichier local protégé contenant le jeton API")
     parser.add_argument("--yes", action="store_true", help="Confirmer explicitement l’import sans question interactive")
+    parser.add_argument("--confirm-dhcp-authority", action="store_true", help="Confirmer qu’aucun autre serveur DHCPv4 n’est actif sur le segment Kea")
     args = parser.parse_args()
     directory = Path(args.directory).resolve()
     manifest_path = directory / "manifest.json"
@@ -78,6 +79,17 @@ def main():
     apps = manifest["applications"]
     if not apps:
         fail("Aucune application dans le manifeste.")
+    if any(app.get("service") == "kea" for app in apps):
+        print("\\n[AVERTISSEMENT DHCP] Kea peut distribuer des adresses IP sur le réseau local.")
+        print("Vérifier immédiatement que le DHCP de la box/routeur et tout autre DHCP concurrent sont désactivés.")
+        if args.confirm_dhcp_authority:
+            print("[OK] Autorité DHCP confirmée par --confirm-dhcp-authority.")
+        else:
+            if not sys.stdin.isatty():
+                fail("Import Kea non interactif : ajouter --confirm-dhcp-authority après vérification du réseau.")
+            confirmation = input("Saisir OUI pour confirmer qu'aucun autre serveur DHCP n'est actif : ").strip()
+            if confirmation != "OUI":
+                fail("Import Kea annulé : autorité DHCP non confirmée.")
     print("Stacks à importer :")
     for app in apps:
         print(f" - {app['stack_name']} ({app['service']})")
