@@ -112,6 +112,19 @@ for service in "${selected[@]}"; do
   install -d -m 0750 "$DATA_DIR/stacks/$service"
   cp "$SCRIPT_DIR/stacks/$service/compose.yaml" "$DATA_DIR/stacks/$service/compose.yaml"
 done
+OLD_NETBOX_DB_PASSWORD=""
+OLD_NETBOX_REDIS_PASSWORD=""
+OLD_NETBOX_REDIS_CACHE_PASSWORD=""
+OLD_NETBOX_SECRET_KEY=""
+OLD_NETBOX_API_TOKEN_PEPPER=""
+if [[ -f "$DATA_DIR/.env" ]]; then
+  read_old_secret() { awk -F= -v key="$1" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$DATA_DIR/.env"; }
+  OLD_NETBOX_DB_PASSWORD="$(read_old_secret NETBOX_DB_PASSWORD)"
+  OLD_NETBOX_REDIS_PASSWORD="$(read_old_secret NETBOX_REDIS_PASSWORD)"
+  OLD_NETBOX_REDIS_CACHE_PASSWORD="$(read_old_secret NETBOX_REDIS_CACHE_PASSWORD)"
+  OLD_NETBOX_SECRET_KEY="$(read_old_secret NETBOX_SECRET_KEY)"
+  OLD_NETBOX_API_TOKEN_PEPPER="$(read_old_secret NETBOX_API_TOKEN_PEPPER)"
+fi
 umask 077
 cat > "$DATA_DIR/.env" <<EOF
 BIND_ADDRESS=$BIND_ADDRESS
@@ -123,7 +136,14 @@ EOF
 if [[ -n "${seen[netbox]:-}" ]]; then
   netbox_secret() {
     local key="$1" previous
-    previous="$(awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$DATA_DIR/.env" 2>/dev/null || true)"
+    case "$key" in
+      NETBOX_DB_PASSWORD) previous="$OLD_NETBOX_DB_PASSWORD" ;;
+      NETBOX_REDIS_PASSWORD) previous="$OLD_NETBOX_REDIS_PASSWORD" ;;
+      NETBOX_REDIS_CACHE_PASSWORD) previous="$OLD_NETBOX_REDIS_CACHE_PASSWORD" ;;
+      NETBOX_SECRET_KEY) previous="$OLD_NETBOX_SECRET_KEY" ;;
+      NETBOX_API_TOKEN_PEPPER) previous="$OLD_NETBOX_API_TOKEN_PEPPER" ;;
+      *) die "Secret NetBox inconnu : $key" ;;
+    esac
     if [[ "$previous" =~ ^[a-f0-9]{96}$ ]]; then printf '%s\n' "$previous"; else python3 -c 'import secrets; print(secrets.token_hex(48))'; fi
   }
   {
