@@ -60,7 +60,7 @@ try:
     sock.sendto(packet, (server, port))
     response, _ = sock.recvfrom(4096)
 except OSError as exc:
-    raise SystemExit(f"DNS UDP/53 sans réponse : {exc}")
+    raise SystemExit(f"DNS UDP/{port} sans réponse : {exc}")
 finally:
     sock.close()
 if len(response) < 12:
@@ -73,7 +73,7 @@ if rcode:
     raise SystemExit(f"Le serveur DNS répond avec le code RCODE={rcode}.")
 if questions != 1:
     raise SystemExit("La réponse DNS ne contient pas la question attendue.")
-print(f"[OK] Réponse DNS UDP/53 reçue de {server} (réponses: {answers}).")
+print(f"[OK] Réponse DNS UDP/{port} reçue de {server} (réponses: {answers}).")
 PY
 }
 
@@ -88,13 +88,15 @@ check_once() {
     echo "[ATTENTE] Le service DNS ne répond pas encore."
     return 1
   fi
-  for port in "${admin_ports[@]}"; do
-    code="$(curl --silent --output /dev/null --max-time 4 --write-out '%{http_code}' "http://$host:$port/" || true)"
-    if [[ "$code" =~ ^[23][0-9][0-9]$ ]]; then
-      echo "[OK] Interface d'administration HTTP sur $host:$port (HTTP $code)."
-      admin_ok=1
-    fi
-  done
+  if [[ "$SERVICES" != unbound ]]; then
+    for port in "${admin_ports[@]}"; do
+      code="$(curl --silent --output /dev/null --max-time 4 --write-out '%{http_code}' "http://$host:$port/" || true)"
+      if [[ "$code" =~ ^[23][0-9][0-9]$ ]]; then
+        echo "[OK] Interface d'administration HTTP sur $host:$port (HTTP $code)."
+        admin_ok=1
+      fi
+    done
+  fi
   if [[ "$SERVICES" == unbound ]]; then
     admin_ok=1
     echo "[INFO] Unbound ne fournit pas d’interface Web ; administration par fichier de configuration."
