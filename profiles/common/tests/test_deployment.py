@@ -91,14 +91,14 @@ class DeploymentTests(unittest.TestCase):
             stack.mkdir(parents=True)
             config.mkdir(parents=True)
             (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
-            (config / "unbound.conf").write_text("server:\\n  port: 53\\n")
+            (config / "unbound.conf").write_text("server:\n  port: 53\n")
             (config / "root.key").write_text("")
             compose = (
-                "services:\\n  unbound:\\n    image: 11notes/unbound:1.26.2\\n"
-                "    container_name: reseau-unbound\\n    volumes:\\n"
-                "      - ${DATA_DIR:?required}/unbound/conf/unbound.conf:/unbound/etc/unbound.conf:ro\\n"
-                "      - ${DATA_DIR:?required}/unbound/conf/root.key:/unbound/etc/root.key\\n"
-                "    ports:\\n      - \"${BIND_ADDRESS:+${BIND_ADDRESS}:}5335:53/udp\"\\n"
+                "services:\n  unbound:\n    image: 11notes/unbound:1.26.2\n"
+                "    container_name: reseau-unbound\n    volumes:\n"
+                "      - ${DATA_DIR:?required}/unbound/conf/unbound.conf:/unbound/etc/unbound.conf:ro\n"
+                "      - ${DATA_DIR:?required}/unbound/conf/root.key:/unbound/etc/root.key\n"
+                "    ports:\n      - \"${BIND_ADDRESS:+${BIND_ADDRESS}:}5335:53/udp\"\n"
             )
             (stack / "compose.yaml").write_text(compose)
             Args = type("Args", (), {
