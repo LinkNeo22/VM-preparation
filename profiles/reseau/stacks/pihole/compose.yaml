@@ -1,12 +1,12 @@
 name: reseau-pihole
 services:
   pihole:
-    image: pihole/pihole:2025.11.1
+    image: pihole/pihole:2026.12.0
     container_name: reseau-pihole
     hostname: reseau-pihole
     restart: unless-stopped
     environment:
-      TZ: Europe/Paris
+      TZ: ${TZ:-Etc/UTC}
       FTLCONF_webserver_api_password: ${PIHOLE_WEBPASSWORD:?Pi-hole password is required}
       FTLCONF_dns_listeningMode: all
     volumes:
