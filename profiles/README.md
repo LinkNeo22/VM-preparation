@@ -4,7 +4,8 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 
 ## Profils disponibles
 
-- [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
+- [Administration](administration/README.md) : Portainer CE Server, Uptime Kuma, Beszel Hub et Dozzle. Portainer Server est initialisé localement ; les services facultatifs sont importés dans Portainer comme stacks indépendantes.
+- [Divertissement](divertissement/README.md) : Jellyfin, Navidrome, Audiobookshelf, Kavita, Immich et RomM, chacun dans une stack Portainer indépendante.
 
 ## Organisation
 
@@ -18,26 +19,28 @@ profiles/
 │   ├── portainer-import.py
 │   ├── portainer_api.py
 │   └── tests/
-│       ├── test_deployment.py
-│       └── test_importer.py
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
+├── administration/
+│   ├── install.sh
+│   ├── configure.sh
+│   ├── check.sh
+│   ├── README.md
+│   └── stacks/
+│       ├── portainer/compose.yaml
+│       ├── uptime-kuma/compose.yaml
+│       ├── beszel-hub/compose.yaml
+│       └── dozzle/compose.yaml
 └── divertissement/
     ├── install.sh
     ├── configure.sh
     ├── check.sh
-    ├── .env.example
     ├── README.md
     └── stacks/
-        ├── jellyfin/compose.yaml
-        ├── navidrome/compose.yaml
-        ├── audiobookshelf/compose.yaml
-        ├── kavita/compose.yaml
-        └── immich/compose.yaml
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. L'infrastructure Portainer (Server central et rattachement des Agents) reste hors périmètre applicatif ; aucun profil dédié n'est encore présent dans le dépôt. Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil spécialisé exécute Standards avant ses opérations spécifiques. Administration fournit le plan de contrôle Portainer et des outils de supervision ; Divertissement fournit les applications multimédias. Les profils réutilisent le moteur commun pour préparer et importer les stacks, avec une stack indépendante par application. Le mode normal prépare localement les Compose ; le démarrage initial de Portainer Server est une exception explicite de bootstrap.
 
 ## Lancer un profil
 
@@ -47,7 +50,13 @@ Lister les profils :
 bash profiles/install-profile.sh --list-profiles
 ~~~
 
-Lancer le profil Divertissement et transmettre ses paramètres :
+Lancer Administration :
+
+~~~bash
+sudo bash profiles/install-profile.sh --profile administration
+~~~
+
+Lancer Divertissement :
 
 ~~~bash
 sudo bash profiles/install-profile.sh --profile divertissement
