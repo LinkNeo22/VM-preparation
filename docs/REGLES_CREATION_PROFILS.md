@@ -387,6 +387,93 @@ La documentation doit être mise à jour dans le même changement que les script
 lorsqu'un service, une dépendance, un port, un prérequis ou un comportement
 évolue.
 
+12.1. SYNCHRONISATION OBLIGATOIRE DE LA DOCUMENTATION
+--------------------------------------------------------
+Toute modification du projet qui change, ajoute, retire ou corrige un
+comportement doit entraîner la vérification et, si nécessaire, la mise à
+jour de toutes les documentations concernées dans le même changement de
+code. Cette règle s'applique à tous les profils, au socle Standards, au
+moteur commun, aux scripts, aux services, aux fichiers Compose, aux
+configurations, aux outils d'inventaire et aux mécanismes de déploiement.
+
+La documentation fait partie intégrante de la modification : une évolution
+ne peut pas être considérée comme terminée si les textes concernés sont
+devenus inexacts, contradictoires ou incomplets.
+
+12.1.1. Documents à examiner
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Selon la portée du changement, examiner systématiquement :
+- le README.md du dépôt (présentation, installation et parcours général) ;
+- les documents de référence dans `docs/` (règles, architecture, profils,
+  déploiement, inventaire et procédures) ;
+- `profiles/README.md` et le README du profil concerné ;
+- les README des composants communs et des sous-systèmes concernés ;
+- les exemples de commandes, fichiers de configuration, modèles .env,
+  Compose et procédures de dépannage ;
+- les documentations des autres profils qui dépendent du composant modifié
+  ou dont le fonctionnement peut être affecté.
+
+Il ne suffit pas de modifier uniquement le README du profil directement
+concerné si le changement affecte aussi le socle, le moteur commun, les
+autres profils ou le fonctionnement global du projet.
+
+12.1.2. Exactitude et cohérence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Décrire le comportement réellement implémenté et vérifié, pas le
+  comportement souhaité, envisagé ou prévu dans une évolution future.
+- Distinguer explicitement les fonctionnalités disponibles, facultatives,
+  expérimentales, limitées, non testées et prévues pour plus tard.
+- Ne pas présenter une intégration, une automatisation, une découverte,
+  une vérification ou une compatibilité comme opérationnelle si le code ne
+  la réalise pas réellement.
+- Synchroniser les options CLI, paramètres, variables d'environnement,
+  valeurs par défaut, noms de services, ports, protocoles, chemins,
+  permissions, dépendances, prérequis, sorties et codes de retour avec
+  l'implémentation.
+- Vérifier que les exemples de commandes et de configuration sont valides
+  et correspondent aux options réellement acceptées.
+- Mettre à jour les liens, renvois, arborescences, tableaux récapitulatifs
+  et listes de services lorsqu'un fichier, un profil ou un service évolue.
+- Supprimer ou corriger les informations obsolètes et les contradictions ;
+  ne pas simplement ajouter une nouvelle explication à côté d'une ancienne.
+- Lorsque le comportement est volontairement limité ou manuel, expliquer
+  précisément ce que le script fait, ce qu'il ne fait pas et les étapes
+  restant à la charge de l'administrateur.
+
+12.1.3. Vérification avant validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Avant de terminer une modification :
+1. Identifier les fichiers et comportements modifiés.
+2. Rechercher toutes les documentations qui mentionnent ces composants,
+   options, services, ports, chemins ou procédures.
+3. Comparer les descriptions au code, aux tests et aux fichiers Compose
+   réellement concernés.
+4. Mettre à jour les documents concernés dans la même branche et le même
+   changement que l'implémentation.
+5. Vérifier les exemples de commandes et de configuration lorsque cela
+   est possible.
+6. Contrôler les liens internes, ancres, chemins de fichiers et renvois.
+7. Relire les documents liés pour détecter les contradictions introduites
+   par la modification.
+8. Signaler explicitement les vérifications impossibles et les points qui
+   restent à confirmer.
+
+Une modification documentaire seule est également soumise à cette règle :
+elle doit être confrontée à l'implémentation avant d'être validée.
+
+12.1.4. Critère de validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Une modification ne doit pas être déclarée terminée ou prête à fusionner
+si une documentation affectée décrit encore l'ancien comportement, affirme
+une fonctionnalité inexistante ou contredit le code. Si aucune mise à jour
+n'est nécessaire, cette absence de changement documentaire doit être
+justifiée dans le compte rendu de la modification.
+
+La pull request ou le compte rendu doit préciser les documentations
+examinées et mises à jour, ainsi que les contrôles effectués. La mise à jour
+de la documentation et celle du code doivent être livrées ensemble, sauf
+contrainte technique explicitement expliquée.
+
 13. VÉRIFICATIONS AVANT VALIDATION
 ---------------------------------
 Avant de considérer un profil comme terminé :
@@ -414,8 +501,9 @@ Pour chaque nouveau profil :
 5. Créer les scripts nécessaires et le README.md obligatoire.
 6. Intégrer le profil au mécanisme de sélection du projet.
 7. Ajouter le profil à la liste générale dans `docs/PROFILS_HOMELAB.txt`.
-8. Tester les scripts et mettre à jour la documentation.
-9. Présenter les limites et les actions qui nécessitent une intervention
+8. Mettre à jour dans le même changement toutes les documentations affectées, puis vérifier leur exactitude par rapport au code, aux tests et aux fichiers Compose.
+9. Contrôler les liens internes, exemples, commandes et renvois des documents concernés.
+10. Présenter les limites et les actions qui nécessitent une intervention
    manuelle.
 
 Toute modification ultérieure doit préserver ces règles et mettre à jour
