@@ -1,6 +1,6 @@
 # Profil Divertissement
 
-Version 2.5.0 — profil multimédia Debian 12/13. Il prépare les données et déploie dans Portainer, via son API officielle, une stack Compose indépendante pour chaque service explicitement sélectionné. Chaque application reste visible, modifiable et redéployable depuis l'interface Web Portainer.
+Version 2.5.0 — profil multimédia Debian 12/13. Par défaut, il prépare localement une stack Compose indépendante pour chaque service sélectionné, sans Portainer et sans démarrer les applications. Il peut aussi importer les stacks dans Portainer avec le moteur commun du dépôt, en mode différé ou en mode direct explicite. Chaque application importée reste visible et modifiable depuis l'interface Web Portainer.
 
 Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita et Immich sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
 
@@ -21,14 +21,13 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 - Debian 12 (Bookworm) ou Debian 13 (Trixie), architecture amd64 ou arm64 pour les cinq services. Immich recommande au moins 6 Gio de RAM et 2 cœurs CPU (8 Gio et 4 cœurs conseillés).
 - Le socle profiles/standards/ est obligatoire et lancé automatiquement avant le profil spécialisé si son marqueur est absent. Le script demande confirmation en mode interactif. En mode non interactif, ajouter --confirm-standards pour autoriser la mise à niveau Debian, l'installation des outils communs, l'activation des mises à jour automatiques et l'installation de Docker depuis les dépôts Debian si Docker est absent. Si Docker est déjà présent, il n'est pas réinstallé ni remplacé.
 - Docker Engine installé et daemon actif sur la VM cible.
-- Portainer Server opérationnel et joignable en HTTPS. Il peut être sur une autre VM.
-- Environnement Docker Portainer (Local, Agent ou Edge Agent Docker) correspondant à la VM sur laquelle le script est lancé. Le script compare le nom de l'hôte Docker au nom de la VM locale et refuse un mauvais endpoint.
-- Un jeton API Portainer créé depuis le compte qui possède les droits nécessaires sur l'environnement et les stacks.
-- curl, iproute2, python3, sha256sum, jq (installé automatiquement depuis APT s'il manque).
+- Portainer Server, un endpoint Docker en ligne et un jeton API sont nécessaires uniquement pour l'import différé ou le mode `direct`. Le mode `prepare` ne contacte jamais Portainer.
+- Pour l'import, l'endpoint doit correspondre exactement à la VM cible ; le moteur commun compare le nom de l'hôte et l'identifiant Docker Engine.
+- curl, iproute2, python3, sha256sum, `ss` et Docker Compose V2. Aucun client API Portainer propre au profil n'est utilisé.
 - IPv4 LAN de la VM : recommandée pour limiter la publication des ports à cette interface. Si elle est omise, le script exige une confirmation explicite avant d'exposer les ports sur toutes les interfaces.
 - Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
-Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne fait jamais partie de la gestion de l'infrastructure Portainer : il n'installe, ne met à jour, ne supprime et ne reconfigure ni Portainer Server ni Portainer Agent. Cette responsabilité appartient au profil spécialisé « Portainer » (serveur central et rattachement des Agents). Divertissement vérifie uniquement que l'URL du serveur central et l'endpoint correspondant à cette VM sont accessibles, puis déploie ses stacks via l'API officielle. Si le serveur ou l'endpoint est absent/injoignable, le déploiement s'arrête avec un diagnostic ; il ne tente aucune installation de secours.
+Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne gère jamais le cycle de vie de Portainer Server ou des Agents. Le dépôt ne contient pas encore de profil d'infrastructure Portainer dédié : cette brique reste un prérequis externe et un point de conformité à terminer au niveau du projet. En mode `prepare`, Portainer peut être totalement absent. En mode `direct` ou lors de l'import différé, le serveur central et l'endpoint doivent déjà être opérationnels ; aucune installation de secours n'est tentée.
 
 ## 3. Dépendance au profil Portainer
 
@@ -69,91 +68,92 @@ Les dossiers sont montés en lecture seule : le premier conserve le chemin histo
 
 La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Son dossier parent doit déjà exister ; le profil ne crée que DATA_DIR et ses sous-dossiers applicatifs après confirmation. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Les options de bibliothèques peuvent être répétées pour monter plusieurs dossiers indépendants dans un même service. Les chemins sont enregistrés et les Compose locaux sont générés avec les montages correspondants. Avant leur enregistrement définitif, chaque fichier Compose généré est validé avec Docker Compose et le fichier `.env` correspondant ; une configuration invalide bloque la suite du déploiement. Si tu ajoutes ou modifies des chemins sur une installation existante, utiliser --force-config pour sauvegarder puis remplacer les Compose locaux générés ; les modifications distantes faites manuellement dans Portainer restent protégées par --force-update. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (UID:GID de l'utilisateur qui lance sudo, sinon 1000:1000), dont les droits sont vérifiés avant le déploiement.
 
-## 6. Installation et déploiement automatique
+## 6. Préparation et modes d'utilisation
 
-Depuis la racine du dépôt :
+Le mode par défaut est `prepare`, même si des paramètres Portainer sont déjà enregistrés. Il exécute Standards si nécessaire, vérifie les chemins et les permissions, génère les Compose et les variables, puis crée un manifeste versionné sous `DATA_DIR/deployments/`. Il ne contacte pas Portainer et ne démarre aucun conteneur applicatif.
 
-L'installateur demande la racine des configurations et données persistantes, les chemins de stockage des services sélectionnés, puis l'adresse HTTPS de Portainer et l'identifiant de l'endpoint. Il demande ensuite l'IPv4 locale à utiliser pour publier les services. Si ce champ est laissé vide, il affiche un avertissement et demande une confirmation explicite avant de publier sur toutes les interfaces.
+Exemple de préparation sur la VM cible :
 
 ~~~bash
 cd profiles/divertissement
-sudo bash install.sh --data-dir "/chemin/que-tu-choisis" --services jellyfin,navidrome,audiobookshelf,kavita,immich
+sudo bash install.sh --services jellyfin,navidrome \
+  --data-dir "<racine persistante choisie>" \
+  --jellyfin-media-dir "<dossier films et séries>" \
+  --navidrome-music-dir "<dossier musical>"
 ~~~
 
-Le script demande le jeton API de manière masquée s'il n'est pas déjà présent. Il ne détecte, ne devine et ne préremplit aucune adresse réseau. Pour limiter l'écoute à une interface précise, saisir l'adresse IPv4 de cette VM à la demande ou la fournir avec `--bind`. Si le champ est vide, la publication sur toutes les interfaces n'est activée qu'après confirmation explicite ; en mode non interactif, utiliser --allow-all-interfaces pour donner cet accord.
+Pour sélectionner plusieurs dossiers dans une bibliothèque, répéter l'option correspondante. Immich demande son dossier d'import et son dossier PostgreSQL local ; ses bibliothèques externes sont facultatives.
 
-Pour monter plusieurs dossiers distincts dans un même service, répéter l'option correspondante. Exemple avec deux bibliothèques Jellyfin :
+Après préparation, le script affiche le dossier de déploiement et exécute automatiquement `verify-target.py` sur la VM cible. Pour exporter une archive expurgée :
 
 ~~~bash
-sudo bash install.sh --data-dir "<racine persistante choisie>" \
+sudo python3 profiles/common/deployment.py export \
+  --directory "<dossier de déploiement affiché>" \
+  --output "<archive de transfert>.zip"
+~~~
+
+Transférer l'archive vers la machine d'administration, la décompresser dans un dossier de travail, puis lancer :
+
+~~~bash
+python3 profiles/common/portainer-import.py --directory "<dossier décompressé>"
+~~~
+
+L'importateur demande l'URL HTTPS, le jeton API de manière masquée et l'endpoint. Il vérifie la preuve locale, l'identité Docker de l'endpoint, les empreintes des fichiers, les chemins de stockage et les conflits de stacks. Les secrets expurgés sont redemandés de manière masquée. L'importateur refuse toute stack déjà existante qui ne correspond pas à son historique d'import ; il ne met jamais à jour ni ne supprime une stack existante.
+
+### Mode direct facultatif
+
+Pour préparer et importer immédiatement depuis la VM cible, utiliser explicitement `--mode direct` ou `--direct` :
+
+~~~bash
+sudo bash install.sh --direct \
+  --data-dir "<racine persistante choisie>" \
   --services jellyfin \
-  --jellyfin-media-dir "<dossier films>" \
-  --jellyfin-media-dir "<dossier séries>" \
-  --bind "<IPv4 LAN de la VM>" \
-  --portainer-url "<URL HTTPS Portainer>" --endpoint-id "<ID>"
+  --jellyfin-media-dir "<dossier multimédia>" \
+  --portainer-url "<URL HTTPS Portainer>" \
+  --endpoint-id "<ID de l'endpoint>" \
+  --api-key-file "<fichier local protégé du jeton>"
 ~~~
 
-Pour Immich, ajouter éventuellement une ou plusieurs bibliothèques existantes avec `--immich-external-library-dir`. Ces dossiers sont montés en lecture seule et ajoutés ensuite depuis l'interface Immich.
+Sans `--api-key-file`, le jeton est demandé de manière masquée. En mode non interactif, ajouter `--confirm-import` pour confirmer explicitement la création des stacks. Le mode direct utilise exactement le même moteur commun et les mêmes contrôles que l'import différé ; il n'existe pas de client API parallèle dans le profil.
 
-Pour un jeton conservé dans un fichier sécurisé :
-
-~~~bash
-sudo bash install.sh --endpoint-id ID --api-key-file /chemin/vers/le-fichier-de-cle
-~~~
-
-Options disponibles :
+### Options principales
 
 | Option | Rôle |
 |---|---|
-| --services LIST | Choisir un ou plusieurs services (Jellyfin seul par défaut) |
-| --jellyfin-media-dir PATH | Dossier médias de Jellyfin (option répétable pour plusieurs dossiers) |
-| --navidrome-music-dir PATH | Dossier musical de Navidrome (option répétable) |
-| --audiobookshelf-library-dir PATH | Dossier livres audio et podcasts (option répétable) |
-| --kavita-library-dir PATH | Dossier mangas, BD et livres numériques (option répétable) |
-| --immich-upload-dir PATH | Dossier photos/vidéos importées par Immich (écriture requise) |
-| --immich-db-dir PATH | Dossier local existant pour PostgreSQL Immich (pas de NFS/SMB) |
-| --immich-external-library-dir PATH | Dossier de photos/vidéos existantes à lire par Immich (facultatif, option répétable) |
-| --data-dir PATH | Racine des configurations et données persistantes (obligatoire, à choisir) |
-| --confirm-create-data-dirs | Confirmer la création des répertoires applicatifs manquants en mode non interactif |
-| --confirm-standards | Autoriser l'exécution non interactive du socle Standards si nécessaire |
-| --allow-all-interfaces | Confirmer la publication sur toutes les interfaces si --bind est omis |
-| --bind IPv4 | Adresse LAN de cette VM ; sans cette option, une confirmation explicite est requise pour toutes les interfaces |
-| --portainer-url URL | URL HTTPS de Portainer Server |
-| --endpoint-id ID | Environnement Docker Portainer cible |
-| --api-key-file FILE | Fichier contenant le jeton API |
-| --ca-cert FILE | Certificat CA pour une PKI privée |
-| --puid UID, --pgid GID | Identité numérique des dossiers persistants |
-| --tz ZONE | Fuseau horaire |
-| --force-config | Remplacer des fichiers locaux après sauvegarde |
-| --force-update | Remplacer explicitement une stack Portainer divergente |
-| --dry-run | Simuler sans connexion API ni modification |
-| --check | Vérifier les stacks existantes |
-| --non-interactive | Interdire les questions interactives |
+| `--mode prepare` | Préparer localement (mode par défaut), sans Portainer |
+| `--mode direct` | Préparer puis importer immédiatement dans Portainer |
+| `--services LIST` | Choisir les services (Jellyfin seul par défaut) |
+| `--data-dir PATH` | Racine des configurations et données persistantes, à choisir |
+| `--jellyfin-media-dir PATH` | Bibliothèque Jellyfin (option répétable) |
+| `--navidrome-music-dir PATH` | Bibliothèque Navidrome (option répétable) |
+| `--audiobookshelf-library-dir PATH` | Bibliothèque Audiobookshelf (option répétable) |
+| `--kavita-library-dir PATH` | Bibliothèque Kavita (option répétable) |
+| `--immich-upload-dir PATH` | Dossier d'import Immich, en écriture |
+| `--immich-db-dir PATH` | Dossier local existant pour PostgreSQL Immich |
+| `--immich-external-library-dir PATH` | Bibliothèque externe Immich (facultative, répétable) |
+| `--bind IPv4` | IPv4 LAN de la VM ; si absente, une confirmation est requise avant publication sur toutes les interfaces |
+| `--allow-all-interfaces` | Confirmer explicitement la publication sur toutes les interfaces |
+| `--portainer-url URL` | URL HTTPS du serveur, uniquement pour le mode direct |
+| `--endpoint-id ID` | Endpoint Docker, uniquement pour le mode direct |
+| `--api-key-file FILE` | Fichier local protégé du jeton API, mode direct |
+| `--ca-cert FILE` | CA privée, sans désactiver la validation TLS |
+| `--confirm-standards` | Autoriser Standards en mode non interactif |
+| `--confirm-create-data-dirs` | Confirmer la création des dossiers persistants manquants |
+| `--confirm-import` | Confirmer l'import en mode direct non interactif |
+| `--force-config` | Remplacer les fichiers locaux après sauvegarde |
+| `--dry-run` | Simuler les paramètres sans modifier la VM |
+| `--check` | Vérifier les conteneurs locaux déjà importés |
+| `--non-interactive` | Interdire les questions interactives |
 
-Le script vérifie Debian, Docker, le daemon, l'adresse IP uniquement si elle est fournie, les bibliothèques, la disponibilité de Portainer et l'endpoint avant de déployer. Une stack est créée pour chaque service sélectionné via POST /api/stacks/create/standalone/string. Il ne demande pas de copier/coller le Compose dans l'interface Web.
+## 7. Stacks Portainer, édition et reprise
 
-## 7. Déploiement Portainer, édition et idempotence
+Chaque application est préparée comme une stack Compose autonome, avec un nom stable `divertissement-<service>`. Le moteur commun enregistre le Compose dans Portainer via l'API officielle : les stacks sont donc visibles dans l'interface et leur Compose ainsi que leurs variables peuvent être consultés et modifiés depuis Portainer.
 
-Chaque application est une stack Compose autonome, avec un nom stable et un contenu Compose enregistré dans Portainer. Les stacks restent visibles dans Stacks et leur Compose et leurs variables peuvent être consultés et modifiés depuis Portainer.
+L'importateur différé refuse les collisions de noms. Il ne remplace jamais une stack préexistante et ne supprime aucun volume ni aucune donnée. Si un import est interrompu après la création de certaines stacks, son fichier `import-history.json` permet de reconnaître les stacks créées par ce même import et de reprendre sans créer de doublons. Une stack existante sans correspondance exacte avec cet historique reste un conflit à résoudre manuellement.
 
-À chaque réexécution :
-- une stack absente est créée ;
-- une stack déjà identique (Compose et variables) est laissée intacte ;
-- une stack modifiée par le script depuis son dernier déploiement est mise à jour ;
-- si le Compose ou les variables ont été modifiés manuellement dans Portainer, le script détecte l'écart et refuse de les écraser ;
-- une stack existante sans état de suivi local (par exemple une ancienne installation) est également protégée.
+Les changements ultérieurs peuvent être effectués dans Portainer. Pour préserver ces modifications, ne pas relancer un import qui rencontrerait les mêmes noms de stacks : l'importateur refusera volontairement le conflit. Les évolutions de Compose doivent être examinées et appliquées depuis Portainer, ou faire l'objet d'une procédure de remplacement explicitement planifiée et sauvegardée.
 
-Pour ajouter Immich à une installation 2.1.x à 2.4.x existante, renseigner ses deux chemins et lancer au minimum avec `--services immich --force-config` : cette option sauvegarde puis met à jour les fichiers locaux sans toucher aux quatre stacks déjà présentes. Pour une migration depuis une version 1.x ou 2.0.x, sauvegarder d'abord les données et le Compose actuel, puis renseigner les nouveaux chemins de stockage propres à chaque service. Les fichiers locaux et les stacks déjà existantes ne sont pas remplacés implicitement : lancer la migration avec --force-config et --force-update. Ces deux options sont indépendantes. Le profil sauvegarde les anciennes configurations locales et les définitions de stacks distantes avant leur remplacement forcé.
-
-Pour forcer volontairement le remplacement d'une stack divergente, après avoir examiné les changements et effectué une sauvegarde :
-
-~~~bash
-sudo bash install.sh --force-config --force-update
-~~~
-
-Avant ce remplacement forcé, le Compose distant et les variables sont sauvegardés dans $DATA_DIR/backups/portainer/ avec des permissions restrictives. Prune reste désactivé et aucune suppression de volume n'est demandée.
-
-L'état de suivi (identifiants de stack et empreintes SHA-256, sans secrets) est stocké dans /etc/vm-preparation/profiles/divertissement/deployments.json.
+Les secrets restent dans les fichiers locaux protégés de la VM cible. Ils sont remplacés par des marqueurs dans l'archive de transfert et redemandés au moment de l'import. Le jeton Portainer n'est jamais inclus dans le dossier de déploiement, le manifeste ou l'archive.
 
 ## 8. Stockage, permissions et réseau
 
@@ -170,7 +170,10 @@ DATA_DIR/
 ├── kavita/
 ├── immich/cache/
 ├── stacks/<service>/compose.yaml
-└── backups/portainer/
+└── deployments/<profil>-<VM>-<horodatage>/
+    ├── manifest.json
+    ├── target-verification.json
+    └── <service>/{compose.yaml,stack.env,stack.env.example}
 ~~~
 
 Les dossiers de configuration manquants sont créés uniquement après confirmation et appartiennent à PUID:PGID (UID:GID de l'utilisateur qui lance sudo (sinon 1000:1000)). Les dossiers existants ne sont ni déplacés, ni supprimés, ni réattribués à un autre propriétaire. Le profil ne fait aucun chown -R. Les bibliothèques sont montées en lecture seule. Le script teste les droits réels de PUID:PGID pour les bibliothèques et les données applicatives, de PUID:PGID pour le stockage d'import Immich, et de 999:999 pour la base PostgreSQL Immich.
@@ -187,7 +190,7 @@ Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette in
 
 ## 9. Vérification
 
-Après le déploiement, l'installateur attend jusqu'à 180 secondes que les stacks existent dans Portainer, que les conteneurs soient en état running et que les interfaces répondent en HTTP 2xx/3xx depuis la VM. Pour Immich, le contrôle vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). La sélection des services est conservée dans la configuration : `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière installation.
+En mode direct, l'importateur attend que les conteneurs de chaque stack soient en état `running`. Après un import différé, exécuter `check.sh` sur la VM cible : ce script contrôle localement les conteneurs Docker et l'accès HTTP, sans appeler l'API Portainer. Pour Immich, il vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). La sélection des services est conservée dans la configuration ; `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière préparation.
 
 ~~~bash
 sudo bash check.sh
@@ -228,10 +231,10 @@ Jellyfin 12.x nécessite une base issue d'une version 10.10.7+ ou 10.11.x ; effe
 
 ## 12. Dépannage
 
-- HTTP 401/403 : jeton invalide, expiré ou droits insuffisants sur l'environnement/les stacks.
-- Erreur TLS : installer la CA appropriée et relancer avec --ca-cert. Ne pas désactiver la validation TLS.
+- HTTP 401/403 lors de l'import : jeton invalide ou droits insuffisants sur l'environnement et la création de stacks.
+- Erreur TLS : installer la CA appropriée et relancer avec `--ca-cert`. Ne pas désactiver la validation TLS.
 - Endpoint non disponible : vérifier son statut dans Portainer, l'Agent et la connectivité entre Server et VM.
-- Mauvais hôte Docker : vérifier l'endpoint ID ; le script refuse de déployer sur une autre VM.
+- Mauvais hôte Docker : vérifier l'endpoint ID ; le moteur commun refuse un endpoint qui ne correspond pas à la VM préparée.
 - Dossier média absent : vérifier le montage NFS/stockage puis fournir le chemin absolu du dossier existant.
 - Port occupé : identifier le service qui utilise le port avant de changer le port ou d'arrêter un service.
 - Stack divergente : comparer le Compose dans Portainer ; ne pas utiliser --force-update avant d'avoir sauvegardé les modifications.
@@ -244,34 +247,11 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 14. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- La gestion du cycle de vie Portainer Server/Agent est volontairement hors périmètre : elle sera assurée par le profil dédié Portainer. Cette séparation est intentionnelle et ne constitue pas une fonctionnalité manquante de Divertissement.
+- La gestion du cycle de vie Portainer Server/Agent est hors périmètre. Aucun profil Portainer dédié n'est encore présent dans le dépôt ; cette brique doit être créée pour satisfaire entièrement la règle d'infrastructure Portainer du projet.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
 
-## 15. Préparation sans Portainer et importation différée
+## 15. Références du déploiement commun
 
-Le mode par défaut est `prepare` lorsqu'aucune URL et aucun endpoint Portainer ne sont configurés. Il exécute Standards, vérifie Docker/Compose, génère les Compose sélectionnés, leurs fichiers `stack.env` et un manifeste versionné sous `DATA_DIR/deployments/`, puis s'arrête sans créer de conteneur applicatif.
-
-Exemple :
-
-```bash
-sudo bash install.sh --mode prepare \
-  --services jellyfin,navidrome,audiobookshelf,kavita,immich \
-  --data-dir /srv/appdata \
-  --jellyfin-media-dir /srv/media/films \
-  --navidrome-music-dir /srv/media/musique \
-  --audiobookshelf-library-dir /srv/media/livres-audio \
-  --kavita-library-dir /srv/media/livres \
-  --immich-upload-dir /srv/photos/immich \
-  --immich-db-dir /srv/ssd/immich-postgres
-```
-
-Après la préparation, exécuter `python3 profiles/common/verify-target.py --directory DOSSIER` depuis la racine du dépôt, sur la VM cible. Exporter ensuite le dossier avec `python3 profiles/common/deployment.py export --directory DOSSIER --output deployment.zip`. L'archive remplace les secrets par des marqueurs et ne contient aucun jeton Portainer.
-
-Sur la machine d'administration, décompresser l'archive et lancer `python3 profiles/common/portainer-import.py --directory DOSSIER`. L'importateur demande l'URL HTTPS, le jeton API de manière masquée, puis l'endpoint. Il vérifie l'identifiant du moteur Docker, le nom de VM et la preuve de vérification locale. Les secrets expurgés sont redemandés de manière masquée.
-
-Pour conserver le comportement de déploiement immédiat, utiliser explicitement `--mode direct` (ou `--direct`). Les stacks existantes restent protégées par le mécanisme historique du mode direct ; l'importateur différé refuse toute collision et ne met jamais à jour une stack existante.
-
-Voir [la documentation du mécanisme commun](../common/README.md) et [le guide complet](../../docs/PORTAINER_IMPORT_DIFFERE.md).
-
+Le contrat technique, le format du manifeste, les contrôles de cible et les procédures d'export/import sont décrits dans [profiles/common/README.md](../common/README.md) et [docs/PORTAINER_IMPORT_DIFFERE.md](../../docs/PORTAINER_IMPORT_DIFFERE.md). Les profils applicatifs doivent utiliser exclusivement ces outils communs.
