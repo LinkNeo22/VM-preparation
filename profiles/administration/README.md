@@ -11,13 +11,13 @@ Il regroupe les fonctions d'administration déjà nécessaires au projet (Docker
 | Service | Rôle | Statut |
 |---|---|---|
 | Portainer CE Server | Interface centrale de gestion des environnements Docker et des stacks | Principal, démarrage local explicite |
-| Portainer Agent | Agent installé sur les VM distantes à administrer | À installer sur chaque VM distante, pas sur le serveur central |
+| Portainer Agent | Agent installé sur les VM distantes à administrer | Installation explicite sur chaque VM distante via `agent/install.sh` |
 | Uptime Kuma | Surveillance de disponibilité HTTP/TCP et alertes | Facultatif |
 | Beszel Hub | Supervision légère des ressources des VM via des agents Beszel | Facultatif |
 | Dozzle | Consultation des journaux Docker accessibles au moteur local | Facultatif, accès local uniquement |
 | NetBox Community | Inventaire DCIM/IPAM : sites, équipements, hyperviseurs, VM, racks, interfaces, adresses et liens | Facultatif, stack autonome avec PostgreSQL et Valkey |
 
-Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, ajouter leurs Agents comme environnements dans Portainer. Ne pas exposer le port Agent à Internet ; limiter son accès au réseau d'administration. L'Agent n'est pas lancé automatiquement depuis cette VM car il doit s'exécuter sur chaque hôte distant.
+Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, installer un Agent sur chaque hôte puis l'ajouter comme environnement dans Portainer. L'Agent n'est jamais lancé sur la VM centrale par défaut. Ne pas exposer le port Agent à Internet ; limiter son accès à la VM Administration et au réseau d'administration.
 
 Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services de supervision ne sont pas nécessaires au fonctionnement de Portainer.
 
@@ -62,6 +62,39 @@ Cette commande démarre uniquement Portainer Server via Docker Compose local. El
 
 Ensuite, préparer/importer les stacks facultatives via l'outil commun, en ciblant l'endpoint local de Portainer. Ne jamais importer une stack Portainer dans Portainer lui-même.
 
+## Installer un Portainer Agent sur une VM distante
+
+Cette opération se fait **sur chaque VM distante**, pas sur la VM Administration. Le script est une exception de bootstrap au moteur d'import : Portainer ne peut pas déployer l'Agent qui lui sert précisément à joindre l'hôte. L'installation locale est donc explicite (`--install`) et le mode par défaut ne fait que préparer les fichiers.
+
+```bash
+sudo bash profiles/administration/agent/install.sh \
+  --data-dir /srv/portainer-agent \
+  --bind <IPv4_LAN_DE_LA_VM_DISTANTE>
+```
+
+Sans `--bind`, il faut confirmer explicitement `--allow-all-interfaces`. Le script détecte le répertoire Docker des volumes depuis `docker info` ; `--docker-volumes-dir` permet de fournir un chemin non standard. Le Compose monte le socket Docker et le répertoire des volumes, mais ne monte pas la racine complète de l'hôte. Le port d'écoute par défaut est TCP 9001 ; `--port` permet de le modifier. Aucun pare-feu n'est modifié.
+
+Après vérification des fichiers, démarrer l'Agent explicitement :
+
+```bash
+sudo bash profiles/administration/agent/install.sh \
+  --data-dir /srv/portainer-agent \
+  --bind <IPv4_LAN_DE_LA_VM_DISTANTE> \
+  --install
+```
+
+Dans Portainer Server : **Environments → Add environment → Docker Standalone → Agent**. Saisir l'adresse de la VM distante et le port choisi, sans préfixe `https://` (ex. `<IPv4_LAN_DE_LA_VM_DISTANTE>:9001`). La connexion Agent utilise HTTPS avec un certificat généré par l'Agent. L'Agent standard doit être joignable depuis Portainer Server sur le port TCP choisi. Restreindre le pare-feu de l'hôte et les ACL réseau à la VM Administration ; ne jamais publier ce port sur Internet.
+
+L'Agent standard utilise un mécanisme de première connexion (le premier Portainer qui le revendique est autorisé). Portainer indique qu'un Agent non revendiqué dans les cinq minutes suivant son premier démarrage s'arrête : préparer Portainer Server avant l'installation et l'ajouter immédiatement. Si Portainer Server utilise un `AGENT_SECRET` personnalisé, fournir exactement le même secret à l'Agent ; ne pas en configurer un seul côté.
+
+Cette variante d'Agent autonome est documentée par Portainer comme une option historique, sans les fonctions Edge ni les politiques Edge. Pour les VM derrière NAT ou sans port entrant accessible, préférer Edge Agent ; son enrôlement dépend de clés et paramètres générés par l'assistant Portainer et fera l'objet d'une intégration distincte.
+
+Contrôler l'Agent sur la VM distante :
+
+```bash
+sudo bash profiles/administration/agent/check.sh
+```
+
 ## Import des services facultatifs
 
 Après avoir initialisé Portainer et créé son jeton API, importer le dossier de déploiement créé sous DATA_DIR/deployments/ :
@@ -86,7 +119,7 @@ Le profil Administration est le point d'arrivée prévu pour le transfert des ar
 
 ## Limites
 
-- Le profil ne configure pas automatiquement les Agents sur les autres VM : chaque Agent doit être installé sur sa VM cible et autorisé dans Portainer.
+- Les Agents standards sont préparés et démarrés explicitement sur chaque VM distante ; leur ajout comme environnement dans Portainer Server reste une étape manuelle. Edge Agent n'est pas encore intégré.
 - Le récepteur de transfert temporaire n'est pas encore implémenté.
 - Beszel nécessite un agent sur chaque hôte surveillé ; cette première version ne les installe pas à distance.
 - Les tags d'images sont déclarés dans les Compose et doivent être revus avant les mises à jour.
@@ -176,7 +209,7 @@ tar -C /chemin/reel/DATA_DIR/netbox -czf \
   configuration media reports scripts
 cp -a /chemin/reel/DATA_DIR/.env /chemin/de/sauvegarde/netbox/env
 chmod 0600 /chemin/de/sauvegarde/netbox/env
-docker start administration-netbox
+docker start administration-netbox administration-netbox-worker
 ```
 
 Conserver également les données PostgreSQL et Valkey si l'objectif est une restauration complète à l'identique ; pour une sauvegarde portable, le dump SQL, les médias, les scripts, les rapports et la configuration constituent les éléments applicatifs à restaurer. Tester périodiquement la restauration sur une instance isolée avant de considérer la sauvegarde comme valide.
