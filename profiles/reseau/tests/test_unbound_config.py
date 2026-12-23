@@ -18,6 +18,8 @@ class UnboundConfigTests(unittest.TestCase):
         self.assertIn("/unbound/etc/default.conf:ro", compose)
         self.assertIn("/unbound/state:/unbound/state", compose)
         self.assertIn('auto-trust-anchor-file: "/unbound/state/root.key"', config)
+        self.assertIn('module-config: "validator iterator"', config)
+        self.assertNotIn("cache-min-ttl", config)
         self.assertIn(". IN DS 38696 8 2", root_key)
         self.assertIn(". IN DS 20326 8 2", root_key)
 
