@@ -282,7 +282,7 @@ case "$SERVICES" in
   adguardhome) required_dirs+=("$DATA_DIR/adguardhome/work" "$DATA_DIR/adguardhome/conf") ;;
   pihole) required_dirs+=("$DATA_DIR/pihole/etc-pihole" "$DATA_DIR/pihole/etc-dnsmasq.d") ;;
   technitium) required_dirs+=("$DATA_DIR/technitium/config") ;;
-  unbound) required_dirs+=("$DATA_DIR/unbound/conf") ;;
+  unbound) required_dirs+=("$DATA_DIR/unbound/conf" "$DATA_DIR/unbound/state") ;;
   nginx-proxy-manager) required_dirs+=("$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt") ;;
   traefik) required_dirs+=("$DATA_DIR/traefik/dynamic") ;;
 esac
@@ -301,7 +301,7 @@ if (("${#missing_dirs[@]}" > 0)) && (( CONFIRM_CREATE_DATA_DIRS == 0 )); then
   [[ "${answer,,}" == o || "${answer,,}" == oui ]] || die "Création des répertoires annulée."
 fi
 for directory in "${required_dirs[@]}"; do
-  if [[ "$SERVICES" == unbound && "$directory" == "$DATA_DIR/unbound/conf" ]]; then
+  if [[ "$SERVICES" == unbound && ( "$directory" == "$DATA_DIR/unbound/conf" || "$directory" == "$DATA_DIR/unbound/state" ) ]]; then
     install -d -o 1000 -g 1000 -m 0750 "$directory"
   else
     install -d -m 0750 "$directory"
@@ -342,7 +342,7 @@ if [[ "$SERVICES" == unbound ]]; then
   else
     mv "$unbound_conf_tmp" "$unbound_conf_target"
   fi
-  unbound_key="$DATA_DIR/unbound/conf/root.key"
+  unbound_key="$DATA_DIR/unbound/state/root.key"
   if [[ ! -e "$unbound_key" ]]; then
     install -o 1000 -g 1000 -m 0640 /dev/null "$unbound_key"
   elif [[ ! -f "$unbound_key" || -L "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
