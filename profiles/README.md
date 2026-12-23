@@ -30,6 +30,11 @@ profiles/
 │   ├── configure.sh
 │   ├── check.sh
 │   ├── README.md
+│   ├── agent/
+│   │   ├── install.sh
+│   │   ├── check.sh
+│   │   ├── compose.yaml
+│   │   └── README.md
 │   └── stacks/
 │       ├── portainer/compose.yaml
 │       ├── uptime-kuma/compose.yaml
@@ -59,7 +64,7 @@ profiles/
         └── immich/compose.yaml
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. Le profil Administration fournit le Portainer Server central et les outils de supervision ; les Agents s'exécutent sur les VM distantes.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. Le profil Administration fournit le Portainer Server central et les outils de supervision ; les Agents standards sont installés explicitement sur les VM distantes avec `profiles/administration/agent/install.sh`.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
 
 ## Lancer un profil
 
