@@ -56,6 +56,7 @@ jobs:
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^reseau$"
           test "$(bash ./profiles/reseau/install.sh --version)" = "0.1.1"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--allow-all-interfaces"
+          bash ./profiles/reseau/check.sh --help | grep -q -- "--wait"
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services adguardhome --data-dir /tmp/test-network
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
