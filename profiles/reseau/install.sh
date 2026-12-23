@@ -210,14 +210,51 @@ if [[ "$SERVICES" == unbound ]]; then
   unbound_conf_source="$SCRIPT_DIR/stacks/unbound/unbound.conf"
   unbound_conf_target="$DATA_DIR/unbound/conf/unbound.conf"
   [[ -r "$unbound_conf_source" ]] || die "Configuration Unbound modèle absente."
+  docker_bridge_cidr="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
+  [[ -n "$docker_bridge_cidr" ]] || die "Impossible de détecter le sous-réseau du bridge Docker."
+  lan_interface_cidr=""
+  if [[ -n "$BIND_ADDRESS" ]]; then
+    lan_interface_cidr="$(ip -o -4 addr show | awk -v target="$BIND_ADDRESS" '{split($4,a,"/"); if (a[1] == target) {print $4; exit}}')"
+    [[ -n "$lan_interface_cidr" ]] || die "Impossible de détecter le préfixe réseau de BIND_ADDRESS."
+  fi
+  unbound_conf_tmp="$unbound_conf_target.tmp.$$"
+  python3 - "$unbound_conf_source" "$unbound_conf_tmp" "$docker_bridge_cidr" "$lan_interface_cidr" <<'PY'
+import ipaddress, pathlib, sys
+template_path, output_path, docker_raw, lan_raw = sys.argv[1:]
+try:
+    docker_network = ipaddress.ip_network(docker_raw, strict=False)
+    if not docker_network.is_private:
+        raise ValueError("Le sous-réseau bridge Docker détecté n'est pas privé.")
+    lan_network = None
+    if lan_raw:
+        interface = ipaddress.ip_interface(lan_raw)
+        if interface.version != 4 or not interface.ip.is_private or not interface.network.is_private:
+            raise ValueError("BIND_ADDRESS doit appartenir à un réseau IPv4 privé pour Unbound.")
+        lan_network = interface.network
+except ValueError as exc:
+    raise SystemExit(f"Configuration réseau Unbound invalide : {exc}")
+config = pathlib.Path(template_path).read_text(encoding="utf-8")
+config = config.replace("__DOCKER_BRIDGE_CIDR__", str(docker_network))
+lan_rule = f"  access-control: {lan_network} allow" if lan_network else ""
+config = config.replace("#__LAN_ACCESS_CONTROL__", lan_rule)
+if "__DOCKER_BRIDGE_CIDR__" in config or "__LAN_ACCESS_CONTROL__" in config:
+    raise SystemExit("Un marqueur de configuration Unbound n'a pas été remplacé.")
+pathlib.Path(output_path).write_text(config, encoding="utf-8")
+PY
+  chown 1000:1000 "$unbound_conf_tmp"
+  chmod 0640 "$unbound_conf_tmp"
   if [[ -e "$unbound_conf_target" ]]; then
-    if ! cmp -s "$unbound_conf_source" "$unbound_conf_target"; then
-      (( FORCE_CONFIG )) || die "Configuration Unbound existante différente. Sauvegarder puis utiliser --force-config."
+    if cmp -s "$unbound_conf_tmp" "$unbound_conf_target"; then
+      rm -f "$unbound_conf_tmp"
+    elif (( FORCE_CONFIG )); then
       cp -a "$unbound_conf_target" "$unbound_conf_target.backup.$(date +%Y%m%d%H%M%S)"
-      install -o 1000 -g 1000 -m 0640 "$unbound_conf_source" "$unbound_conf_target"
+      mv "$unbound_conf_tmp" "$unbound_conf_target"
+    else
+      rm -f "$unbound_conf_tmp"
+      die "Configuration Unbound existante différente. Sauvegarder puis utiliser --force-config."
     fi
   else
-    install -o 1000 -g 1000 -m 0640 "$unbound_conf_source" "$unbound_conf_target"
+    mv "$unbound_conf_tmp" "$unbound_conf_target"
   fi
   unbound_key="$DATA_DIR/unbound/conf/root.key"
   if [[ ! -e "$unbound_key" ]]; then
