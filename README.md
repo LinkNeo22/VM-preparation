@@ -77,7 +77,7 @@ Lors du passage au dépôt officiel Docker, le script détecte les paquets Debia
 
 Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il teste `docker compose` et, en repli, `docker-compose`.
 
-Après l'installation de Docker, il propose d'installer Portainer Agent.
+Après l'installation de Docker, il propose d'installer Portainer Agent sur la VM courante. Cette installation ne crée pas automatiquement l'environnement dans Portainer Server : le rattachement et la vérification de l'endpoint restent à effectuer dans Portainer.
 
 Paramètres de l'Agent :
 - Nom du conteneur : `portainer_agent`
