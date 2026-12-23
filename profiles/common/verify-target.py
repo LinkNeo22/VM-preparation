@@ -33,7 +33,7 @@ def main():
                 if not os.access(path, os.R_OK | os.X_OK):
                     fail(f"Stockage illisible : {value}")
                 checked.append({"service": app["service"], "path": str(path), "readable": True})
-    ports = {"jellyfin":8096,"navidrome":4533,"audiobookshelf":13378,"kavita":5000,"immich":2283}
+    ports = {"jellyfin":8096,"navidrome":4533,"audiobookshelf":13378,"kavita":5000,"immich":2283,"adguardhome":53,"pihole":53,"technitium":53}
     selected_services = {app["service"] for app in manifest["applications"]}
     selected_ports = sorted({ports[service] for service in selected_services})
     if shutil.which("ss"):
@@ -47,10 +47,13 @@ def main():
             "navidrome": {"divertissement-navidrome"},
             "audiobookshelf": {"divertissement-audiobookshelf"},
             "kavita": {"divertissement-kavita"},
-            "immich": {"divertissement-immich-server"}
+            "immich": {"divertissement-immich-server"},
+            "adguardhome": {"reseau-adguardhome"}, "pihole": {"reseau-pihole"},
+            "technitium": {"reseau-technitium"}
         }
         for service in selected_services:
-            port = ports[service]
+            port = ports.get(service)
+            if port is None: continue
             occupied = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
             if occupied and not (running & expected_containers[service]):
                 fail(f"Port TCP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
