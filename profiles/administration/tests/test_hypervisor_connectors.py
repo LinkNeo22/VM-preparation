@@ -32,6 +32,24 @@ class HypervisorConnectorTests(unittest.TestCase):
         self.assertEqual(result["vms"][1]["kind"], "container")
         self.assertEqual(result["vms"][1]["status"], "offline")
 
+    def test_vmware_session_is_closed_after_inventory_read(self):
+        calls = []
+        class FakeApi:
+            base_url = "https://vc.example.invalid"
+            headers = {}
+            def __init__(self, *args, **kwargs): pass
+            def request(self, path, method="GET", headers=None):
+                calls.append((path, method))
+                if path == "/api/session" and method == "POST": return "temporary-session"
+                if path == "/api/vcenter/vm": return []
+                if path == "/api/session" and method == "DELETE": return None
+                raise AssertionError((path, method))
+        args = type("Args", (), {"url": "https://vc.example.invalid", "username": "readonly", "ca_cert": None})()
+        with patch.object(connectors, "JsonApi", FakeApi), patch.object(connectors.getpass, "getpass", return_value="password"):
+            result = connectors.discover_vmware(args)
+        self.assertEqual(result["vms"], [])
+        self.assertIn(("/api/session", "DELETE"), calls)
+
     def test_import_preserves_manual_fields(self):
         inventory = {"schema_version": 1, "vms": [{
             "id": "manual-1", "name": "Old", "provider": "vmware", "hypervisor": "https://vc.invalid",
