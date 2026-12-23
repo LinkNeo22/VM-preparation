@@ -300,6 +300,7 @@ for service in ${SERVICES//,/ }; do
     kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
     immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
     romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
+    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   if [[ -e "$target_file" ]] && ! cmp -s <(printf '%s' "$compose_content") "$target_file" && (( FORCE_CONFIG == 0 )); then
@@ -311,6 +312,7 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
     romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
   esac
   for dir in "${dirs[@]}"; do
@@ -350,8 +352,10 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
   esac
   for dir in "${dirs[@]}"; do [[ -d "$dir" ]] || dirs_to_create+=("$dir"); done
+  [[ "$service" != romm || -d "$DATA_DIR/romm/mariadb" ]] || dirs_to_create+=("$DATA_DIR/romm/mariadb")
 done
 if (("${#dirs_to_create[@]}" > 0)); then
   printf '[INFO] Répertoires qui seront créés :\n'
@@ -380,11 +384,16 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
   esac
   for dir in "${dirs[@]}"; do
     if [[ ! -d "$dir" ]]; then install -d -m 0750 -o "$PUID" -g "$PGID" "$dir"; fi
   done
 done
+if [[ "$SERVICES" == *romm* ]]; then
+  db_dir="$DATA_DIR/romm/mariadb"
+  if [[ ! -d "$db_dir" ]]; then install -d -m 0750 -o 999 -g 999 "$db_dir"; else check_directory_access 999 999 write "$db_dir" "base MariaDB RomM (UID:GID 999:999)"; fi
+fi
 for service in ${SERVICES//,/ }; do
   case "$service" in
     jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
@@ -392,12 +401,13 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
   esac
   for dir in "${dirs[@]}"; do check_directory_access "$PUID" "$PGID" write "$dir" "$service données persistantes"; done
 done
 
 write_file "$DATA_DIR/.env" "$env_content" "$env_mode" "$FORCE_CONFIG"
-if [[ -n "$IMMICH_DB_PASSWORD" ]]; then chmod 0600 "$DATA_DIR/.env"; fi
+if [[ -n "$IMMICH_DB_PASSWORD" || -n "$ROMM_DB_PASSWORD" ]]; then chmod 0600 "$DATA_DIR/.env"; fi
 for service in ${SERVICES//,/ }; do
   source_file="$SCRIPT_DIR/stacks/$service/compose.yaml"
   target_file="$DATA_DIR/stacks/$service/compose.yaml"
@@ -407,6 +417,7 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) library_paths="$AUDIOBOOKSHELF_LIBRARY_DIR"; mount_base="/library" ;;
     kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
     immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
+    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   write_file "$target_file" "$compose_content" 0640 "$FORCE_CONFIG"
