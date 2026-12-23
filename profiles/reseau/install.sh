@@ -158,7 +158,7 @@ if [[ ! -d "$DATA_DIR" ]]; then
 fi
 
 case "$SERVICES" in
-  adguardhome) ports=(53 3000) ;;
+  adguardhome) ports=(53 3000 80) ;;
   pihole) ports=(53 80) ;;
   technitium) ports=(53 5380 53443) ;;
 esac
