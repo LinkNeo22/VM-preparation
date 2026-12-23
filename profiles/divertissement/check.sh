@@ -24,6 +24,12 @@ REQUESTED_SERVICES="$SERVICES"
 source "$CONFIG_FILE"
 SERVICES="${REQUESTED_SERVICES:-${SERVICES:-jellyfin}}"
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+IFS=',' read -r -a selected_services <<< "$SERVICES"
+declare -A unique_services=()
+for service in "${selected_services[@]}"; do
+  [[ -z "${unique_services[$service]:-}" ]] || die "Service sélectionné plusieurs fois : $service"
+  unique_services[$service]=1
+done
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
 [[ -r "$DATA_DIR/.env" ]] || die "Fichier de variables absent : $DATA_DIR/.env"
 # shellcheck disable=SC1090
