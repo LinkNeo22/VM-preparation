@@ -10,7 +10,8 @@ Le profil propose **un seul serveur DNS principal par VM**, au choix, et Unbound
 |---|---|---|
 | AdGuard Home | DNS filtrant, interface d'administration initiale puis configurée | TCP/UDP 53, TCP 3000 et 80 |
 | Pi-hole | DNS filtrant et blocage publicitaire | TCP/UDP 53, TCP 80 |
-| Technitium DNS | Serveur DNS polyvalent avec interface d'administration | TCP/UDP 53, TCP 5380 et 53443 |\n| Unbound | Résolveur récursif avec cache et validation DNSSEC | TCP/UDP 5335 sur l'hôte (53 dans le conteneur) |
+| Technitium DNS | Serveur DNS polyvalent avec interface d'administration | TCP/UDP 53, TCP 5380 et 53443 |
+| Unbound | Résolveur récursif avec cache et validation DNSSEC | TCP/UDP 5335 sur l'hôte (53 dans le conteneur) |
 
 AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilisent tous le port 53. Unbound est complémentaire : il écoute sur le port hôte 5335 et peut donc coexister avec l'un des trois serveurs principaux. Le script prépare une seule stack par exécution ; pour utiliser les deux, préparer d'abord le serveur principal puis lancer à nouveau le profil avec `--services unbound`. Les stacks existantes ne sont ni arrêtées ni supprimées.
 
