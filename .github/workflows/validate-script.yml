@@ -186,10 +186,19 @@ jobs:
           mkdir -p /tmp/test-kea
           read -r KEA_TEST_INTERFACE KEA_TEST_CIDR < <(ip -o -4 addr show scope global | awk 'NR == 1 {print $2, $4}')
           read -r KEA_TEST_IP KEA_TEST_ROUTER KEA_TEST_POOL < <(python3 -c 'import ipaddress,sys; i=ipaddress.ip_interface(sys.argv[1]); h=list(i.network.hosts()); s=i.ip; r=next(x for x in h if x != s); p=[x for x in h if x not in (s,r)][:10]; print(s,r,f"{p[0]}-{p[-1]}")' "$KEA_TEST_CIDR")
+          KEA_TEST_SUBNET="$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).network)' "$KEA_TEST_CIDR")"
+          KEA_INSTALL_ARGS=(--dry-run --non-interactive --services kea --data-dir /tmp/test-network/kea-install
+            --kea-interface "$KEA_TEST_INTERFACE" --kea-subnet "$KEA_TEST_SUBNET"
+            --kea-pool "$KEA_TEST_POOL" --kea-router "$KEA_TEST_ROUTER" --kea-dns 1.1.1.1)
+          bash profiles/reseau/install.sh "${KEA_INSTALL_ARGS[@]}" --confirm-dhcp-authority
+          if bash profiles/reseau/install.sh "${KEA_INSTALL_ARGS[@]}"; then
+            echo "Kea doit refuser le mode non interactif sans confirmation DHCP." >&2
+            exit 1
+          fi
           python3 profiles/reseau/render_kea_config.py \
             --interface "$KEA_TEST_INTERFACE" --interface-address "$KEA_TEST_IP" \
-            --subnet "$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).network)' "$KEA_TEST_CIDR")" \
-            --pool "$KEA_TEST_POOL" --router "$KEA_TEST_ROUTER" --dns 1.1.1.1 \
+            --subnet "$KEA_TEST_SUBNET" --pool "$KEA_TEST_POOL" \
+            --router "$KEA_TEST_ROUTER" --dns 1.1.1.1 \
             --output /tmp/test-kea/kea-dhcp4.conf
           docker run --rm --network host --entrypoint kea-dhcp4 \
             -v /tmp/test-kea/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro \
