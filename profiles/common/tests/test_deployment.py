@@ -82,6 +82,38 @@ class DeploymentTests(unittest.TestCase):
             self.assertTrue((bundle / "adguardhome" / "compose.yaml").is_file())
             self.assertTrue((bundle / "adguardhome" / "stack.env").is_file())
 
+    def test_prepare_network_unbound_tracks_config_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            stack = data / "stacks" / "unbound"
+            config = data / "unbound" / "conf"
+            stack.mkdir(parents=True)
+            config.mkdir(parents=True)
+            (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
+            (config / "unbound.conf").write_text("server:\\n  port: 53\\n")
+            (config / "root.key").write_text("")
+            compose = (
+                "services:\\n  unbound:\\n    image: 11notes/unbound:1.26.2\\n"
+                "    container_name: reseau-unbound\\n    volumes:\\n"
+                "      - ${DATA_DIR:?required}/unbound/conf/unbound.conf:/unbound/etc/unbound.conf:ro\\n"
+                "      - ${DATA_DIR:?required}/unbound/conf/root.key:/unbound/etc/root.key\\n"
+                "    ports:\\n      - \"${BIND_ADDRESS:+${BIND_ADDRESS}:}5335:53/udp\"\\n"
+            )
+            (stack / "compose.yaml").write_text(compose)
+            Args = type("Args", (), {
+                "data_dir": str(data), "profile": "reseau", "services": "unbound"
+            })
+            identity = {"vm_name":"vm-network","docker_engine_id":"engine-network","machine_id_sha256":"machine-network"}
+            with patch.object(deployment, "engine_identity", return_value=identity):
+                bundle = deployment.prepare(Args)
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            app = manifest["applications"][0]
+            self.assertEqual(app["stack_name"], "reseau-unbound")
+            self.assertIn(str(config / "unbound.conf"), json.dumps(app["storage_files"]))
+            self.assertIn(str(config / "root.key"), json.dumps(app["storage_files"]))
+            self.assertTrue((bundle / "unbound" / "stack.env").is_file())
+
     def test_profile_prepare_exits_before_any_app_deployment(self):
         install = (Path(__file__).resolve().parents[2] / "divertissement" / "install.sh").read_text()
         prepare_branch = install.index('if [[ "$MODE" == "prepare" ]]; then')
