@@ -8,6 +8,19 @@ from render_unbound_config import render
 
 
 class UnboundConfigTests(unittest.TestCase):
+
+    def test_unbound_compose_and_seed_use_persistent_dnssec_state(self):
+        profile = Path(__file__).resolve().parents[1]
+        compose = (profile / "stacks/unbound/compose.yaml").read_text()
+        config = (profile / "stacks/unbound/unbound.conf").read_text()
+        root_key = (profile / "stacks/unbound/root.key").read_text()
+        self.assertIn("11notes/unbound:1.26.3", compose)
+        self.assertIn("/unbound/etc/default.conf:ro", compose)
+        self.assertIn("/unbound/state:/unbound/state", compose)
+        self.assertIn('auto-trust-anchor-file: "/unbound/state/root.key"', config)
+        self.assertIn(". IN DS 38696 8 2", root_key)
+        self.assertIn(". IN DS 20326 8 2", root_key)
+
     def test_renders_detected_docker_and_lan_networks(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
