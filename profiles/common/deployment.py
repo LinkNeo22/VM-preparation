@@ -7,7 +7,7 @@ from pathlib import Path
 FORMAT_VERSION = 1
 SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
 PROFILE_SERVICES = {
-    "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich"},
+    "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich", "romm"},
     "reseau": {"adguardhome", "pihole", "technitium", "unbound", "nginx-proxy-manager", "traefik", "kea"},
     "administration": {"uptime-kuma", "beszel-hub", "dozzle"},
 }
