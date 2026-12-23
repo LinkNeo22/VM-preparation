@@ -99,7 +99,7 @@ jobs:
       - name: Validate generated multiple-library Compose files
         run: |
           mkdir -p /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db
-          sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external
+          sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-romm-roms /tmp/test-romm-assets
           sudo chown 999:999 /tmp/test-immich-db
           sudo bash profiles/divertissement/configure.sh \
             --services jellyfin \
