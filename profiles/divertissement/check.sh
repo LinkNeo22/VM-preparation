@@ -9,6 +9,7 @@ WAIT_SECONDS=60
 usage() { echo "Usage: sudo bash check.sh [--services LIST] [--wait SECONDS]"; }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 
+REQUESTED_SERVICES="$SERVICES"
 while (($#)); do
   case "$1" in
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -21,7 +22,7 @@ done
 [[ -r "$CONFIG_FILE" ]] || die "Configuration du profil absente : exécuter install.sh d'abord."
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
-SERVICES="${SERVICES:-jellyfin}"
+SERVICES="${REQUESTED_SERVICES:-${SERVICES:-jellyfin}}"
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
 [[ "$WAIT_SECONDS" =~ ^[0-9]+$ ]] || die "Délai invalide."
 [[ -r "$DATA_DIR/.env" ]] || die "Fichier de variables absent : $DATA_DIR/.env"
