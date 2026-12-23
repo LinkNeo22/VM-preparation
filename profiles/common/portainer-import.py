@@ -63,6 +63,9 @@ def main():
     parser.add_argument("--directory", required=True, help="Dossier de déploiement décompressé")
     parser.add_argument("--url", help="URL HTTPS de Portainer Server")
     parser.add_argument("--ca-cert", help="CA privée facultative (TLS reste vérifié)")
+    parser.add_argument("--endpoint-id", type=int, help="Endpoint Docker à utiliser sans sélection interactive")
+    parser.add_argument("--api-key-file", help="Fichier local protégé contenant le jeton API")
+    parser.add_argument("--yes", action="store_true", help="Confirmer explicitement l’import sans question interactive")
     args = parser.parse_args()
     directory = Path(args.directory).resolve()
     manifest_path = directory / "manifest.json"
@@ -81,7 +84,13 @@ def main():
     base = args.url or input("URL HTTPS de Portainer Server : ").strip()
     if not re.fullmatch(r"https://[^/\s]+(?::[0-9]+)?(?:/[^ \s]*)?", base):
         fail("Portainer doit être fourni en HTTPS.")
-    token = getpass.getpass("Jeton API Portainer (saisie masquée) : ").strip()
+    if args.api_key_file:
+        key_path = Path(args.api_key_file)
+        if not key_path.is_file():
+            fail("Fichier de jeton API absent.")
+        token = key_path.read_text(encoding="utf-8").strip()
+    else:
+        token = getpass.getpass("Jeton API Portainer (saisie masquée) : ").strip()
     if not token:
         fail("Jeton API vide.")
     context = ssl.create_default_context(cafile=args.ca_cert) if args.ca_cert else ssl.create_default_context()
@@ -91,7 +100,7 @@ def main():
     print("\nEnvironnements disponibles :")
     for ep in endpoints:
         print(f" {ep.get('Id')}: {ep.get('Name')} (status={ep.get('Status')}, type={ep.get('Type')})")
-    selected = input("ID de l'endpoint correspondant à la VM préparée : ").strip()
+    selected = str(args.endpoint_id) if args.endpoint_id is not None else input("ID de l'endpoint correspondant à la VM préparée : ").strip()
     if not selected.isdigit():
         fail("ID d'endpoint invalide.")
     endpoint_id = int(selected)
@@ -109,12 +118,29 @@ def main():
     if info.get("Swarm", {}).get("LocalNodeState") == "active":
         fail("L'endpoint est Swarm ; seules les stacks Docker Standalone sont prises en charge.")
     existing = request(base, token, "GET", "/stacks", context=context)
+    manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    history_path = directory / "import-history.json"
+    history = {"manifest_sha256": manifest_sha, "portainer_url": base, "endpoint_id": endpoint_id, "results": []}
+    if history_path.is_file():
+        previous = read_json(history_path)
+        if (previous.get("manifest_sha256") == manifest_sha
+                and previous.get("portainer_url") == base
+                and previous.get("endpoint_id") == endpoint_id
+                and isinstance(previous.get("results"), list)):
+            history = previous
+    previous_results = {item.get("stack"): item for item in history["results"] if isinstance(item, dict)}
     conflicts = []
+    resumed = []
     prepared = []
     for app in apps:
         name = app["stack_name"]
-        if any(s.get("Name") == name and s.get("EndpointId") == endpoint_id for s in existing):
-            conflicts.append(name)
+        found = next((s for s in existing if s.get("Name") == name and s.get("EndpointId") == endpoint_id), None)
+        if found is not None:
+            prior = previous_results.get(name, {})
+            if prior.get("created") is True and str(prior.get("stack_id")) == str(found.get("Id")):
+                resumed.append((app, found.get("Id")))
+            else:
+                conflicts.append(name)
         compose_path = safe_child(directory, app["compose"])
         if not compose_path.is_file():
             fail(f"Compose absent : {app['compose']}")
@@ -125,6 +151,9 @@ def main():
         env = parse_env(env_path)
         required = app.get("environment_variables", [])
         for key in required:
+            if key.endswith("_DIR") and key in app.get("storage_paths", {}):
+                if env.get(key) != app["storage_paths"][key]:
+                    fail(f"Chemin de stockage {key} modifié après vérification de la VM cible pour {name}. Refaire la préparation.")
             if key not in env or (key in app.get("secret_variables", []) and env.get(key) in ("", "<SECRET_REQUIRED>")):
                 value = getpass.getpass(f"Secret/variable {key} pour {name} : ") if key in app.get("secret_variables", []) else input(f"Valeur {key} pour {name} : ")
                 if not value and key in app.get("secret_variables", []):
@@ -132,15 +161,28 @@ def main():
                 env[key] = value
         prepared.append((app, compose, [{"name": k, "value": v} for k, v in env.items() if k in required]))
     if conflicts:
-        fail("Stacks déjà existantes sur cet endpoint : " + ", ".join(conflicts) + ". Aucun écrasement n'est autorisé.")
+        fail("Stacks déjà existantes sans correspondance avec cet historique d'import : " + ", ".join(conflicts) + ". Aucun écrasement n'est autorisé.")
+    for app, stack_id in resumed:
+        compose = safe_child(directory, app["compose"]).read_text(encoding="utf-8")
+        names = re.findall(r"^\s*container_name:\s*([^\s#]+)", compose, re.MULTILINE)
+        if not names:
+            names = [f"divertissement-{app['service']}"]
+        containers = request(base, token, "GET", f"/endpoints/{endpoint_id}/docker/containers/json?all=1", context=context)
+        states = {name.lstrip("/"): item.get("State") for item in containers for name in item.get("Names", [])}
+        if not all(states.get(name) == "running" for name in names):
+            fail(f"Stack {app['stack_name']} déjà créée par cet import mais conteneurs non opérationnels ; corriger dans Portainer avant reprise.")
+        print(f"[OK] Stack {app['stack_name']} déjà importée (ID {stack_id}), reprise sans doublon.")
     print(f"\nCible confirmée : {expected['vm_name']} / Docker Engine {expected['docker_engine_id']}")
     print(f"Endpoint Portainer : {endpoint_id} ({endpoint.get('Name')})")
-    confirmation = input(f"Créer {len(prepared)} stack(s) sans remplacer aucune stack existante ? [oui/N] ").strip().lower()
-    if confirmation not in ("oui", "o", "yes", "y"):
-        fail("Importation annulée.")
-    history = {"manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
-               "portainer_url": base, "endpoint_id": endpoint_id, "results": []}
-    history_path = directory / "import-history.json"
+    if prepared and not args.yes:
+        confirmation = input(f"Créer {len(prepared)} nouvelle(s) stack(s) sans remplacer aucune stack existante ? [oui/N] ").strip().lower()
+        if confirmation not in ("oui", "o", "yes", "y"):
+            fail("Importation annulée.")
+    if not prepared:
+        print("[OK] Aucune nouvelle stack à importer ; la reprise est déjà complète.")
+    history["manifest_sha256"] = manifest_sha
+    history["portainer_url"] = base
+    history["endpoint_id"] = endpoint_id
     def save_history():
         history_path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
         os.chmod(history_path, 0o600)
