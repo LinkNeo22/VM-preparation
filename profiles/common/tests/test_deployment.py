@@ -157,8 +157,8 @@ class DeploymentTests(unittest.TestCase):
             compose = (
                 "services:\n  kea:\n    image: docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1\n"
                 "    container_name: reseau-kea\n    network_mode: host\n    volumes:\n"
-                "      - \${DATA_DIR}/kea/conf/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro\n"
-                "      - \${DATA_DIR}/kea/leases:/var/lib/kea\n"
+                "      - ${DATA_DIR}/kea/conf/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro\n"
+                "      - ${DATA_DIR}/kea/leases:/var/lib/kea\n"
             )
             (stack / "compose.yaml").write_text(compose)
             Args = type("Args", (), {
