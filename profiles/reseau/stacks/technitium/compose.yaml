@@ -1,14 +1,9 @@
 name: reseau-technitium
 services:
   technitium:
-    image: technitium/dns-server:13.6.0
+    image: technitium/dns-server:15.6.2
     container_name: reseau-technitium
-    hostname: reseau-technitium
     restart: unless-stopped
-    environment:
-      DNS_SERVER_DOMAIN: dns.local
-      DNS_SERVER_ADMIN_PASSWORD: ""
-      DNS_SERVER_PREFER_IPV6: "false"
     volumes:
       - ${DATA_DIR:?DATA_DIR must be set}/technitium/config:/etc/dns
     ports:
