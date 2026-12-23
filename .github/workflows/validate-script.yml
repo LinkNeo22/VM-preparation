@@ -65,6 +65,7 @@ jobs:
           bash ./profiles/standards/prepare-vm-debian.sh --help | grep -q -- "--profile-bootstrap"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
+          if bash ./profiles/divertissement/install.sh --dry-run --services jellyfin,jellyfin; then echo "Duplicate services must be rejected." >&2; exit 1; fi
       - name: Validate Compose templates
         run: |
           mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
