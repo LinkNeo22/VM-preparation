@@ -52,7 +52,9 @@ class AdministrationProfileContractTests(unittest.TestCase):
         docs = self.read("profiles/administration/agent/README.md")
         self.assertIn("docker inspect", checker)
         self.assertIn("Environments → Add environment", docs)
-        self.assertIn("cinq minutes", docs)
+        self.assertIn("72 heures", docs)
+        self.assertIn("<PORT_AGENT>", docs)
+        self.assertIn("--port", docs)
         self.assertIn("ne modifie pas le pare-feu", docs)
 
     def test_netbox_backup_restarts_web_and_worker(self):
