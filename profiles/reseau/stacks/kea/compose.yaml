@@ -17,3 +17,4 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
+      - /run/kea:rw,noexec,nosuid,size=16m
