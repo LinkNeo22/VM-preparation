@@ -32,7 +32,7 @@ Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Doc
 
 ## 3. Dépendance au profil Portainer
 
-Pour les modes d'import uniquement, Portainer Server doit déjà être installé sur la VM de gestion et l'endpoint de la VM cible doit être en ligne. Le dépôt ne contient pas encore le profil spécialisé qui automatise l'installation de Server et des Agents : cette étape doit être réalisée par une procédure externe jusqu'à l'ajout de ce profil d'infrastructure.
+Pour les modes d'import uniquement, Portainer Server doit déjà être installé sur la VM de gestion et l'endpoint de la VM cible doit être en ligne. Le profil Administration fournit le bootstrap local de Portainer Server et l'installateur de Portainer Agent à exécuter sur chaque VM distante. L'enrôlement de l'Agent dans Portainer Server reste manuel.
 
 Divertissement ne crée pas d'endpoint, ne déploie aucun Agent et ne modifie pas la configuration du serveur central. Le mode `prepare` n'a besoin d'aucune donnée Portainer. Le mode `direct` demande l'URL HTTPS, l'identifiant de l'endpoint de la VM locale et un jeton API autorisé sur cet endpoint ; l'import différé demande ces informations sur la machine d'administration.
 
