@@ -180,9 +180,11 @@ if [[ ! -f "$STANDARDS_MARKER" ]]; then
     read -r -p "Standards va préparer Debian et installer Docker si nécessaire. Continuer ? [o/N] " answer
     [[ "${answer,,}" == o || "${answer,,}" == oui ]] || die "Annulé."
   fi
+  bash "$STANDARDS_SCRIPT" --profile-bootstrap
+  [[ -f "$STANDARDS_MARKER" ]] || die "Standards n'a pas confirmé sa réussite."
+else
+  log "Socle Standards déjà présent : aucune nouvelle exécution."
 fi
-bash "$STANDARDS_SCRIPT" --profile-bootstrap
-[[ -f "$STANDARDS_MARKER" ]] || die "Standards n'a pas confirmé sa réussite."
 # shellcheck disable=SC1091
 source /etc/os-release
 [[ "$ID" == debian && ( "$VERSION_ID" == 12 || "$VERSION_ID" == 13 ) ]] || die "Debian 12 ou 13 requis."
