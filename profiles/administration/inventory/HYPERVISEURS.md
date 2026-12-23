@@ -28,7 +28,7 @@ Le connecteur VMware cible vCenter. Les hôtes ESXi autonomes sans vCenter ne so
 Créer un jeton API dédié en lecture seule et limiter son ACL aux ressources nécessaires. Le jeton doit être fourni au format utilisateur@realm!nom-du-token. Exemple :
 
 ~~~bash
-python3 profiles/administration/hypervisor-connectors.py \
+python3 profiles/administration/hypervisor_connectors.py \
   --data-dir /srv/administration proxmox \
   --url "https://<HOTE_PROXMOX>:8006" \
   --token-id "<UTILISATEUR>@<REALM>!<JETON>" \
@@ -42,7 +42,7 @@ Omettre --ca-cert si le certificat est signé par une autorité déjà approuvé
 Utiliser un compte vCenter dédié avec un rôle de lecture seule limité à l'inventaire visé :
 
 ~~~bash
-python3 profiles/administration/hypervisor-connectors.py \
+python3 profiles/administration/hypervisor_connectors.py \
   --data-dir /srv/administration vmware \
   --url "https://<VCENTER>" \
   --username "<COMPTE_VCENTER>" \
@@ -66,14 +66,14 @@ Transférer ensuite le fichier JSON par un canal de confiance vers la machine Ad
 Toutes les sources produisent le même format JSON versionné. Commencer par une simulation :
 
 ~~~bash
-python3 profiles/administration/hypervisor-connectors.py \
+python3 profiles/administration/hypervisor_connectors.py \
   --data-dir /srv/administration import-json --input ./proxmox-export.json
 ~~~
 
 Puis appliquer explicitement :
 
 ~~~bash
-python3 profiles/administration/hypervisor-connectors.py \
+python3 profiles/administration/hypervisor_connectors.py \
   --data-dir /srv/administration import-json --input ./proxmox-export.json --apply
 ~~~
 
