@@ -1,0 +1,11 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: administration-uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS}:3001:3001"
+    volumes:
+      - ${UPTIME_KUMA_DATA_DIR}:/app/data
+    security_opt:
+      - no-new-privileges:true
