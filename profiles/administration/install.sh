@@ -86,6 +86,7 @@ else
   BIND_ADDRESS="0.0.0.0"
 fi
 [[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
+if [[ "$MODE" == "direct" ]] && (( NON_INTERACTIVE )); then die "Le mode direct requiert une session interactive pour saisir l’URL, le jeton et l’endpoint Portainer ; utiliser prepare pour l’automatisation."; fi
 if (( BOOTSTRAP_PORTAINER )) && [[ "$MODE" != "prepare" ]]; then die "Le bootstrap Portainer et l’import direct doivent être exécutés en deux étapes : initialiser Portainer, puis relancer en --mode direct."; fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
