@@ -194,4 +194,4 @@ jobs:
         run: |
           set -o pipefail
           printf '\n0\n' | timeout 30s bash ./prepare-vm-debian.sh | tee /tmp/prepare-vm-menu.log
-          grep -q "Fin du script." /tmp/prepare-vm-menu.log\n
+          grep -q "Fin du script." /tmp/prepare-vm-menu.log
