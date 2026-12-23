@@ -44,7 +44,7 @@ def main():
     service_ports = {
         "jellyfin": [8096], "navidrome": [4533], "audiobookshelf": [13378],
         "kavita": [5000], "immich": [2283], "uptime-kuma": [3001],
-        "beszel-hub": [8090], "dozzle": [8888], "netbox": [8000],
+        "beszel-hub": [8090], "dozzle": [8888], "netbox": [8085],
         "adguardhome": [53, 3000, 80], "pihole": [53, 80],
         "technitium": [53, 5380, 53443], "unbound": [5335],
         "nginx-proxy-manager": [80, 81, 443], "traefik": [80, 443],
