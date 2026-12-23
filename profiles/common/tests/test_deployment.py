@@ -28,9 +28,9 @@ class DeploymentTests(unittest.TestCase):
             for service, variable in variables.items():
                 folder = data / "stacks" / service
                 folder.mkdir()
-                compose = "services:\\n  app:\\n    image: ${" + variable + "}\\n    volumes:\\n      - /srv/media/" + service + ":/library\\n"
+                compose = "services:\n  app:\n    image: ${" + variable + "}\n    volumes:\n      - /srv/media/" + service + ":/library\n"
                 if service == "immich":
-                    compose += "    healthcheck:\\n      test: [CMD-SHELL, pg_isready -d ${POSTGRES_DB} -U ${POSTGRES_USER}]\\n"
+                    compose += "    healthcheck:\n      test: [CMD-SHELL, pg_isready -d ${POSTGRES_DB} -U ${POSTGRES_USER}]\n"
                 (folder / "compose.yaml").write_text(compose)
                 if variable != "DB_PASSWORD":
                     env_lines.append(f"{variable}=example/image:1")
