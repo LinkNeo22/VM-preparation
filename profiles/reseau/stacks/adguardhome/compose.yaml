@@ -1,7 +1,7 @@
 name: reseau-adguardhome
 services:
   adguardhome:
-    image: adguard/adguardhome:v0.107.66
+    image: adguard/adguardhome:v1.0.3
     container_name: reseau-adguardhome
     restart: unless-stopped
     volumes:
@@ -11,3 +11,4 @@ services:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}53:53/tcp"
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}53:53/udp"
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}3000:3000/tcp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}80:80/tcp"
