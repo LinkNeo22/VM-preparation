@@ -31,11 +31,11 @@ Services :
 Services (tous facultatifs, aucun choix obligatoire) :
 - DNS principal : AdGuard Home, Pi-hole ou Technitium DNS (un seul choix)
 - Unbound (DNS récursif complémentaire, optionnel)
-- Kea DHCP (prévu, pas encore intégré ; nécessitera une configuration ipvlan et une validation réseau)
+- Kea DHCPv4 (intégré comme stack Docker indépendante en réseau hôte ; paramètres réseau fournis et validés par l'administrateur)
 - Outils de diagnostic réseau
 - Reverse proxy : Nginx Proxy Manager ou Traefik (un seul choix)
 
-Profil présent dans le dépôt : `profiles/reseau/` (AdGuard Home, Pi-hole ou Technitium DNS comme serveur principal ; Unbound en résolveur récursif complémentaire sur le port 5335 ; Nginx Proxy Manager ou Traefik comme reverse proxy). Kea DHCP reste à intégrer après validation de son architecture réseau ipvlan.
+Profil présent dans le dépôt : `profiles/reseau/` (AdGuard Home, Pi-hole ou Technitium DNS comme serveur principal ; Unbound en résolveur récursif complémentaire sur le port 5335 ; Kea DHCPv4 avec interface, sous-réseau, plage, passerelle et DNS explicitement configurés ; Nginx Proxy Manager ou Traefik comme reverse proxy). Kea exige la confirmation que tout DHCP concurrent du segment a été désactivé.
 
 4. STOCKAGE / PARTAGES
 ---------------------
