@@ -82,6 +82,31 @@ class DeploymentTests(unittest.TestCase):
             self.assertTrue((bundle / "adguardhome" / "compose.yaml").is_file())
             self.assertTrue((bundle / "adguardhome" / "stack.env").is_file())
 
+    def test_prepare_network_reverse_proxy_with_optional_compose_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            folder = data / "stacks" / "nginx-proxy-manager"
+            folder.mkdir(parents=True)
+            (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
+            compose = (
+                'services:\n  app:\n    image: jc21/nginx-proxy-manager:2.17.1\n'
+                '    environment:\n      TZ: \${TZ:-Etc/UTC}\n'
+                '    volumes:\n      - \${DATA_DIR:?required}/nginx-proxy-manager/data:/data\n'
+            )
+            (folder / "compose.yaml").write_text(compose)
+            Args = type("Args", (), {
+                "data_dir": str(data), "profile": "reseau", "services": "nginx-proxy-manager"
+            })
+            identity = {"vm_name":"vm-network","docker_engine_id":"engine-network","machine_id_sha256":"machine-network"}
+            with patch.object(deployment, "engine_identity", return_value=identity):
+                bundle = deployment.prepare(Args)
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            app = manifest["applications"][0]
+            self.assertEqual(app["service"], "nginx-proxy-manager")
+            self.assertNotIn("TZ", app["environment_variables"])
+            self.assertIn(str(data / "nginx-proxy-manager" / "data"), json.dumps(app["storage_paths"]))
+
     def test_prepare_network_unbound_tracks_config_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
