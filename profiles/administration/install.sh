@@ -6,7 +6,8 @@ COMMON_DIR="$ROOT_DIR/common"
 STATE_DIR="/etc/vm-preparation/profiles/administration"
 DATA_DIR=""
 BIND_ADDRESS=""
-SERVICES="portainer,uptime-kuma,beszel-hub,dozzle"
+SERVICES="portainer"
+MODE="prepare"
 CONFIRM_STANDARDS=0
 NON_INTERACTIVE=0
 BOOTSTRAP_PORTAINER=0
@@ -19,7 +20,8 @@ Profil Administration — préparation d'une VM centrale.
 Usage: sudo bash install.sh [options]
   --data-dir PATH          Racine persistante à choisir
   --bind IPv4              Adresse IPv4 LAN d'écoute
-  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle,netbox
+  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle,netbox (défaut : portainer)
+  --mode MODE              prepare (défaut) ou direct (import immédiat via Portainer)
   --bootstrap-portainer    Installer/démarrer explicitement Portainer CE local
   --confirm-standards      Autoriser Standards en mode non interactif
   --non-interactive        Interdire les questions
@@ -34,6 +36,7 @@ while (($#)); do
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2;;
+    --mode) (($# >= 2)) || die "Valeur manquante"; MODE="$2"; shift 2;;
     --confirm-standards) CONFIRM_STANDARDS=1; shift;;
     --non-interactive) NON_INTERACTIVE=1; shift;;
     --bootstrap-portainer) BOOTSTRAP_PORTAINER=1; shift;;
@@ -82,6 +85,9 @@ else
   fi
   BIND_ADDRESS="0.0.0.0"
 fi
+[[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
+if [[ "$MODE" == "direct" ]] && (( NON_INTERACTIVE )); then die "Le mode direct requiert une session interactive pour saisir l’URL, le jeton et l’endpoint Portainer ; utiliser prepare pour l’automatisation."; fi
+if (( BOOTSTRAP_PORTAINER )) && [[ "$MODE" != "prepare" ]]; then die "Le bootstrap Portainer et l’import direct doivent être exécutés en deux étapes : initialiser Portainer, puis relancer en --mode direct."; fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
 for service in "${selected[@]}"; do
@@ -104,6 +110,10 @@ for service in "${selected[@]}"; do
     portainer) install -d -m 0750 "$DATA_DIR/portainer";;
     netbox)
       install -d -m 0750 "$DATA_DIR/netbox/configuration" "$DATA_DIR/netbox/postgres" "$DATA_DIR/netbox/redis" "$DATA_DIR/netbox/redis-cache" "$DATA_DIR/netbox/media" "$DATA_DIR/netbox/reports" "$DATA_DIR/netbox/scripts"
+      # NetBox s’exécute avec le groupe root dans le conteneur (netbox:root).
+      # Le groupe root doit pouvoir écrire uniquement dans ces trois répertoires applicatifs.
+      chown root:root "$DATA_DIR/netbox/media" "$DATA_DIR/netbox/reports" "$DATA_DIR/netbox/scripts"
+      chmod 0770 "$DATA_DIR/netbox/media" "$DATA_DIR/netbox/reports" "$DATA_DIR/netbox/scripts"
       install -m 0640 "$SCRIPT_DIR/stacks/netbox/configuration.py" "$DATA_DIR/netbox/configuration/configuration.py"
       ;;
     uptime-kuma) install -d -m 0750 "$DATA_DIR/uptime-kuma";;
@@ -127,6 +137,9 @@ if [[ -f "$DATA_DIR/.env" ]]; then
   OLD_NETBOX_API_TOKEN_PEPPER="$(read_old_secret NETBOX_API_TOKEN_PEPPER)"
   OLD_NETBOX_ALLOWED_HOSTS="$(read_old_secret NETBOX_ALLOWED_HOSTS)"
 fi
+if [[ -d "$DATA_DIR/netbox/postgres" && -n "$(find "$DATA_DIR/netbox/postgres" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" && -z "$OLD_NETBOX_DB_PASSWORD" ]]; then
+  die "Données PostgreSQL NetBox existantes mais NETBOX_DB_PASSWORD absent : refus de générer un nouveau secret et de perdre l’accès à la base. Restaurer le .env sauvegardé."
+fi
 umask 077
 cat > "$DATA_DIR/.env" <<EOF
 BIND_ADDRESS=$BIND_ADDRESS
@@ -135,7 +148,7 @@ UPTIME_KUMA_DATA_DIR=$DATA_DIR/uptime-kuma
 BESZEL_DATA_DIR=$DATA_DIR/beszel
 BESZEL_SOCKET_DIR=$DATA_DIR/beszel_socket
 EOF
-if [[ -n "${seen[netbox]:-}" || -n "$OLD_NETBOX_DB_PASSWORD" ]]; then
+if [[ -n "${seen[netbox]:-}" || -n "$OLD_NETBOX_DB_PASSWORD" || -n "$OLD_NETBOX_REDIS_PASSWORD" || -n "$OLD_NETBOX_REDIS_CACHE_PASSWORD" || -n "$OLD_NETBOX_SECRET_KEY" || -n "$OLD_NETBOX_API_TOKEN_PEPPER" || -n "$OLD_NETBOX_ALLOWED_HOSTS" ]]; then
   netbox_secret() {
     local key="$1" previous
     case "$key" in
@@ -182,9 +195,14 @@ if (("${#deploy_services[@]}" > 0)); then
   python3 "$COMMON_DIR/deployment.py" prepare --profile administration --data-dir "$DATA_DIR" --services "$csv"
   latest="$(find "$DATA_DIR/deployments" -mindepth 1 -maxdepth 1 -type d -name 'administration-*' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
   python3 "$COMMON_DIR/verify-target.py" --directory "$latest"
+  if [[ "$MODE" == "direct" ]]; then
+    python3 "$COMMON_DIR/portainer-import.py" --directory "$latest"
+  fi
+elif [[ "$MODE" == "direct" ]]; then
+  die "Le mode direct exige au moins une stack applicative autre que Portainer Server."
 fi
 install -d -m 0750 "$STATE_DIR"
-printf 'DATA_DIR=%q\nBIND_ADDRESS=%q\nSERVICES=%q\n' "$DATA_DIR" "$BIND_ADDRESS" "$SERVICES" > "$STATE_DIR/config.env"
+printf 'DATA_DIR=%q\nBIND_ADDRESS=%q\nSERVICES=%q\nMODE=%q\nBOOTSTRAP_PORTAINER=%q\n' "$DATA_DIR" "$BIND_ADDRESS" "$SERVICES" "$MODE" "$BOOTSTRAP_PORTAINER" > "$STATE_DIR/config.env"
 chmod 0600 "$STATE_DIR/config.env"
 echo "[OK] Profil Administration préparé."
 echo "[INFO] Services facultatifs non démarrés ; les importer avec l'outil commun après initialisation de Portainer."

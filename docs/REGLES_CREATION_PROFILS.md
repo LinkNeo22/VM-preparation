@@ -692,14 +692,21 @@ Périmètre :
   agents sur les hôtes suivis.
 - Dozzle : consultation des journaux Docker locaux, facultative et réservée
   aux administrateurs de confiance.
+- NetBox Community : inventaire DCIM/IPAM facultatif, avec PostgreSQL et Valkey ;
+  ses répertoires médias, rapports et scripts doivent être accessibles en
+  écriture au groupe utilisé par le conteneur NetBox.
 
 Les services applicatifs provenant d'autres profils ne doivent pas être
 dupliqués sur la VM Administration sans besoin fonctionnel documenté. Le
 profil centralise leur gestion dans Portainer ; il n'installe pas Jellyfin,
 Immich, Kavita ou les autres applications Divertissement.
 
-Les services facultatifs du profil Administration doivent être préparés
-comme des stacks Compose autonomes et importés via le moteur commun.
+Les services facultatifs du profil Administration doivent être sélectionnés
+explicitement (seul Portainer est sélectionné par défaut), préparés comme des
+stacks Compose autonomes et importés via le moteur commun. Le profil propose
+le mode `prepare` par défaut et le mode `direct` explicite, qui appelle
+l’importateur commun après préparation ; le bootstrap initial de Portainer
+reste une étape séparée.
 Portainer Server lui-même est l'unique exception de bootstrap local. Ne
 jamais tenter de créer une stack Portainer Server dans l'instance Portainer
 qu'elle héberge.
