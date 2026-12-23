@@ -61,7 +61,7 @@ AdGuard Home, Pi-hole et Technitium DNS sont des choix alternatifs pour le DNS p
 
 Portainer CE Server est démarré localement uniquement avec `--bootstrap-portainer`, car il ne peut pas être importé dans l'instance Portainer qu'il héberge avant son premier démarrage. La stack Portainer n'est donc pas envoyée au moteur d'import commun. Uptime Kuma, Beszel Hub et Dozzle sont des stacks facultatives préparées puis importées avec le moteur commun.
 
-La version actuelle ne déploie pas automatiquement Portainer Agent sur les VM distantes et ne les enrôle pas dans Portainer Server. Le socle Standards propose une installation manuelle de l'Agent sur la VM courante ; le rattachement de l'environnement au serveur reste à effectuer et à vérifier séparément.
+Le profil Administration fournit un installateur dédié de Portainer Agent à exécuter explicitement sur chaque VM distante (profiles/administration/agent/install.sh). Le mode par défaut prépare les fichiers ; l'option --install démarre l'Agent localement. L'ajout de l'environnement dans Portainer Server reste manuel et doit être vérifié dans l'interface. Standards ne propose pas de menu d'installation de l'Agent.
 
 ## Sécurité, intégrité et comportement de l'import
 
