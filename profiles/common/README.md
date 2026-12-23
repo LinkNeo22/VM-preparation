@@ -5,7 +5,7 @@ Ce répertoire fournit le mécanisme commun utilisé par les profils spécialis�
 ## Architecture
 
 - \`deployment.py prepare\` : copie les Compose générés, extrait uniquement les variables utilisées par chaque stack, construit \`stack.env\` et un manifeste versionné.
-- \`verify-target.py\` : s'exécute sur la VM cible. Il vérifie l'identité de la machine, les chemins de stockage et les ports, puis crée une preuve liée au manifeste.
+- \`verify-target.py\` : s'exécute sur la VM cible. Il vérifie l'identité de la machine, les dossiers de stockage, les fichiers montés en bind (par exemple une configuration Unbound) et les ports TCP/UDP, puis crée une preuve liée au manifeste.
 - \`deployment.py export\` : crée une archive de transfert. Les valeurs secrètes de \`stack.env\` sont remplacées par des marqueurs ; aucun secret n'est inclus dans l'archive.
 - \`portainer-import.py\` : depuis une machine d'administration, interroge Portainer, fait sélectionner l'endpoint, vérifie l'identité Docker, détecte les conflits et crée une stack par application via l'API Portainer officielle.
 
