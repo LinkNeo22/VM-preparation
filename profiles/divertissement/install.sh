@@ -198,11 +198,7 @@ for service in ${SERVICES//,/ }; do
         while :; do
           read -r -p "Dossier photo externe à lire dans Immich (facultatif, vide pour terminer) : " path
           [[ -n "$path" ]] || break
-          if [[ "$SERVICES" == *romm* ]]; then
-    [[ "$ROMM_ROMS_DIR" = /* && -d "$ROMM_ROMS_DIR" ]] || die "ROMM_ROMS_DIR doit être un dossier absolu existant."
-    [[ "$ROMM_ASSETS_DIR" = /* && -d "$ROMM_ASSETS_DIR" ]] || die "ROMM_ASSETS_DIR doit être un dossier absolu existant."
-  fi
-  if [[ "$SERVICES" == *immich* && -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$path"; else IMMICH_EXTERNAL_LIBRARY_DIR="$path"; fi
+          if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$path"; else IMMICH_EXTERNAL_LIBRARY_DIR="$path"; fi
         done ;;
     esac
   fi
@@ -229,6 +225,10 @@ if (( DRY_RUN == 0 )); then
       [[ "$db_fs" =~ ^(ext4|xfs|btrfs|zfs|f2fs|bcachefs)$ ]] || die "La base Immich doit utiliser un système de fichiers local pris en charge (ext4, xfs, btrfs, zfs, f2fs ou bcachefs ; détecté : ${db_fs:-inconnu})."
     fi
   done
+  if [[ "$SERVICES" == *romm* ]]; then
+    [[ "$ROMM_ROMS_DIR" = /* && -d "$ROMM_ROMS_DIR" ]] || die "ROMM_ROMS_DIR doit être un dossier absolu existant."
+    [[ "$ROMM_ASSETS_DIR" = /* && -d "$ROMM_ASSETS_DIR" ]] || die "ROMM_ASSETS_DIR doit être un dossier absolu existant."
+  fi
   if [[ "$SERVICES" == *immich* && -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then
     IFS=';' read -r -a external_paths <<< "$IMMICH_EXTERNAL_LIBRARY_DIR"
     for library_path in "${external_paths[@]}"; do
