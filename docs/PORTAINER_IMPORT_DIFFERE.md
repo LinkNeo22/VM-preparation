@@ -44,6 +44,3 @@ Le format actuel du manifeste est la version 1. Toute évolution incompatible do
 
 
 Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
-
-
-Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
