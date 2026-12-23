@@ -14,7 +14,7 @@ Options :
 - \`--mode prepare\` ou \`--prepare-only\`
 - \`--mode direct\` ou \`--direct\`
 
-Si une URL et un endpoint Portainer sont déjà enregistrés dans la configuration du profil, le mode automatique conserve le déploiement direct. Sinon, il choisit la préparation.
+Les paramètres Portainer enregistrés ne changent jamais le mode par défaut : il reste `prepare`. Le déploiement immédiat doit toujours être demandé explicitement avec `--direct`.
 
 ## Flux complet
 
@@ -35,9 +35,12 @@ Voir [profiles/common/README.md](../profiles/common/README.md) pour les commande
 - Les fichiers \`stack.env\` locaux contenant des secrets sont en permissions 0600.
 - L'archive d'export utilise une copie expurgée de \`stack.env\`; les secrets sont ressaisis lors de l'import.
 - TLS reste activé et vérifié. Une CA privée peut être fournie explicitement.
-- L'importateur refuse toute stack déjà existante : il ne fait ni écrasement ni suppression.
+- L'importateur refuse toute stack déjà existante qui ne correspond pas à son historique d'import. En cas d'interruption partielle, il reconnaît les stacks créées par le même import (identifiant de stack et manifeste identiques), vérifie qu'elles tournent et reprend les stacks restantes. Il ne fait ni écrasement ni suppression.
 - La cible est contrôlée par nom d'hôte et identifiant Docker Engine, puis par une preuve locale liée au manifeste qui inclut le condensat de l'identité machine.
 - La vérification des chemins sur l'hôte doit être exécutée sur la VM cible : l'API Portainer/Docker ne fournit pas de lecture arbitraire du système de fichiers hôte.
 - L'importation via l'API crée des stacks Compose Standalone dont le contenu est enregistré dans Portainer et administrable depuis son interface.
 
 Le format actuel du manifeste est la version 1. Toute évolution incompatible doit incrémenter \`manifest_version\`.
+
+
+Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
