@@ -167,8 +167,16 @@ son interface Web.
 - Sur la VM de gestion, privilégier l'environnement Docker local connecté
   par le socket lorsque cela convient ; un Agent local n'est pas obligatoire.
 - Pour les autres VM, choisir Agent classique ou Edge Agent selon la topologie
-  réseau, installer ou mettre à jour l'Agent après validation et rattacher
-  l'environnement à Portainer Server.
+  réseau, découvrir les Agents classiques déjà actifs sur des réseaux/cibles
+  explicitement indiqués, vérifier leur point HTTPS `/ping` et leur empreinte
+  TLS, puis proposer leur rattachement à Portainer Server via l'API officielle.
+  Le profil ne doit pas installer, mettre à jour, redémarrer ou modifier les
+  Agents distants.
+- L'ajout d'un Agent doit être confirmé après vérification indépendante de
+  son empreinte TLS et de l'identité Docker attendue. Les doublons doivent
+  être détectés ; aucune entrée existante ne doit être écrasée ou supprimée.
+- Les Agents Edge, qui utilisent un flux sortant différent, doivent rester
+  un mécanisme distinct et ne pas être confondus avec les Agents classiques.
 - Ne jamais écraser une installation Portainer existante, remplacer ses
   données persistantes ou réinitialiser ses identifiants sans confirmation.
 - Préserver les données de Portainer dans un volume persistant et documenter
@@ -501,10 +509,17 @@ Pour chaque nouveau profil :
 5. Créer les scripts nécessaires et le README.md obligatoire.
 6. Intégrer le profil au mécanisme de sélection du projet.
 7. Ajouter le profil à la liste générale dans `docs/PROFILS_HOMELAB.txt`.
-8. Mettre à jour dans le même changement toutes les documentations affectées, puis vérifier leur exactitude par rapport au code, aux tests et aux fichiers Compose.
-9. Contrôler les liens internes, exemples, commandes et renvois des documents concernés.
-10. Présenter les limites et les actions qui nécessitent une intervention
-   manuelle.
+8. Tester les scripts du profil : contrôle syntaxique (notamment `bash -n`),
+   tests automatisés disponibles et vérifications fonctionnelles adaptées.
+   Si un test ne peut pas être exécuté, le signaler explicitement sans le
+   présenter comme réussi.
+9. Mettre à jour dans le même changement toutes les documentations affectées,
+   puis vérifier leur exactitude par rapport au code, aux tests et aux fichiers
+   Compose.
+10. Contrôler les liens internes, exemples, commandes et renvois des documents
+    concernés.
+11. Présenter les limites et les actions qui nécessitent une intervention
+    manuelle.
 
 Toute modification ultérieure doit préserver ces règles et mettre à jour
 les tests et la documentation concernés.
