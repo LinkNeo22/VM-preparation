@@ -11,6 +11,11 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 ~~~text
 profiles/
 ├── install-profile.sh
+├── common/
+│   ├── deployment.py
+│   ├── verify-target.py
+│   ├── portainer-import.py
+│   └── portainer_api.py
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
@@ -18,11 +23,8 @@ profiles/
     ├── install.sh
     ├── configure.sh
     ├── check.sh
-    ├── portainer.sh
     ├── .env.example
     ├── README.md
-    ├── lib/
-    │   └── portainer-api.sh
     └── stacks/
         ├── jellyfin/compose.yaml
         ├── navidrome/compose.yaml
@@ -31,7 +33,7 @@ profiles/
         └── immich/compose.yaml
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés vérifient le socle, installent leurs seuls outils spécifiques, configurent leur stockage et déploient les applications conteneurisées dans Portainer. L'infrastructure Portainer (Server central et rattachement des Agents) est gérée par un profil dédié ; les profils applicatifs ne modifient jamais cette infrastructure. Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. L'infrastructure Portainer (Server central et rattachement des Agents) reste hors périmètre applicatif ; aucun profil dédié n'est encore présent dans le dépôt. Une application = une stack indépendante, modifiable depuis l'interface Portainer.
 
 ## Lancer un profil
 
