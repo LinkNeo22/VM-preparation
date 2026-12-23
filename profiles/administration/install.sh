@@ -156,6 +156,7 @@ if [[ -n "${seen[netbox]:-}" ]]; then
     printf 'NETBOX_REPORTS_DIR=%s\n' "$DATA_DIR/netbox/reports"
     printf 'NETBOX_SCRIPTS_DIR=%s\n' "$DATA_DIR/netbox/scripts"
     printf 'NETBOX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
+    if [[ "$BIND_ADDRESS" == "0.0.0.0" ]]; then printf 'NETBOX_ALLOWED_HOSTS=*\n'; else printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$BIND_ADDRESS"; fi
     printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret NETBOX_DB_PASSWORD)"
     printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_PASSWORD)"
     printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_CACHE_PASSWORD)"
