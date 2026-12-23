@@ -163,7 +163,8 @@ check_once() {
       kea_interface="$(python3 - "$DATA_DIR/kea/conf/kea-dhcp4.conf" <<'PY'
 import json,sys
 with open(sys.argv[1], encoding="utf-8") as stream:
-    print(json.load(stream)["Dhcp4"]["interfaces-config"]["interfaces"][0])
+    configured = json.load(stream)["Dhcp4"]["interfaces-config"]["interfaces"][0]
+    print(configured.split("/", 1)[0])
 PY
 )"
       if ! ip link show dev "$kea_interface" >/dev/null 2>&1; then
