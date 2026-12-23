@@ -770,6 +770,22 @@ optionnels et utilisent des API officielles avec des droits minimaux.
 L'absence d'adaptateur ne doit pas empêcher la gestion des conteneurs
 d'une VM via Portainer.
 
+Les connecteurs actuellement fournis dans le profil Administration sont
+facultatifs et en lecture seule :
+- Proxmox VE : API HTTPS avec jeton à droits minimaux, VM QEMU et LXC ;
+- VMware vCenter : API REST vSphere avec compte à rôle de lecture seule ;
+  les hôtes ESXi autonomes ne sont pas couverts ;
+- Microsoft Hyper-V : export local via PowerShell sur l'hôte Windows, puis
+  import contrôlé du JSON dans l'inventaire Administration. Aucun accès
+  WinRM distant n'est configuré.
+
+La découverte ne doit jamais démarrer, arrêter, créer, modifier, migrer ou
+supprimer une VM. L'import dans l'inventaire est simulé par défaut et exige
+une option d'application explicite. Les champs saisis manuellement (adresse,
+rôle, profils, tags, notes) doivent être préservés ; une VM absente d'une
+source ne doit jamais être supprimée ou déclarée hors ligne implicitement.
+Les connexions API doivent vérifier TLS et ne jamais enregistrer les secrets.
+
 Distinguer obligatoirement l'état de la VM, l'état de l'agent de
 gestion/supervision, l'état de l'environnement Docker et des stacks, et
 l'état des applications.
