@@ -228,7 +228,7 @@ case "$SERVICES" in
     done
     if [[ "$SERVICES" == adguardhome || "$SERVICES" == pihole ]]; then
       for proxy in nginx-proxy-manager traefik; do
-        [[ ! -f "$DATA_DIR/stacks/$proxy/compose.yaml" ]] || die "Le DNS choisi utilise déjà le port 80. Le reverse proxy $proxy est préparé sur ce port ; configurez des ports distincts ou utilisez une autre VM."
+        [[ ! -f "$DATA_DIR/stacks/$proxy/compose.yaml" ]] || die "Le DNS choisi utilise déjà le port 80. Le reverse proxy $proxy est préparé sur ce port ; utilisez une autre VM."
       done
     fi ;;
   nginx-proxy-manager|traefik)
@@ -237,7 +237,7 @@ case "$SERVICES" in
       [[ ! -f "$DATA_DIR/stacks/$alternative/compose.yaml" ]] || die "Un reverse proxy ($alternative) est déjà préparé. Choisir Nginx Proxy Manager OU Traefik."
     done
     for dns in adguardhome pihole; do
-      [[ ! -f "$DATA_DIR/stacks/$dns/compose.yaml" ]] || die "Le reverse proxy utilise le port 80, déjà réservé par le DNS $dns. Configurez des ports distincts ou utilisez une autre VM."
+      [[ ! -f "$DATA_DIR/stacks/$dns/compose.yaml" ]] || die "Le reverse proxy utilise le port 80, déjà réservé par le DNS $dns. Utilisez une autre VM."
     done ;;
 esac
 expected_container="reseau-$SERVICES"
