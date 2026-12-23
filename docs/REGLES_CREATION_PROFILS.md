@@ -629,7 +629,7 @@ doivent être codés en dur. Le profil ne modifie pas le pare-feu et ne doit
 pas exposer les interfaces d'administration sur Internet.
 
 
-17. PROFIL ADMINISTRATION ET INVENTAIRE DES VM
+18. INVENTAIRE DES VM ET COMPATIBILITÉ HYPERVISEUR
 ----------------------------------------------
 
 Le profil Administration est le plan de contrôle du parc de VM et des
