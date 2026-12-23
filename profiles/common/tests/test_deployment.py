@@ -55,6 +55,33 @@ class DeploymentTests(unittest.TestCase):
                 self.assertTrue((bundle / service / "stack.env").is_file())
             self.assertEqual((bundle / "immich" / "stack.env").stat().st_mode & 0o777, 0o600)
 
+    def test_prepare_network_dns_stack(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            folder = data / "stacks" / "adguardhome"
+            folder.mkdir(parents=True)
+            (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
+            compose = (
+                'services:\n  adguardhome:\n    container_name: reseau-adguardhome\n'
+                '    image: adguard/adguardhome:v1.0.3\n'
+                '    volumes:\n      - ${DATA_DIR:?required}/adguardhome/conf:/opt/adguardhome/conf\n'
+                '    ports:\n      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}53:53/tcp"\n'
+            )
+            (folder / "compose.yaml").write_text(compose)
+            Args = type("Args", (), {
+                "data_dir": str(data), "profile": "reseau", "services": "adguardhome"
+            })
+            identity = {"vm_name":"vm-network","docker_engine_id":"engine-network","machine_id_sha256":"machine-network"}
+            with patch.object(deployment, "engine_identity", return_value=identity):
+                bundle = deployment.prepare(Args)
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            self.assertEqual(manifest["profile"], "reseau")
+            self.assertEqual(manifest["applications"][0]["stack_name"], "reseau-adguardhome")
+            self.assertIn(str(data), json.dumps(manifest["applications"][0]["storage_paths"]))
+            self.assertTrue((bundle / "adguardhome" / "compose.yaml").is_file())
+            self.assertTrue((bundle / "adguardhome" / "stack.env").is_file())
+
     def test_profile_prepare_exits_before_any_app_deployment(self):
         install = (Path(__file__).resolve().parents[2] / "divertissement" / "install.sh").read_text()
         prepare_branch = install.index('if [[ "$MODE" == "prepare" ]]; then')
