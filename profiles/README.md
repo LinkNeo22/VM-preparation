@@ -4,7 +4,7 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 
 ## Profils disponibles
 
-- [Administration](administration/README.md) : Portainer CE Server, NetBox, Uptime Kuma, Beszel Hub et Dozzle ; centralisation des environnements Docker et supervision.
+- [Administration](administration/README.md) : Portainer CE Server, Uptime Kuma, Beszel Hub et Dozzle ; centralisation des environnements Docker et supervision.
 - [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
 - [Réseau](reseau/README.md) : services facultatifs AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy), avec préparation, import différé ou direct dans Portainer.
 
@@ -20,47 +20,53 @@ profiles/
 │   ├── portainer-import.py
 │   ├── portainer_api.py
 │   └── tests/
-│       ├── test_deployment.py
-│       └── test_importer.py
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
 ├── administration/
+│   ├── README.md
 │   ├── install.sh
-│   ├── portainer-agents.py
 │   ├── configure.sh
 │   ├── check.sh
-│   ├── README.md
+│   ├── inventory.py
+│   ├── inventory/README.md
 │   └── stacks/
 │       ├── portainer/compose.yaml
 │       ├── uptime-kuma/compose.yaml
 │       ├── beszel-hub/compose.yaml
 │       └── dozzle/compose.yaml
-├── reseau/
+├── divertissement/
+│   ├── README.md
 │   ├── install.sh
 │   ├── configure.sh
 │   ├── check.sh
-│   ├── render_unbound_config.py
-│   ├── render_kea_config.py
-│   ├── README.md
-│   ├── stacks/kea/compose.yaml
-│   └── tests/test_kea_config.py
+│   ├── .env.example
 │   └── stacks/
-└── divertissement/
+│       ├── jellyfin/compose.yaml
+│       ├── navidrome/compose.yaml
+│       ├── audiobookshelf/compose.yaml
+│       ├── kavita/compose.yaml
+│       ├── immich/compose.yaml
+│       └── romm/compose.yaml
+└── reseau/
+    ├── README.md
     ├── install.sh
     ├── configure.sh
     ├── check.sh
-    ├── .env.example
-    ├── README.md
+    ├── render_kea_config.py
+    ├── render_unbound_config.py
+    ├── tests/
     └── stacks/
-        ├── jellyfin/compose.yaml
-        ├── navidrome/compose.yaml
-        ├── audiobookshelf/compose.yaml
-        ├── kavita/compose.yaml
-        └── immich/compose.yaml
+        ├── adguardhome/
+        ├── kea/
+        ├── nginx-proxy-manager/
+        ├── pihole/
+        ├── technitium/
+        ├── traefik/
+        └── unbound/
 ~~~
 
-Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Le mode `prepare` est le mode par défaut et ne nécessite pas Portainer. Les stacks sont ensuite importées dans Portainer par l'outil commun, ou via le mode `direct` explicite. Le profil Administration fournit le Portainer Server central et les outils de supervision ; les Agents s'exécutent sur les VM distantes.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
+Chaque profil dispose de sa documentation complète. Le socle standards prépare Debian et fournit les prérequis système communs. Les profils spécialisés réutilisent Standards, configurent leurs stockages et préparent leurs applications avec le moteur commun `profiles/common/`. Administration est particulier : Portainer Server est initialisé localement avec `--bootstrap-portainer`, tandis que ses services complémentaires passent par le moteur commun. Le mode `prepare` est le mode par défaut pour les profils applicatifs et ne nécessite pas Portainer. Divertissement et Réseau proposent aussi un mode `direct` explicite ; Administration prépare ses services complémentaires pour un import différé. Le profil Administration fournit le bootstrap local de Portainer Server et les outils de supervision. Les Agents standards peuvent être préparés puis démarrés explicitement sur chaque VM distante avec profiles/administration/agent/install.sh. Leur ajout comme environnement dans Portainer Server reste manuel ; Edge Agent n'est pas encore intégré.  Une application = une stack indépendante, modifiable depuis l'interface Portainer.
 
 ## Lancer un profil
 
