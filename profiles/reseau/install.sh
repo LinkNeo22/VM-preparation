@@ -271,15 +271,35 @@ else
   mv "$env_tmp" "$DATA_DIR/.env"
 fi
 
-mkdir -p "$DATA_DIR/stacks/$SERVICES"
+required_dirs=("$DATA_DIR/stacks/$SERVICES")
 case "$SERVICES" in
-  adguardhome) install -d -m 0750 "$DATA_DIR/adguardhome/work" "$DATA_DIR/adguardhome/conf" ;;
-  pihole) install -d -m 0750 "$DATA_DIR/pihole/etc-pihole" "$DATA_DIR/pihole/etc-dnsmasq.d" ;;
-  technitium) install -d -m 0750 "$DATA_DIR/technitium/config" ;;
-  unbound) install -d -o 1000 -g 1000 -m 0750 "$DATA_DIR/unbound/conf" ;;
-  nginx-proxy-manager) install -d -m 0750 "$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt" ;;
-  traefik) install -d -m 0750 "$DATA_DIR/traefik/dynamic" ;;
+  adguardhome) required_dirs+=("$DATA_DIR/adguardhome/work" "$DATA_DIR/adguardhome/conf") ;;
+  pihole) required_dirs+=("$DATA_DIR/pihole/etc-pihole" "$DATA_DIR/pihole/etc-dnsmasq.d") ;;
+  technitium) required_dirs+=("$DATA_DIR/technitium/config") ;;
+  unbound) required_dirs+=("$DATA_DIR/unbound/conf") ;;
+  nginx-proxy-manager) required_dirs+=("$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt") ;;
+  traefik) required_dirs+=("$DATA_DIR/traefik/dynamic") ;;
 esac
+missing_dirs=()
+for directory in "${required_dirs[@]}"; do
+  [[ -d "$directory" ]] || missing_dirs+=("$directory")
+done
+if (("${#missing_dirs[@]}" > 0)) && (( CONFIRM_CREATE_DATA_DIRS == 0 )); then
+  printf '[INFO] Répertoires à créer :\n'
+  printf '  - %s\n' "${missing_dirs[@]}"
+  if (( NON_INTERACTIVE )) || [[ ! -t 0 ]]; then
+    die "Ajouter --confirm-create-data-dirs après vérification des répertoires."
+  fi
+  read -r -p "Créer ces répertoires sans toucher aux données existantes ? [o/N] " answer
+  [[ "${answer,,}" == o || "${answer,,}" == oui ]] || die "Création des répertoires annulée."
+fi
+for directory in "${required_dirs[@]}"; do
+  if [[ "$SERVICES" == unbound && "$directory" == "$DATA_DIR/unbound/conf" ]]; then
+    install -d -o 1000 -g 1000 -m 0750 "$directory"
+  else
+    install -d -m 0750 "$directory"
+  fi
+done
 if [[ "$SERVICES" == traefik && ! -e "$DATA_DIR/traefik/dynamic/empty.yaml" ]]; then
   install -m 0640 "$SCRIPT_DIR/stacks/traefik/dynamic/empty.yaml" "$DATA_DIR/traefik/dynamic/empty.yaml"
 fi
