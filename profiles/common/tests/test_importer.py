@@ -13,10 +13,10 @@ class ImportSimulationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         root = Path(temp.name)
         (root / "app").mkdir()
-        compose = "services:\n  app:\n    image: example/app:1\n    container_name: app-container\n"
+        compose = "services:\n  app:\n    image: example/app:1\n    container_name: app-container\n    volumes:\n      - ${DATA_DIR}/config:/config\n"
         (root / "app/compose.yaml").write_text(compose)
         value = "<SECRET_REQUIRED>" if secret else "safe-value"
-        (root / "app/stack.env").write_text(f"DB_PASSWORD={value}\n")
+        (root / "app/stack.env").write_text(f"DB_PASSWORD={value}\nDATA_DIR=/srv/appdata\n")
         manifest = {
             "manifest_version": 1,
             "profile": "test",
@@ -24,7 +24,7 @@ class ImportSimulationTests(unittest.TestCase):
             "applications": [{
                 "service":"app","stack_name":"test-app","compose":"app/compose.yaml",
                 "stack_env":"app/stack.env","compose_sha256":hashlib.sha256(compose.encode()).hexdigest(),
-                "environment_variables":["DB_PASSWORD"],"secret_variables":["DB_PASSWORD"],"storage_paths":{}
+                "environment_variables":["DB_PASSWORD","DATA_DIR"],"secret_variables":["DB_PASSWORD"],"storage_paths":{"DATA_DIR":"/srv/appdata"}
             }]
         }
         manifest_path = root / "manifest.json"
@@ -82,6 +82,51 @@ class ImportSimulationTests(unittest.TestCase):
                  patch("builtins.input", return_value="7"):
                 with self.assertRaises(SystemExit):
                     portainer_import.main()
+        finally:
+            temp.cleanup()
+
+    def test_refuses_modified_storage_variable(self):
+        temp, root = self.make_bundle()
+        try:
+            env_file = root / "app/stack.env"
+            env_file.write_text(env_file.read_text().replace("/srv/appdata", "/other/path"))
+            responses = [
+                [{"Id":7,"Name":"target-vm","Status":1,"Type":2}],
+                {"ID":"engine-123","Name":"target-vm","Swarm":{"LocalNodeState":"inactive"}},
+                []
+            ]
+            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \\
+                 patch.object(portainer_import, "request", side_effect=responses), \\
+                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \\
+                 patch("builtins.input", return_value="7"):
+                with self.assertRaises(SystemExit):
+                    portainer_import.main()
+        finally:
+            temp.cleanup()
+
+    def test_resume_skips_stack_created_by_same_import(self):
+        temp, root = self.make_bundle()
+        try:
+            manifest_hash = hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest()
+            (root / "import-history.json").write_text(json.dumps({
+                "manifest_sha256": manifest_hash,
+                "portainer_url": "https://portainer.invalid",
+                "endpoint_id": 7,
+                "results": [{"stack":"test-app","stack_id":42,"created":True,"containers_running":True}]
+            }))
+            responses = [
+                [{"Id":7,"Name":"target-vm","Status":1,"Type":2}],
+                {"ID":"engine-123","Name":"target-vm","Swarm":{"LocalNodeState":"inactive"}},
+                [{"Id":42,"Name":"test-app","EndpointId":7}],
+                [{"Names":["/app-container"],"State":"running"}]
+            ]
+            with patch.object(sys, "argv", ["portainer-import.py","--directory",str(root),"--url","https://portainer.invalid"]), \\
+                 patch.object(portainer_import, "request", side_effect=responses), \\
+                 patch.object(portainer_import.getpass, "getpass", return_value="api-token"), \\
+                 patch("builtins.input", return_value="7"):
+                portainer_import.main()
+            self.assertEqual(len(responses), 4)
+            self.assertIn("test-app", [item["stack"] for item in json.loads((root / "import-history.json").read_text())["results"]])
         finally:
             temp.cleanup()
 
