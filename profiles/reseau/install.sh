@@ -225,30 +225,11 @@ if [[ "$SERVICES" == unbound ]]; then
     [[ -n "$lan_interface_cidr" ]] || die "Impossible de détecter le préfixe réseau de BIND_ADDRESS."
   fi
   unbound_conf_tmp="$unbound_conf_target.tmp.$$"
-  python3 - "$unbound_conf_source" "$unbound_conf_tmp" "$docker_bridge_cidr" "$lan_interface_cidr" <<'PY'
-import ipaddress, pathlib, sys
-template_path, output_path, docker_raw, lan_raw = sys.argv[1:]
-try:
-    docker_network = ipaddress.ip_network(docker_raw, strict=False)
-    if not docker_network.is_private:
-        raise ValueError("Le sous-réseau bridge Docker détecté n'est pas privé.")
-    lan_network = None
-    if lan_raw:
-        interface = ipaddress.ip_interface(lan_raw)
-        if interface.version != 4 or not interface.ip.is_private or not interface.network.is_private:
-            raise ValueError("BIND_ADDRESS doit appartenir à un réseau IPv4 privé pour Unbound.")
-        lan_network = interface.network
-except ValueError as exc:
-    raise SystemExit(f"Configuration réseau Unbound invalide : {exc}")
-config = pathlib.Path(template_path).read_text(encoding="utf-8")
-config = config.replace("__DOCKER_BRIDGE_CIDR__", str(docker_network))
-lan_rule = f"  access-control: {lan_network} allow" if lan_network else ""
-config = config.replace("#__LAN_ACCESS_CONTROL__", lan_rule)
-if "__DOCKER_BRIDGE_CIDR__" in config or "__LAN_ACCESS_CONTROL__" in config:
-    raise SystemExit("Un marqueur de configuration Unbound n'a pas été remplacé.")
-pathlib.Path(output_path).write_text(config, encoding="utf-8")
-PY
-  chown 1000:1000 "$unbound_conf_tmp"
+  python3 "$SCRIPT_DIR/render_unbound_config.py" \
+    --template "$unbound_conf_source" \
+    --output "$unbound_conf_tmp" \
+    --docker-cidr "$docker_bridge_cidr" \
+    --lan-interface-cidr "$lan_interface_cidr"  chown 1000:1000 "$unbound_conf_tmp"
   chmod 0640 "$unbound_conf_tmp"
   if [[ -e "$unbound_conf_target" ]]; then
     if cmp -s "$unbound_conf_tmp" "$unbound_conf_target"; then
