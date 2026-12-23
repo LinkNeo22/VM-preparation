@@ -5,6 +5,7 @@ STATE_DIR="/etc/vm-preparation/profiles/administration"
 # shellcheck disable=SC1090
 source "$STATE_DIR/config.env"
 REQUIRE_RUNNING=0
+PORTAINER_EXPECT_RUNNING="${PORTAINER_EXPECT_RUNNING:-${BOOTSTRAP_PORTAINER:-0}}"
 case "${1:-}" in
   "") ;;
   --require-running) REQUIRE_RUNNING=1 ;;
@@ -24,16 +25,19 @@ declare -A expected=(
 )
 IFS=',' read -r -a selected <<< "$SERVICES"
 for service in "${selected[@]}"; do
-  [[ "$service" == "portainer" && "${BOOTSTRAP_PORTAINER:-0}" != "1" ]] && {
+  [[ "$service" == "portainer" && "$PORTAINER_EXPECT_RUNNING" != "1" ]] && {
     echo "[INFO] Portainer Server est préparé mais son bootstrap local n'a pas été demandé."
     continue
   }
   names="${expected[$service]:-}"
   [[ -n "$names" ]] || continue
   for name in $names; do
-    status="$(docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}' "$name" 2>/dev/null || true)"
-    if [[ "$status" == "running" || "$status" == "running healthy" ]]; then
-      echo "[OK] $name : $status"
+    status="$(docker inspect --format '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null || true)"
+    state="${status%%|*}"
+    health="${status#*|}"
+    if [[ "$state" == "running" ]]; then
+      echo "[OK] $name : running (health=$health)"
+      [[ "$health" != "unhealthy" ]] || echo "[AVERTISSEMENT] $name est démarré mais son healthcheck est unhealthy." >&2
     elif [[ -z "$status" ]]; then
       echo "[INFO] $name : absent (stack non importée ou non démarrée)"
       (( REQUIRE_RUNNING )) && failed=1
