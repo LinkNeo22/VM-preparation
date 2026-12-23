@@ -22,6 +22,7 @@ on:
       - "profiles/**/*.sh"
       - "profiles/**/*.yaml"
       - "profiles/common/**/*.py"
+      - "profiles/reseau/**/*.py"
       - "profiles/common/tests/**/*.py"
       - "docs/**/*.md"
       - "profiles/**/.env.example"
@@ -56,17 +57,21 @@ jobs:
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^reseau$"
-          test "$(bash ./profiles/reseau/install.sh --version)" = "0.3.0"
+          test "$(bash ./profiles/reseau/install.sh --version)" = "0.4.0"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/reseau/install.sh --help | grep -q -- "unbound"
           bash ./profiles/reseau/install.sh --help | grep -q -- "nginx-proxy-manager"
           bash ./profiles/reseau/install.sh --help | grep -q -- "traefik"
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services unbound --data-dir /tmp/test-network
           bash ./profiles/reseau/check.sh --help | grep -q -- "--wait"
+          bash ./profiles/reseau/install.sh --help | grep -q -- "--mode"
+          bash ./profiles/reseau/install.sh --help | grep -q -- "--confirm-import"
+          bash ./profiles/reseau/configure.sh --help | grep -q -- "--file"
           bash ./profiles/reseau/check.sh --help | grep -q -- "unbound"
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services adguardhome --data-dir /tmp/test-network
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services nginx-proxy-manager --data-dir /tmp/test-network
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services traefik --data-dir /tmp/test-network
+          bash ./profiles/reseau/install.sh --dry-run --non-interactive --mode direct --allow-all-interfaces --services traefik --data-dir /tmp/test-network
           bash ./profiles/reseau/check.sh --help | grep -q -- "nginx-proxy-manager"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
