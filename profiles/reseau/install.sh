@@ -361,7 +361,7 @@ if [[ "$SERVICES" == unbound ]]; then
     if grep -Eq '^\.[[:space:]]+IN[[:space:]]+DS[[:space:]]+38696[[:space:]]' "$unbound_key"; then
       grep -Fqx "$current_anchor" "$unbound_key" || die "L'ancre KSK-2024 présente dans root.key ne correspond pas à la valeur IANA attendue."
     else
-      printf '\\n%s\\n' "$current_anchor" >> "$unbound_key"
+      printf '\n%s\n' "$current_anchor" >> "$unbound_key"
       log "Ancre DNSSEC KSK-2024 ajoutée au root.key existant."
     fi
     key_mode="$(stat -c '%a' "$unbound_key")"
