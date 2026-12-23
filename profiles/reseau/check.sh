@@ -7,7 +7,7 @@ WAIT_SECONDS=60
 
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 usage() {
-  echo "Usage: sudo bash check.sh [--services adguardhome|pihole|technitium|unbound] [--wait SECONDS]"
+  echo "Usage: sudo bash check.sh [--services adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik] [--wait SECONDS]"
 }
 
 while (($#)); do
@@ -25,7 +25,7 @@ done
 source "$CONFIG_FILE"
 SERVICES="${REQUESTED_SERVICES:-${SERVICES:-}}"
 [[ -n "$SERVICES" ]] || die "Aucun service enregistré dans la configuration."
-[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound)$ ]] || die "Service enregistré invalide."
+[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik)$ ]] || die "Service enregistré invalide."
 
 command -v docker >/dev/null 2>&1 || die "Docker absent."
 command -v curl >/dev/null 2>&1 || die "curl absent."
@@ -43,6 +43,8 @@ case "$SERVICES" in
   pihole) admin_ports=(80); dns_port=53 ;;
   technitium) admin_ports=(5380); dns_port=53 ;;
   unbound) admin_ports=(); dns_port=5335 ;;
+  nginx-proxy-manager) admin_ports=(81); dns_port="" ;;
+  traefik) admin_ports=(); dns_port="" ;;
 esac
 host="${BIND_ADDRESS:-127.0.0.1}"
 
@@ -84,7 +86,7 @@ check_once() {
     echo "[ATTENTE] $container_name : $state."
     return 1
   fi
-  if ! dns_probe; then
+  if [[ -n "$dns_port" ]] && ! dns_probe; then
     echo "[ATTENTE] Le service DNS ne répond pas encore."
     return 1
   fi
@@ -100,6 +102,13 @@ check_once() {
   if [[ "$SERVICES" == unbound ]]; then
     admin_ok=1
     echo "[INFO] Unbound ne fournit pas d’interface Web ; administration par fichier de configuration."
+  elif [[ "$SERVICES" == traefik ]]; then
+    admin_ok=1
+    echo "[INFO] Traefik est actif. Les routes ne seront testables qu'après ajout d'une configuration dynamique."
+  fi
+  if [[ "$SERVICES" == nginx-proxy-manager && $admin_ok -eq 0 ]]; then
+    echo "[ATTENTE] Interface d'administration Nginx Proxy Manager non joignable sur le port 81."
+    return 1
   fi
   if (( admin_ok == 0 )); then
     echo "[ATTENTE] Interface d'administration non joignable sur les ports attendus : ${admin_ports[*]}."
