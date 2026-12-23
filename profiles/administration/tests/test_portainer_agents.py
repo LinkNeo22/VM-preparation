@@ -101,8 +101,8 @@ class AgentDiscoveryTests(unittest.TestCase):
         request = urlopen.call_args.args[0]
         body = request.data
         self.assertEqual(result, {"Id": 3})
-        self.assertIn(b"Content-Disposition: form-data; name=\"Name\"\\r\\n\\r\\n", body)
-        self.assertIn(b"VM test\\r\\n", body)
+        self.assertIn(b"Content-Disposition: form-data; name=\"Name\"\r\n\r\n", body)
+        self.assertIn(b"VM test\r\n", body)
         self.assertIn("multipart/form-data; boundary=", request.headers["Content-type"])
 
 if __name__ == "__main__":
