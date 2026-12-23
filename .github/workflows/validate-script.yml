@@ -56,7 +56,6 @@ jobs:
           python3 -m unittest discover -s profiles/reseau/tests -v
       - name: Validate profile CLI
         run: |
-          set -x
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^reseau$"
           test "$(bash ./profiles/reseau/install.sh --version)" = "0.4.0"
