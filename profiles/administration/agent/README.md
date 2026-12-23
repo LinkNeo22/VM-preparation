@@ -48,7 +48,7 @@ Dans Portainer Server :
 1. Ouvrir **Environments → Add environment**.
 2. Choisir **Docker Standalone**, puis **Agent**.
 3. Donner un nom descriptif à l'environnement.
-4. Saisir l'adresse de l'Agent sous la forme `<IPv4_LAN_DE_LA_VM_DISTANTE>:9001`, sans préfixe `https://`.
+4. Saisir l'adresse de l'Agent sous la forme `<IPv4_LAN_DE_LA_VM_DISTANTE>:<PORT_AGENT>`, sans préfixe `https://`. Utiliser le port choisi avec `--port` (9001 par défaut).
 5. Cliquer sur **Connect**.
 
 La connexion Agent utilise HTTPS avec un certificat généré par l'Agent. L'Agent standard doit être joignable depuis Portainer Server sur le port TCP choisi. Restreindre les règles de pare-feu et les ACL à la VM Administration. Le projet ne modifie pas le pare-feu automatiquement.
