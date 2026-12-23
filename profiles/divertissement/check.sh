@@ -23,7 +23,7 @@ REQUESTED_SERVICES="$SERVICES"
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
 SERVICES="${REQUESTED_SERVICES:-${SERVICES:-jellyfin}}"
-[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich|romm)(,(jellyfin|navidrome|audiobookshelf|kavita|immich|romm))*$ ]] || die "Liste de services invalide."
 IFS=',' read -r -a selected_services <<< "$SERVICES"
 declare -A unique_services=()
 for service in "${selected_services[@]}"; do
@@ -45,6 +45,7 @@ container_names() {
     audiobookshelf) printf '%s\n' divertissement-audiobookshelf ;;
     kavita) printf '%s\n' divertissement-kavita ;;
     immich) printf '%s\n' divertissement-immich-server divertissement-immich-machine-learning divertissement-immich-valkey divertissement-immich-postgres ;;
+    romm) printf '%s\n' divertissement-romm divertissement-romm-db ;;
   esac
 }
 service_port() {
@@ -54,6 +55,7 @@ service_port() {
     audiobookshelf) echo 13378 ;;
     kavita) echo 5000 ;;
     immich) echo 2283 ;;
+    romm) echo 8080 ;;
   esac
 }
 check_one() {
