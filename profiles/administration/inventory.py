@@ -30,7 +30,6 @@ def load(path):
 
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
     data["updated_at"] = now()
     fd, temp_name = tempfile.mkstemp(prefix=".inventory-", dir=path.parent, text=True)
     try:
@@ -91,7 +90,8 @@ def main():
     remove.add_argument("--confirm", action="store_true")
     args = parser.parse_args()
     path = args.file or (args.data_dir / "inventory" / "vms.json")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if args.file is None:\n        os.chmod(path.parent, 0o700)
     lock_fd = os.open(path.with_suffix(path.suffix + ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
