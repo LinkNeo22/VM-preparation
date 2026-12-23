@@ -36,6 +36,8 @@ Services :
 - Outils de diagnostic réseau
 - Traefik ou Nginx Proxy Manager
 
+Profil présent dans le dépôt : `profiles/reseau/` (AdGuard Home, Pi-hole ou Technitium DNS ; un seul serveur principal par VM). Unbound, Kea DHCP et les reverse proxies restent des extensions à intégrer.
+
 4. STOCKAGE / PARTAGES
 ---------------------
 Services :
