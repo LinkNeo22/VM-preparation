@@ -204,6 +204,7 @@ if [[ "$SERVICES" == kea ]]; then
   [[ "$KEA_VALID_LIFETIME" =~ ^[0-9]+$ ]] || die "--kea-valid-lifetime doit être un nombre de secondes."
   command -v ip >/dev/null 2>&1 || die "iproute2 requis pour Kea."
   ip link show dev "$KEA_INTERFACE" >/dev/null 2>&1 || die "Interface réseau inconnue : $KEA_INTERFACE."
+  ip -o link show dev "$KEA_INTERFACE" | grep -Eq '<[^>]*UP[,>]' || die "L'interface $KEA_INTERFACE doit être active (UP)."
   if (( CONFIRM_DHCP_AUTHORITY == 0 )); then
     if (( NON_INTERACTIVE )) || [[ ! -t 0 ]]; then
       die "Kea exige --confirm-dhcp-authority : désactiver d'abord le DHCP existant du réseau."
