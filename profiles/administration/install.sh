@@ -86,7 +86,7 @@ else
   BIND_ADDRESS="0.0.0.0"
 fi
 [[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
-(( BOOTSTRAP_PORTAINER == 0 || MODE == "prepare" )) || die "Le bootstrap Portainer et l’import direct doivent être exécutés en deux étapes : initialiser Portainer, puis relancer en --mode direct."
+if (( BOOTSTRAP_PORTAINER )) && [[ "$MODE" != "prepare" ]]; then die "Le bootstrap Portainer et l’import direct doivent être exécutés en deux étapes : initialiser Portainer, puis relancer en --mode direct."; fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
 for service in "${selected[@]}"; do
