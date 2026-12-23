@@ -91,8 +91,8 @@ class DeploymentTests(unittest.TestCase):
             (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
             compose = (
                 'services:\n  app:\n    image: jc21/nginx-proxy-manager:2.17.1\n'
-                '    environment:\n      TZ: \${TZ:-Etc/UTC}\n'
-                '    volumes:\n      - \${DATA_DIR:?required}/nginx-proxy-manager/data:/data\n'
+                '    environment:\n      TZ: ${TZ:-Etc/UTC}\n'
+                '    volumes:\n      - ${DATA_DIR:?required}/nginx-proxy-manager/data:/data\n'
             )
             (folder / "compose.yaml").write_text(compose)
             Args = type("Args", (), {
