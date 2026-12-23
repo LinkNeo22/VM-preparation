@@ -26,12 +26,40 @@ class AdministrationProfileContractTests(unittest.TestCase):
         verifier = self.read("profiles/common/verify-target.py")
         self.assertIn('{"administration-netbox"} if service == "netbox"', verifier)
         self.assertIn('metadata.st_gid != 0', verifier)
-        self.assertIn('metadata.st_mode & 0o020', verifier)
+        self.assertIn('(metadata.st_mode & 0o030) != 0o030', verifier)
 
     def test_check_can_require_running_services(self):
         checker = self.read("profiles/administration/check.sh")
         self.assertIn("--require-running", checker)
         self.assertIn("docker inspect", checker)
+
+    def test_remote_agent_is_explicit_bootstrap_and_uses_local_standards(self):
+        installer = self.read("profiles/administration/agent/install.sh")
+        compose = self.read("profiles/administration/agent/compose.yaml")
+        self.assertIn('PROFILES_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"', installer)
+        self.assertIn('STANDARDS_SCRIPT="$PROFILES_DIR/standards/prepare-vm-debian.sh"', installer)
+        self.assertIn("if (( INSTALL_AGENT )); then", installer)
+        self.assertIn("docker compose --project-name vm-preparation-portainer-agent", installer)
+        self.assertIn("docker info --format", installer)
+        self.assertIn("/var/run/docker.sock:/var/run/docker.sock", compose)
+        self.assertIn("/var/lib/docker/volumes", compose)
+        self.assertNotIn("- /:/host", compose)
+
+    def test_agent_check_and_docs_describe_manual_enrollment(self):
+        checker = self.read("profiles/administration/agent/check.sh")
+        docs = self.read("profiles/administration/agent/README.md")
+        self.assertIn("docker inspect", checker)
+        self.assertIn("Environments → Add environment", docs)
+        self.assertIn("cinq minutes", docs)
+        self.assertIn("ne modifie pas le pare-feu", docs)
+
+    def test_portainer_bootstrap_state_survives_reconfiguration(self):
+        installer = self.read("profiles/administration/install.sh")
+        checker = self.read("profiles/administration/check.sh")
+        self.assertIn("PORTAINER_EXPECT_RUNNING", installer)
+        self.assertIn("PORTAINER_EXPECT_RUNNING", checker)
+        self.assertIn('ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"', installer)
+        self.assertIn("running", checker)
 
 if __name__ == "__main__":
     unittest.main()
