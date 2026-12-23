@@ -100,6 +100,33 @@ finally:
 print(f"[OK] DNS UDP et TCP/{port} répond depuis {server} (réponses UDP : {answers}).")
 PY
 }
+dnssec_probe() {
+  python3 - "$host" "$1" <<'PY'
+import secrets, socket, struct, sys
+server, port = sys.argv[1], int(sys.argv[2])
+identifier = secrets.randbelow(65536)
+qname = b"".join(bytes((len(label),)) + label for label in (b"cloudflare", b"com")) + b"\x00"
+question = qname + struct.pack("!HH", 1, 1)
+opt = b"\x00" + struct.pack("!HHIH", 41, 1232, 0x8000, 0)
+packet = struct.pack("!HHHHHH", identifier, 0x0120, 1, 0, 0, 1) + question + opt
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.settimeout(5)
+try:
+    sock.sendto(packet, (server, port))
+    response, _ = sock.recvfrom(4096)
+finally:
+    sock.close()
+if len(response) < 12:
+    raise SystemExit("Réponse DNSSEC trop courte.")
+reply_id, flags, questions, answers, _, _ = struct.unpack("!HHHHHH", response[:12])
+if reply_id != identifier or not (flags & 0x8000) or questions != 1 or (flags & 0x000F):
+    raise SystemExit("Réponse DNSSEC invalide ou en erreur.")
+if not (flags & 0x0020):
+    raise SystemExit("Le bit AD est absent : réponse non confirmée comme validée DNSSEC.")
+print("[OK] Unbound a retourné une réponse cloudflare.com marquée AD (DNSSEC validé).")
+PY
+}
+
 check_once() {
   local service="$1" container_name="reseau-$1" state code admin_ok=0 port dns_port=""
   local -a admin_ports=()
@@ -124,6 +151,10 @@ check_once() {
   fi
   if [[ -n "$dns_port" ]] && ! dns_probe "$service" "$dns_port"; then
     echo "[ATTENTE] Le service DNS $service ne répond pas en UDP et TCP."
+    return 1
+  fi
+  if [[ "$service" == unbound ]] && ! dnssec_probe "$dns_port"; then
+    echo "[ATTENTE] La validation DNSSEC Unbound n’est pas confirmée."
     return 1
   fi
   case "$service" in
