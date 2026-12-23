@@ -153,7 +153,7 @@ class ImportSimulationTests(unittest.TestCase):
                  patch("builtins.input", side_effect=["7","oui"]):
                 portainer_import.main()
             post = next(call for call in calls if call[0] == "POST")
-            self.assertEqual(post[2]["Env"], [{"name":"DB_PASSWORD","value":"secret-value"}])
+            self.assertEqual(post[2]["Env"], [{"name":"DB_PASSWORD","value":"secret-value"},{"name":"DATA_DIR","value":"/srv/appdata"}])
             history = json.loads((root / "import-history.json").read_text())
             self.assertTrue(history["results"][0]["containers_running"])
             self.assertNotIn("secret-value", (root / "import-history.json").read_text())
