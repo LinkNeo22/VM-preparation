@@ -1,6 +1,7 @@
 name: reseau-pihole
 services:
   pihole:
+    network_mode: bridge
     image: pihole/pihole:2026.12.0
     container_name: reseau-pihole
     hostname: reseau-pihole
