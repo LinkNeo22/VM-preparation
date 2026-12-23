@@ -666,3 +666,25 @@ Aucune opération destructive ne doit être exécutée implicitement.
 L'outil d'inventaire doit protéger les fichiers (répertoire 0700,
 fichier 0600), écrire atomiquement, valider le schéma et ne jamais
 enregistrer de mots de passe, jetons, clés privées ou secrets.
+
+
+18. NETBOX ET CATALOGUES PORTAINER EXTERNES
+-------------------------------------------
+
+NetBox Community peut être proposé comme service facultatif du profil
+Administration pour l'inventaire DCIM/IPAM. Sa stack doit être autonome,
+inclure ses dépendances nécessaires (PostgreSQL et Valkey), conserver ses
+données dans des volumes persistants configurables et utiliser des secrets
+générés localement. Les secrets ne doivent jamais être exportés en clair
+dans les archives de déploiement.
+
+NetBox est un référentiel d'inventaire, pas un outil de découverte ou de
+supervision en temps réel. Les synchronisations avec les hyperviseurs et
+les autres sources ne doivent être activées que par des adaptateurs
+explicites, facultatifs, documentés et utilisant des droits minimaux.
+
+Le projet ne doit pas créer ni maintenir un catalogue officiel
+VM-preparation d'applications Docker. Portainer conserve ses App Templates
+natifs et l'utilisateur peut configurer lui-même des catalogues tiers
+compatibles. Les catalogues communautaires restent externes, non garantis
+par le projet et chaque modèle doit être vérifié avant déploiement.
