@@ -1,8 +1,8 @@
 # Profil Divertissement
 
-Version 2.5.1 — profil multimédia Debian 12/13. Par défaut, il prépare localement une stack Compose indépendante pour chaque service sélectionné, sans Portainer et sans démarrer les applications. Il peut aussi importer les stacks dans Portainer avec le moteur commun du dépôt, en mode différé ou en mode direct explicite. Chaque application importée reste visible et modifiable depuis l'interface Web Portainer.
+Version 2.6.0 — profil multimédia Debian 12/13. Par défaut, il prépare localement une stack Compose indépendante pour chaque service sélectionné, sans Portainer et sans démarrer les applications. Il peut aussi importer les stacks dans Portainer avec le moteur commun du dépôt, en mode différé ou en mode direct explicite. Chaque application importée reste visible et modifiable depuis l'interface Web Portainer.
 
-Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita et Immich sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
+Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshelf, Kavita, Immich et RomM sont optionnels et doivent être demandés explicitement avec `--services`. Le profil ne déploie jamais les cinq applications dans un unique Compose. Il ne supprime aucune stack, aucun volume et aucune donnée. Retirer un service de `--services` ne l'arrête pas et ne le supprime pas : la stack déjà déployée reste active dans Portainer jusqu'à une action manuelle explicite.
 
 ## 1. Services
 
@@ -13,8 +13,9 @@ Jellyfin est le seul service sélectionné par défaut. Navidrome, Audiobookshel
 | divertissement-audiobookshelf | Livres audio et podcasts | 13378 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
 | divertissement-kavita | Mangas, BD et livres numériques | 5000 | Un ou plusieurs dossiers de bibliothèques choisis à l'installation |
 | divertissement-immich | Photos et vidéos personnelles | 2283 | Dossier d'import accessible en écriture ; bibliothèques externes facultatives en lecture seule ; base PostgreSQL sur stockage local |
+| divertissement-romm | Gestion de jeux rétro, ROMs, jaquettes et sauvegardes | 8080 | Dossier ROMs en lecture seule ; dossier assets en écriture ; MariaDB persistée dans un volume Docker nommé |
 
-Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2 et Immich v4.0.1, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
+Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Kavita 0.9.2, Immich v4.0.1 et RomM 4.9.0 avec MariaDB 11.4, avec PostgreSQL VectorChord et Valkey. Audiobookshelf 3.x n'est pas activé par défaut : il s'agit d'une version majeure récente à migrer volontairement après sauvegarde et vérification de compatibilité.
 
 ## 2. Prérequis
 
@@ -60,7 +61,7 @@ Pendant l'installation, un ou plusieurs chemins sont demandés séparément pour
 | Immich — base | Dossier local pour PostgreSQL, idéalement SSD ; NFS/SMB interdits | `/var/lib/postgresql/data` |
 | Immich — bibliothèque externe (facultative) | Un ou plusieurs dossiers de photos/vidéos existantes à consulter | `/external/library-1`, `/external/library-2`, etc. |
 
-Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule : le premier dossier conserve le chemin historique (`/media`, `/music` ou `/library`) et les suivants apparaissent sous `library-2`, `library-3`, etc. Dans Audiobookshelf et Kavita, ajouter chaque emplacement dans l'interface après import. Dans Jellyfin, ajouter les chemins de bibliothèques correspondants ; dans Navidrome, les dossiers sont regroupés sous `/music`. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. Les bibliothèques externes Immich sont montées en lecture seule sous `/external/library-N`, puis doivent être ajoutées depuis l'interface Immich. Le serveur Immich utilise PUID:PGID configuré et le script vérifie cet accès en écriture. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 ; il reste dans le dossier local de déploiement et n'est pas inclus dans l'archive transférée.
+Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule : le premier dossier conserve le chemin historique (`/media`, `/music` ou `/library`) et les suivants apparaissent sous `library-2`, `library-3`, etc. Dans Audiobookshelf et Kavita, ajouter chaque emplacement dans l'interface après import. Dans Jellyfin, ajouter les chemins de bibliothèques correspondants ; dans Navidrome, les dossiers sont regroupés sous `/music`. Immich écrit dans son dossier d'import : ce dossier ne doit pas être monté en lecture seule. RomM consulte les ROMs en lecture seule et écrit dans son dossier assets. Les secrets MariaDB et JWT RomM sont générés automatiquement et conservés dans le fichier .env local protégé en 0600. La base MariaDB utilise un volume Docker nommé indépendant des bibliothèques et doit être sauvegardée séparément. Les bibliothèques externes Immich sont montées en lecture seule sous `/external/library-N`, puis doivent être ajoutées depuis l'interface Immich. Le serveur Immich utilise PUID:PGID configuré et le script vérifie cet accès en écriture. La base PostgreSQL doit rester sur un système de fichiers local (de préférence SSD), jamais sur NFS/SMB. Le mot de passe PostgreSQL est généré automatiquement, conservé dans le fichier `.env` protégé en 0600 ; il reste dans le dossier local de déploiement et n'est pas inclus dans l'archive transférée.
 
 La racine DATA_DIR des configurations, caches et fichiers Compose doit être choisie explicitement pendant l'installation ou avec --data-dir ; aucun chemin personnel n'est imposé par défaut. Son dossier parent doit déjà exister ; le profil ne crée que DATA_DIR et ses sous-dossiers applicatifs après confirmation. Les répertoires applicatifs manquants sont listés et leur création est soumise à confirmation. En mode non interactif, ajouter --confirm-create-data-dirs après avoir vérifié la liste attendue. Les chemins des bibliothèques doivent être absolus et déjà accessibles sur la VM. Un montage local, NFS ou autre stockage doit être monté avant le lancement du script. Les options de bibliothèques peuvent être répétées pour monter plusieurs dossiers indépendants dans un même service. Les chemins sont enregistrés et les Compose locaux sont générés avec les montages correspondants. Avant leur enregistrement définitif, chaque fichier Compose généré est validé avec Docker Compose et le fichier `.env` correspondant ; une configuration invalide bloque la suite de la préparation. Si tu ajoutes ou modifies des chemins sur une installation existante, utiliser `--force-config` pour sauvegarder puis remplacer les fichiers locaux générés ; les stacks déjà présentes dans Portainer ne sont jamais modifiées par l'importateur commun. Le profil refuse un dossier absent ou un stockage non monté : il ne crée jamais de faux dossier média sur le disque système. Le dossier PostgreSQL doit exister avant l’installation, être dédié à cette base et être sur un système de fichiers local. Le script refuse qu'il soit identique, imbriqué dans le dossier d'import Immich ou dans le dossier de données du profil. Il teste réellement l'accès en lecture/écriture au dossier PostgreSQL avec UID:GID 999:999, sans modifier son propriétaire. Ne pas réutiliser le dossier de médias ou celui des imports Immich. Les bibliothèques Jellyfin, Navidrome, Audiobookshelf et Kavita sont montées en lecture seule. Immich écrit dans son stockage d’import ; le serveur s'exécute avec PUID:PGID (UID:GID de l'utilisateur qui lance sudo, sinon 1000:1000), dont les droits sont vérifiés avant le déploiement.
 
@@ -127,6 +128,8 @@ Sans `--api-key-file`, le jeton est demandé de manière masquée. En mode non i
 | `--immich-upload-dir PATH` | Dossier d'import Immich, en écriture |
 | `--immich-db-dir PATH` | Dossier local existant pour PostgreSQL Immich |
 | `--immich-external-library-dir PATH` | Bibliothèque externe Immich (facultative, répétable) |
+| `--romm-roms-dir PATH` | Dossier ROMs existant, monté en lecture seule |
+| `--romm-assets-dir PATH` | Dossier assets existant, accessible en écriture |
 | `--bind IPv4` | IPv4 LAN de la VM ; si absente, une confirmation est requise avant publication sur toutes les interfaces |
 | `--allow-all-interfaces` | Confirmer explicitement la publication sur toutes les interfaces |
 | `--portainer-url URL` | URL HTTPS du serveur, uniquement pour le mode direct |
@@ -183,10 +186,11 @@ Si BIND_ADDRESS est renseignée, les ports sont publiés uniquement sur cette in
 | Audiobookshelf | http://adresse-de-la-VM:13378 |
 | Kavita | http://adresse-de-la-VM:5000 |
 | Immich | http://adresse-de-la-VM:2283 |
+| RomM | http://adresse-de-la-VM:8080 |
 
 ## 9. Vérification
 
-En mode direct, l'importateur attend que les conteneurs de chaque stack soient en état `running`. Après un import différé, exécuter `check.sh` sur la VM cible : ce script contrôle localement les conteneurs Docker et l'accès HTTP, sans appeler l'API Portainer. Pour Immich, il vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). La sélection des services est conservée dans la configuration ; `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière préparation.
+En mode direct, l'importateur attend que les conteneurs de chaque stack soient en état `running`. Après un import différé, exécuter `check.sh` sur la VM cible : ce script contrôle localement les conteneurs Docker et l'accès HTTP, sans appeler l'API Portainer. Pour Immich, il vérifie les quatre conteneurs (serveur, machine learning, Valkey et PostgreSQL). Pour RomM, il vérifie l’application et MariaDB. La sélection des services est conservée dans la configuration ; `check.sh` sans argument vérifie uniquement les services sélectionnés lors de la dernière préparation.
 
 ~~~bash
 sudo bash check.sh
@@ -202,6 +206,7 @@ Sauvegarder régulièrement :
 - le dossier de base PostgreSQL indiqué par IMMICH_DB_DIR, avec une sauvegarde cohérente de la base Immich ;
 - le dossier d’import Immich indiqué par IMMICH_UPLOAD_DIR ;
 - le fichier $DATA_DIR/.env ;
+- le volume Docker MariaDB de RomM : effectuer un dump cohérent avant toute mise à jour ou migration (par exemple avec `docker exec divertissement-romm-db sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" romm' > romm-db.sql`, en protégeant le fichier de sauvegarde) ;
 - le contenu des bibliothèques médias selon la politique de stockage ;
 - la configuration Portainer et son volume de données sur le serveur de gestion ;
 - le jeton API séparément, dans un gestionnaire de secrets (ne pas l'inclure dans les archives partagées).
