@@ -34,12 +34,26 @@ def main():
                     fail(f"Stockage illisible : {value}")
                 checked.append({"service": app["service"], "path": str(path), "readable": True})
     ports = {"jellyfin":8096,"navidrome":4533,"audiobookshelf":13378,"kavita":5000,"immich":2283}
-    selected_ports = sorted({ports[a["service"]] for a in manifest["applications"]})
+    selected_services = {app["service"] for app in manifest["applications"]}
+    selected_ports = sorted({ports[service] for service in selected_services})
     if shutil.which("ss"):
         result = subprocess.run(["ss","-H","-ltn"],capture_output=True,text=True,check=True)
-        for port in selected_ports:
-            if any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines()):
-                fail(f"Port TCP {port} déjà occupé. Vérifier le service avant import.")
+        running = set()
+        if shutil.which("docker"):
+            containers = subprocess.run(["docker","ps","--format","{{.Names}}"],capture_output=True,text=True,check=True)
+            running = set(containers.stdout.splitlines())
+        expected_containers = {
+            "jellyfin": {"divertissement-jellyfin"},
+            "navidrome": {"divertissement-navidrome"},
+            "audiobookshelf": {"divertissement-audiobookshelf"},
+            "kavita": {"divertissement-kavita"},
+            "immich": {"divertissement-immich-server"}
+        }
+        for service in selected_services:
+            port = ports[service]
+            occupied = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
+            if occupied and not (running & expected_containers[service]):
+                fail(f"Port TCP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
     proof = dict(actual)
     proof.update({"checks_passed":True,"checked_storage":checked,"checked_ports":selected_ports,
                   "manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
