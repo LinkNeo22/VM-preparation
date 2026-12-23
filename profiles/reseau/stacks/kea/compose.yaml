@@ -1,0 +1,19 @@
+services:
+  kea:
+    image: docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1
+    container_name: reseau-kea
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${DATA_DIR}/kea/conf:/etc/kea:ro
+      - ${DATA_DIR}/kea/leases:/var/lib/kea
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
