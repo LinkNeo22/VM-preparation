@@ -33,11 +33,19 @@ def main():
                 if not os.access(path, os.R_OK | os.X_OK):
                     fail(f"Stockage illisible : {value}")
                 checked.append({"service": app["service"], "path": str(path), "readable": True})
-    ports = {"jellyfin":8096,"navidrome":4533,"audiobookshelf":13378,"kavita":5000,"immich":2283,"adguardhome":53,"pihole":53,"technitium":53}
+    service_ports = {
+        "jellyfin": [8096], "navidrome": [4533], "audiobookshelf": [13378],
+        "kavita": [5000], "immich": [2283],
+        "adguardhome": [53, 3000, 80], "pihole": [53, 80],
+        "technitium": [53, 5380, 53443],
+    }
     selected_services = {app["service"] for app in manifest["applications"]}
-    selected_ports = sorted({ports[service] for service in selected_services})
+    unknown_services = selected_services - service_ports.keys()
+    if unknown_services:
+        fail(f"Services sans règle de vérification des ports : {sorted(unknown_services)}")
+    selected_ports = sorted({port for service in selected_services for port in service_ports[service]})
     if shutil.which("ss"):
-        result = subprocess.run(["ss","-H","-ltn"],capture_output=True,text=True,check=True)
+        result = subprocess.run(["ss","-H","-ltnu"],capture_output=True,text=True,check=True)
         running = set()
         if shutil.which("docker"):
             containers = subprocess.run(["docker","ps","--format","{{.Names}}"],capture_output=True,text=True,check=True)
@@ -52,11 +60,10 @@ def main():
             "technitium": {"reseau-technitium"}
         }
         for service in selected_services:
-            port = ports.get(service)
-            if port is None: continue
-            occupied = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
-            if occupied and not (running & expected_containers[service]):
-                fail(f"Port TCP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
+            for port in service_ports[service]:
+                occupied = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
+                if occupied and not (running & expected_containers[service]):
+                    fail(f"Port TCP/UDP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
     proof = dict(actual)
     proof.update({"checks_passed":True,"checked_storage":checked,"checked_ports":selected_ports,
                   "manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
