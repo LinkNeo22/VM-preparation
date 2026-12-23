@@ -5,6 +5,7 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 ## Profils disponibles
 
 - [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
+- [Réseau](reseau/README.md) : AdGuard Home, Pi-hole ou Technitium DNS (un seul serveur principal par VM).
 
 ## Organisation
 
@@ -45,6 +46,12 @@ Lister les profils :
 
 ~~~bash
 bash profiles/install-profile.sh --list-profiles
+~~~
+
+Lancer le profil Réseau :
+
+~~~bash
+sudo bash profiles/install-profile.sh --profile reseau
 ~~~
 
 Lancer le profil Divertissement et transmettre ses paramètres :
