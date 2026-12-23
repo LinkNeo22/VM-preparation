@@ -229,7 +229,8 @@ if [[ "$SERVICES" == unbound ]]; then
     --template "$unbound_conf_source" \
     --output "$unbound_conf_tmp" \
     --docker-cidr "$docker_bridge_cidr" \
-    --lan-interface-cidr "$lan_interface_cidr"  chown 1000:1000 "$unbound_conf_tmp"
+    --lan-interface-cidr "$lan_interface_cidr"
+  chown 1000:1000 "$unbound_conf_tmp"
   chmod 0640 "$unbound_conf_tmp"
   if [[ -e "$unbound_conf_target" ]]; then
     if cmp -s "$unbound_conf_tmp" "$unbound_conf_target"; then
