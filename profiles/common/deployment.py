@@ -6,7 +6,7 @@ from pathlib import Path
 
 FORMAT_VERSION = 1
 SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
-SERVICES = {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich", "romm"}
+SERVICES = {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich", "romm", "uptime-kuma", "beszel-hub", "dozzle"}
 
 def fail(message: str) -> None:
     raise SystemExit(f"[ERREUR] {message}")
