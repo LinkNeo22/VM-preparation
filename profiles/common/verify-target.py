@@ -46,6 +46,7 @@ def main():
         "kavita": [5000], "immich": [2283],
         "adguardhome": [53, 3000, 80], "pihole": [53, 80],
         "technitium": [53, 5380, 53443], "unbound": [5335],
+        "nginx-proxy-manager": [80, 81, 443], "traefik": [80, 443],
     }
     selected_services = {app["service"] for app in manifest["applications"]}
     unknown_services = selected_services - service_ports.keys()
@@ -68,7 +69,8 @@ def main():
             "kavita": {"divertissement-kavita"},
             "immich": {"divertissement-immich-server"},
             "adguardhome": {"reseau-adguardhome"}, "pihole": {"reseau-pihole"},
-            "technitium": {"reseau-technitium"}, "unbound": {"reseau-unbound"}
+            "technitium": {"reseau-technitium"}, "unbound": {"reseau-unbound"},
+            "nginx-proxy-manager": {"reseau-nginx-proxy-manager"}, "traefik": {"reseau-traefik"}
         }
         for service in selected_services:
             for port in service_ports[service]:
