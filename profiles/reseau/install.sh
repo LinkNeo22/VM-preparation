@@ -40,6 +40,7 @@ Profil Réseau — services DNS et reverse proxy facultatifs.
 Usage: sudo bash install.sh [options]
   --mode MODE              prepare (défaut) ou direct (import immédiat dans Portainer)
   --services SERVICE       un service facultatif, ou none pour ne rien préparer
+  Services : adguardhome, pihole, technitium, unbound, nginx-proxy-manager, traefik
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
