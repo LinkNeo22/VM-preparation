@@ -178,7 +178,22 @@ jobs:
           for file in profiles/reseau/stacks/*/compose.yaml; do
             docker compose --env-file profiles/reseau/.env.example -f "$file" config --quiet
           done
-          grep -q '^DATA_DIR=      - name: Validate Portainer API payload JSON
+          grep -q '^DATA_DIR=$' profiles/reseau/.env.example
+          grep -q '^BIND_ADDRESS=$' profiles/reseau/.env.example
+          grep -q 'network_mode: host' profiles/reseau/stacks/kea/compose.yaml
+          grep -q 'docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1' profiles/reseau/stacks/kea/compose.yaml
+          mkdir -p /tmp/test-kea
+          python3 profiles/reseau/render_kea_config.py \
+            --interface eth0 --interface-address 192.0.2.2 \
+            --subnet 192.0.2.0/24 --pool 192.0.2.100-192.0.2.200 \
+            --router 192.0.2.1 --dns 1.1.1.1 \
+            --output /tmp/test-kea/kea-dhcp4.conf
+          docker run --rm --entrypoint kea-dhcp4 \
+            -v /tmp/test-kea/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro \
+            docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1 \
+            -t /etc/kea/kea-dhcp4.conf
+      - name: Validate Portainer API payload JSON
+      - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
             --argjson env '[{"name":"IMMICH_UPLOAD_DIR","value":"/tmp/test-immich-upload"},{"name":"DB_PASSWORD","value":"ciTestPassword0123456789abcdef"}]' \
