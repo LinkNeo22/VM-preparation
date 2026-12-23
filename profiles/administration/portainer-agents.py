@@ -166,7 +166,8 @@ def connect_portainer(url: str | None, key_file: str | None, ca_cert: str | None
 
 
 def add_agent(client: PortainerClient, address: str, name: str, expected_docker_name: str,
-              port: int = DEFAULT_PORT, timeout: float = DEFAULT_TIMEOUT) -> dict:
+              port: int = DEFAULT_PORT, timeout: float = DEFAULT_TIMEOUT,
+              probe_result: dict | None = None) -> dict:
     """Create one Agent endpoint, then verify its Docker identity without deleting on mismatch."""
     host = validate_host(address)
     validate_port(port)
@@ -175,14 +176,21 @@ def add_agent(client: PortainerClient, address: str, name: str, expected_docker_
     expected = expected_docker_name.strip()
     if not expected or len(expected) > 255 or any(ord(char) < 32 for char in expected):
         raise AgentError("Le nom d'hôte Docker attendu est obligatoire.")
-    probe = probe_agent(host, port, timeout)
+    probe = probe_result or probe_agent(host, port, timeout)
     url = f"tcp://{host}:{port}"
     endpoints = client.request("GET", "/endpoints")
     if not isinstance(endpoints, list):
         raise AgentError("Réponse Portainer invalide lors de la lecture des environnements.")
     existing_url = next((item for item in endpoints if str(item.get("URL", "")).rstrip("/") == url), None)
     if existing_url:
-        return {"created": False, "endpoint": existing_url, "probe": probe, "identity_verified": None}
+        endpoint_id = existing_url.get("Id")
+        if not isinstance(endpoint_id, int):
+            raise AgentError("Un environnement utilise déjà cette URL, mais son identifiant Portainer est invalide.")
+        info = client.request("GET", f"/endpoints/{endpoint_id}/docker/info")
+        actual = str(info.get("Name", "")).strip()
+        if actual.casefold() != expected.casefold():
+            raise AgentError(f"Cet Agent est déjà enregistré (ID {endpoint_id}), mais son identité Docker est {actual!r}, attendue {expected!r}.")
+        return {"created": False, "endpoint": existing_url, "probe": probe, "identity_verified": True}
     if any(item.get("Name", "").casefold() == name.casefold() for item in endpoints):
         raise AgentError(f"Un environnement Portainer porte déjà le nom {name!r}. Aucun changement effectué.")
     created = client.request_multipart("POST", "/endpoints", {
@@ -258,7 +266,7 @@ def main() -> int:
             confirmation = input("Saisir AJOUTER pour créer cet environnement Portainer : ").strip()
             if confirmation != "AJOUTER":
                 raise AgentError("Ajout annulé.")
-        result = add_agent(client, args.address, args.name, args.expected_docker_name, args.port, args.timeout)
+        result = add_agent(client, args.address, args.name, args.expected_docker_name, args.port, args.timeout, probe_result=candidate)
         endpoint = result["endpoint"]
         if result["created"]:
             print(f"[OK] Environnement ajouté : ID {endpoint['Id']} — {endpoint.get('Name')}")
