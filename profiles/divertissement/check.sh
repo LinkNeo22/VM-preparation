@@ -9,7 +9,6 @@ WAIT_SECONDS=60
 usage() { echo "Usage: sudo bash check.sh [--services LIST] [--wait SECONDS]"; }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 
-REQUESTED_SERVICES="$SERVICES"
 while (($#)); do
   case "$1" in
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -19,6 +18,7 @@ while (($#)); do
   esac
 done
 
+REQUESTED_SERVICES="$SERVICES"
 [[ -r "$CONFIG_FILE" ]] || die "Configuration du profil absente : exécuter install.sh d'abord."
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
