@@ -6,7 +6,10 @@ from pathlib import Path
 
 FORMAT_VERSION = 1
 SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
-SERVICES = {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich"}
+PROFILE_SERVICES = {
+    "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich"},
+    "reseau": {"adguardhome", "pihole", "technitium"},
+}
 
 def fail(message: str) -> None:
     raise SystemExit(f"[ERREUR] {message}")
@@ -53,8 +56,11 @@ def prepare(args) -> Path:
     os.umask(0o077)
     data_dir = Path(args.data_dir).resolve()
     services = [item.strip() for item in args.services.split(",") if item.strip()]
-    if not services or len(set(services)) != len(services) or any(s not in SERVICES for s in services):
-        fail("Liste de services invalide ou dupliquée.")
+    allowed_services = PROFILE_SERVICES.get(args.profile)
+    if allowed_services is None:
+        fail(f"Profil non pris en charge par le moteur commun : {args.profile}")
+    if not services or len(set(services)) != len(services) or any(s not in allowed_services for s in services):
+        fail("Liste de services invalide ou dupliquée pour ce profil.")
     if not (data_dir / ".env").is_file():
         fail(f"Fichier de variables absent : {data_dir}/.env")
     env_values = parse_env(data_dir / ".env")
