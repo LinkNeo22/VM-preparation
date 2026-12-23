@@ -63,6 +63,8 @@ jobs:
           bash ./profiles/install-profile.sh --list-profiles | grep -qx "administration"
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/administration/install.sh --help | grep -q -- "--bootstrap-portainer"
+          bash ./profiles/administration/agent/install.sh --help | grep -q -- "--install"
+          bash ./profiles/administration/agent/install.sh --help | grep -q -- "--docker-volumes-dir"
           bash ./profiles/administration/install.sh --help | grep -q -- "--mode"
           bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/administration/install.sh --help | grep -q -- "netbox"
@@ -135,6 +137,14 @@ jobs:
           for file in profiles/administration/stacks/*/compose.yaml; do
             docker compose --env-file /tmp/test-administration/.env -f "$file" config --quiet
           done
+          mkdir -p /tmp/test-agent/volumes
+          cat >/tmp/test-agent/.env <<EOF
+          AGENT_BIND_ADDRESS=127.0.0.1
+          AGENT_PORT=9001
+          DOCKER_VOLUMES_DIR=/tmp/test-agent/volumes
+          PORTAINER_AGENT_IMAGE=portainer/agent:lts
+          EOF
+          docker compose --env-file /tmp/test-agent/.env -f profiles/administration/agent/compose.yaml config --quiet
           mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
           export JELLYFIN_MEDIA_DIR=/tmp/test-jellyfin
           export NAVIDROME_MUSIC_DIR=/tmp/test-music
