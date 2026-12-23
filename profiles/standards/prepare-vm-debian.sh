@@ -1274,14 +1274,13 @@ show_menu() {
     echo "  1. Mise à jour complète du système"
     echo "  2. Installer les outils essentiels"
     echo "  3. Installer Docker + Compose CLI plugin"
-    echo "  4. Installer Portainer Agent"
-    echo "  5. Configurer un ou plusieurs montages NFS"
-    echo "  6. Activer les mises à jour automatiques (tous paquets Debian)"
-    echo "  7. Installer QEMU Guest Agent (Proxmox)"
-    echo "  8. Modifier le nom d'hôte de la VM"
-    echo "  9. Informations système et montages"
-    echo " 10. Préparation complète"
-    echo " 11. Diagnostic système (sans modification)"
+    echo "  4. Configurer un ou plusieurs montages NFS"
+    echo "  5. Activer les mises à jour automatiques (tous paquets Debian)"
+    echo "  6. Installer QEMU Guest Agent (Proxmox)"
+    echo "  7. Modifier le nom d'hôte de la VM"
+    echo "  8. Informations système et montages"
+    echo "  9. Préparation complète"
+    echo " 10. Diagnostic système (sans modification)"
     echo "  0. Quitter"
     echo "============================================================"
 }
@@ -1299,14 +1298,13 @@ main() {
             1) apt_update_upgrade; pause ;;
             2) install_essential_tools; pause ;;
             3) install_docker; pause ;;
-            4) install_portainer_agent; pause ;;
-            5) configure_nfs; pause ;;
-            6) configure_automatic_updates; pause ;;
-            7) install_qemu_guest_agent; pause ;;
-            8) configure_hostname; pause ;;
-            9) show_system_info; pause ;;
-            10) full_setup; pause ;;
-            11) check_system; pause ;;
+            4) configure_nfs; pause ;;
+            5) configure_automatic_updates; pause ;;
+            6) install_qemu_guest_agent; pause ;;
+            7) configure_hostname; pause ;;
+            8) show_system_info; pause ;;
+            9) full_setup; pause ;;
+            10) check_system; pause ;;
             0) echo "Fin du script."; exit 0 ;;
             *) warn "Option inconnue."; pause ;;
         esac

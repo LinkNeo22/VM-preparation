@@ -28,11 +28,11 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 - IPv4 LAN de la VM : recommandée pour limiter la publication des ports à cette interface. Si elle est omise, le script exige une confirmation explicite avant d'exposer les ports sur toutes les interfaces.
 - Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
-Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne gère jamais le cycle de vie de Portainer Server ou des Agents. Le dépôt ne contient pas encore de profil d'infrastructure Portainer dédié : cette brique reste un prérequis externe et un point de conformité à terminer au niveau du projet. En mode `prepare`, Portainer peut être totalement absent. En mode `direct` ou lors de l'import différé, le serveur central et l'endpoint doivent déjà être opérationnels ; aucune installation de secours n'est tentée.
+Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne gère jamais le cycle de vie de Portainer Server ou des Agents. Le profil Administration fournit le bootstrap local de Portainer Server et un installateur explicite de Portainer Agent pour les VM distantes. Le rattachement de chaque Agent au serveur central reste une étape manuelle. En mode `prepare`, Portainer peut être totalement absent. En mode `direct` ou lors de l'import différé, le serveur central et l'endpoint doivent déjà être opérationnels ; aucune installation de secours n'est tentée.
 
 ## 3. Dépendance au profil Portainer
 
-Pour les modes d'import uniquement, Portainer Server doit déjà être installé sur la VM de gestion et l'endpoint de la VM cible doit être en ligne. Le dépôt ne contient pas encore le profil spécialisé qui automatise l'installation de Server et des Agents : cette étape doit être réalisée par une procédure externe jusqu'à l'ajout de ce profil d'infrastructure.
+Pour les modes d'import uniquement, Portainer Server doit déjà être installé sur la VM de gestion et l'endpoint de la VM cible doit être en ligne. Le profil Administration fournit le bootstrap local de Portainer Server et l'installateur de Portainer Agent à exécuter sur chaque VM distante. L'enrôlement de l'Agent dans Portainer Server reste manuel.
 
 Divertissement ne crée pas d'endpoint, ne déploie aucun Agent et ne modifie pas la configuration du serveur central. Le mode `prepare` n'a besoin d'aucune donnée Portainer. Le mode `direct` demande l'URL HTTPS, l'identifiant de l'endpoint de la VM locale et un jeton API autorisé sur cet endpoint ; l'import différé demande ces informations sur la machine d'administration.
 
@@ -250,7 +250,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 14. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- La gestion du cycle de vie Portainer Server/Agent est hors périmètre. Aucun profil Portainer dédié n'est encore présent dans le dépôt ; cette brique doit être créée pour satisfaire entièrement la règle d'infrastructure Portainer du projet.
+- La gestion du cycle de vie Portainer Server/Agent est hors périmètre. Le profil Administration couvre le bootstrap de Portainer Server et l'installation explicite des Agents standards sur les VM distantes. Edge Agent et l'enrôlement automatique restent hors périmètre.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.

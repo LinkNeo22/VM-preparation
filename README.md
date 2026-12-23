@@ -23,7 +23,7 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 | Docker Compose | Détection de Compose ; Compose V2 et Buildx sont installés avec le dépôt officiel Docker |
 | Diagnostic | Contrôle non destructif avec `--check` ou depuis le menu interactif |
 | Exécution sûre | Verrouillage contre les doubles lancements et journal à permissions restreintes |
-| Portainer Agent | Installation facultative après Docker |
+| Portainer Agent | Installation explicite sur les VM distantes via le profil Administration |
 | NFS | Ajout de plusieurs partages NFS par VM |
 | Montage persistant | Enregistrement dans `/etc/fstab` |
 | QEMU Guest Agent | Installation facultative pour les VM Proxmox |
@@ -34,15 +34,16 @@ Il est prévu pour être exécuté indépendamment sur chaque VM depuis sa conso
 
 Le dépôt propose des profils spécialisés dans le dossier profiles/. Le socle commun est préparé par profiles/standards/ ; le sélecteur central est profiles/install-profile.sh.
 
-Lister les profils et lancer le profil Divertissement ou Réseau :
+Lister les profils et lancer les profils Administration, Divertissement ou Réseau :
 
 ~~~bash
 bash profiles/install-profile.sh --list-profiles
+sudo bash profiles/install-profile.sh --profile administration
 sudo bash profiles/install-profile.sh --profile divertissement
 sudo bash profiles/install-profile.sh --profile reseau
 ~~~
 
-Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application. Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau v0.5.0 propose des services facultatifs : AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (résolveur récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy). Le menu permet de n'en sélectionner aucun ou d'en ajouter plusieurs compatibles. Il prend en charge la préparation locale, l'import différé et le mode direct via le moteur commun Portainer. Kea DHCPv4 est intégré dans une stack indépendante en réseau hôte Docker. L'interface, le sous-réseau, la plage, la passerelle et les DNS doivent être fournis ; l'adresse de la VM doit être stable et hors de la plage, et l'installation exige une confirmation explicite que tout DHCP concurrent a été désactivé. Aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
+Le profil Administration prépare Portainer CE Server (bootstrap local explicite avec `--bootstrap-portainer`) et des stacks facultatives Uptime Kuma, Beszel Hub et Dozzle ; il fournit aussi un installateur explicite de Portainer Agent à exécuter sur chaque VM distante. Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application (Jellyfin, Navidrome, Audiobookshelf, Kavita, Immich et RomM). Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau v0.5.0 propose des services facultatifs : AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (résolveur récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy). Le menu permet de n'en sélectionner aucun ou d'en ajouter plusieurs compatibles. Il prend en charge la préparation locale, l'import différé et le mode direct via le moteur commun Portainer. Kea DHCPv4 est intégré dans une stack indépendante en réseau hôte Docker. L'interface, le sous-réseau, la plage, la passerelle et les DNS doivent être fournis ; l'adresse de la VM doit être stable et hors de la plage, et l'installation exige une confirmation explicite que tout DHCP concurrent a été désactivé. Aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
 
 ## 3. Prérequis et comportement
 
@@ -76,19 +77,17 @@ Lors du passage au dépôt officiel Docker, le script détecte les paquets Debia
 
 Le script vérifie ensuite que la commande `docker` existe et que le service `docker` est actif. Il teste `docker compose` et, en repli, `docker-compose`.
 
-Après l'installation de Docker, il propose d'installer Portainer Agent.
+Portainer Agent n'est pas installé depuis le menu Standards. Pour une VM distante, utiliser l'installateur du profil Administration :
 
-Paramètres de l'Agent :
-- Nom du conteneur : `portainer_agent`
-- Port publié : TCP `9001`
-- Politique de redémarrage : `always`
-- Image : `portainer/agent:<version saisie>`
-- Adresse d'écoute : IP IPv4 de la route par défaut si détectée ; si aucune IP n'est trouvée, une saisie est obligatoire. `0.0.0.0` exige une confirmation explicite
-- Secret : prise en charge facultative de `AGENT_SECRET`, saisi sans affichage
+```bash
+sudo bash profiles/administration/agent/install.sh \
+  --data-dir <DOSSIER_PERSISTANT> \
+  --bind <IPV4_LAN_DE_LA_VM>
+```
 
-Il faut saisir une version correspondant au serveur Portainer. Si un conteneur `portainer_agent` existe déjà, le script télécharge d'abord l'image demandée, puis demande confirmation avant de remplacer le conteneur.
+Cette première commande prépare et valide les fichiers sans démarrer le conteneur. Ajouter `--install` pour démarrer explicitement l'Agent. L'ajout de l'environnement dans Portainer Server reste manuel. Le port publié est TCP 9001 par défaut et peut être modifié avec `--port`. Le port doit être accessible uniquement depuis le serveur Portainer ; l'Agent donne des privilèges élevés sur Docker et ne doit jamais être exposé sur Internet.
 
-**Sécurité :** l'Agent dispose d'un accès privilégié au moteur Docker et à des ressources de l'hôte. Le port 9001 ne doit jamais être exposé directement sur Internet. Par défaut, le script propose l'IP de l'interface utilisée par la route par défaut ; tu peux saisir l'IP Tailscale si le serveur Portainer doit joindre l'Agent par le VPN. L'écoute sur toutes les interfaces (`0.0.0.0`) exige une confirmation explicite. Autorise uniquement le serveur Portainer à s'y connecter. Si le serveur ne peut pas ouvrir de connexion entrante vers la VM, étudie Portainer Edge Agent. Si `AGENT_SECRET` est activé sur Portainer Server, la même valeur doit être renseignée pour l'Agent.
+Consulter [la documentation de l'installateur Portainer Agent](profiles/administration/agent/README.md) pour les prérequis, le stockage Docker, les limites de l'Agent standard et la procédure d'enrôlement.
 
 ## 6. Configuration des partages NFS
 
@@ -214,14 +213,13 @@ Le menu du script propose les opérations suivantes :
 | 1 | Mise à jour complète du système |
 | 2 | Installer les outils essentiels |
 | 3 | Installer Docker et choisir sa source APT |
-| 4 | Installer Portainer Agent |
-| 5 | Configurer les montages NFS |
-| 6 | Activer les mises à jour automatiques |
-| 7 | Installer QEMU Guest Agent |
-| 8 | Modifier le nom d'hôte |
-| 9 | Afficher les informations système et les montages |
-| 10 | Lancer la préparation complète |
-| 11 | Diagnostic système sans modification |
+| 4 | Configurer les montages NFS |
+| 5 | Activer les mises à jour automatiques |
+| 6 | Installer QEMU Guest Agent |
+| 7 | Modifier le nom d'hôte |
+| 8 | Afficher les informations système et les montages |
+| 9 | Lancer la préparation complète |
+| 10 | Diagnostic système sans modification |
 | 0 | Quitter |
 
 La préparation complète demande confirmation, puis enchaîne les mises à jour, les outils essentiels, les mises à jour automatiques et propose Docker, NFS, QEMU Guest Agent et le changement de nom d'hôte.
@@ -262,10 +260,10 @@ cat /etc/fstab
 findmnt -t nfs,nfs4
 ```
 
-Pour vérifier l'Agent :
+Pour vérifier l'Agent sur la VM distante :
 
 ```bash
-docker ps --filter name=portainer_agent
+sudo bash profiles/administration/agent/check.sh
 ```
 
 ## 12. Limites et précautions
@@ -273,7 +271,7 @@ docker ps --filter name=portainer_agent
 - Le script ne configure pas les exports NFS côté serveur.
 - Les chemins NFS acceptés doivent être absolus et ne pas contenir d'espaces.
 - La disponibilité des paquets `docker-compose` et `docker-buildx` dépend des dépôts de la version Debian ; le moteur `docker.io`, lui, est obligatoire pour l'option Docker.
-- Portainer Agent publie le port TCP 9001 sur l'adresse sélectionnée. L'adresse de la route par défaut est proposée ; `0.0.0.0` demande une confirmation explicite. Ce port ne doit pas être exposé à Internet et doit être limité au réseau d'administration ou au VPN.
+- Portainer Agent est configuré séparément par l'installateur du profil Administration. L'adresse IPv4 doit être fournie avec `--bind` ou l'écoute sur toutes les interfaces doit être explicitement confirmée ; le port TCP est configurable (9001 par défaut). Restreindre l'accès au seul serveur Portainer et ne jamais exposer ce port sur Internet.
 - Si le service QEMU Guest Agent ne démarre pas, vérifier que le périphérique correspondant est activé dans la configuration de la VM Proxmox.
 - Le paquet Debian `docker-compose` n'est pas nécessairement la même version ni le même mode de distribution que le plugin Compose proposé par le dépôt Docker.
 - L'ajout au groupe `sudo` ne prend effet dans les sessions existantes qu'après reconnexion.
@@ -311,8 +309,8 @@ Le diagnostic affiche notamment l'espace disque disponible, la mémoire, l'état
 - Le script utilise un verrou `flock` pour empêcher deux préparations simultanées lorsqu'il est disponible.
 - Le journal est créé avec des permissions limitées à root.
 - Le menu NFS avertit avant de monter un partage sur un répertoire local non vide, car le contenu local serait masqué pendant le montage.
-- Le choix d'une adresse précise pour Portainer Agent est vérifié contre les adresses IPv4 configurées sur la VM.
-- Le secret Portainer est demandé sans être affiché et n'est pas écrit dans le journal.
+- L'installateur Portainer Agent du profil Administration vérifie que l'adresse IPv4 fournie est configurée sur la VM distante.
+- Les secrets éventuels de Portainer Agent sont gérés par son installateur dédié ; le socle Standards ne demande ni ne journalise de secret Portainer.
 - La commande `--check` est conçue pour être non destructive. Elle ne modifie ni APT, ni systemd, ni la configuration locale.
 
 Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'aide/version, le caractère non destructif de `--check` et le démarrage du menu sous Debian 12 et Debian 13.
