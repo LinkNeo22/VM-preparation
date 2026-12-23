@@ -1,0 +1,51 @@
+name: divertissement-romm
+services:
+  romm:
+    image: rommapp/romm:4.9.0
+    user: "${PUID:-1000}:${PGID:-1000}"
+    container_name: divertissement-romm
+    restart: unless-stopped
+    environment:
+      DB_HOST: romm-db
+      DB_PORT: 3306
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: ${ROMM_DB_PASSWORD:?ROMM_DB_PASSWORD must be set}
+      ROMM_AUTH_SECRET_KEY: ${ROMM_AUTH_SECRET_KEY:?ROMM_AUTH_SECRET_KEY must be set}
+      ROMM_BASE_PATH: /romm
+      ROMM_PORT: 8080
+      HASHEOUS_API_ENABLED: "true"
+    volumes:
+      - ${DATA_DIR:?DATA_DIR must be set}/romm/resources:/romm/resources
+      - ${DATA_DIR:?DATA_DIR must be set}/romm/redis-data:/redis-data
+      - ${DATA_DIR:?DATA_DIR must be set}/romm/config:/romm/config
+      - type: bind
+        source: ${ROMM_ASSETS_DIR:?ROMM_ASSETS_DIR must be set}
+        target: /romm/assets
+      # VM_PREPARATION_LIBRARY_MOUNTS_START
+      # VM_PREPARATION_LIBRARY_MOUNTS_END
+    ports:
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}8080:8080"
+    depends_on:
+      romm-db:
+        condition: service_healthy
+  romm-db:
+    image: mariadb:11.4
+    container_name: divertissement-romm-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ROMM_DB_ROOT_PASSWORD:?ROMM_DB_ROOT_PASSWORD must be set}
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm
+      MARIADB_PASSWORD: ${ROMM_DB_PASSWORD:?ROMM_DB_PASSWORD must be set}
+    volumes:
+      - romm-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 30s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  romm-db-data:

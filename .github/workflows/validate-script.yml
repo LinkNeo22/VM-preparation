@@ -88,8 +88,10 @@ jobs:
           bash ./profiles/reseau/check.sh --help | grep -q -- "nginx-proxy-manager"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.1"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.6.0"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
+          bash ./profiles/divertissement/install.sh --help | grep -q -- "--romm-roms-dir"
+          bash ./profiles/divertissement/install.sh --help | grep -q -- "--romm-assets-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-import"
@@ -120,6 +122,11 @@ jobs:
           export IMMICH_UPLOAD_DIR=/tmp/test-immich-upload
           export IMMICH_DB_DIR=/tmp/test-immich-db
           export IMMICH_EXTERNAL_LIBRARY_DIR=/tmp/test-immich-external
+          export ROMM_ROMS_DIR=/tmp/test-romm-roms
+          export ROMM_ASSETS_DIR=/tmp/test-romm-assets
+          export ROMM_DB_PASSWORD=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          export ROMM_DB_ROOT_PASSWORD=abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789
+          export ROMM_AUTH_SECRET_KEY=abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789
           export DATA_DIR=/tmp/test-profile-data
           export DB_PASSWORD=ciTestPassword0123456789abcdef
           for file in profiles/divertissement/stacks/*/compose.yaml; do
@@ -132,6 +139,8 @@ jobs:
           grep -q '^IMMICH_UPLOAD_DIR=$' profiles/divertissement/.env.example
           grep -q '^IMMICH_DB_DIR=$' profiles/divertissement/.env.example
           grep -q '^IMMICH_EXTERNAL_LIBRARY_DIR=$' profiles/divertissement/.env.example
+          grep -q '^ROMM_ROMS_DIR=$' profiles/divertissement/.env.example
+          grep -q '^ROMM_ASSETS_DIR=$' profiles/divertissement/.env.example
           grep -q '^DATA_DIR=$' profiles/divertissement/.env.example
       - name: Validate generated multiple-library Compose files
         run: |
