@@ -350,7 +350,7 @@ if [[ "$SERVICES" == unbound ]]; then
   elif [[ ! -f "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
     die "root.key doit être un fichier normal possédé par l'UID 1000 du conteneur Unbound."
   else
-    grep -Eq '^\\.[[:space:]]+IN[[:space:]]+(DS|DNSKEY)[[:space:]]' "$unbound_key" || die "root.key existant ne contient pas d'ancre DNS racine reconnue."
+    grep -Eq '^\.[[:space:]]+IN[[:space:]]+(DS|DNSKEY)[[:space:]]' "$unbound_key" || die "root.key existant ne contient pas d'ancre DNS racine reconnue."
     key_mode="$(stat -c '%a' "$unbound_key")"
     (( (8#$key_mode & 007) == 0 )) || die "root.key est trop accessible ; retirer les droits aux autres utilisateurs."
     chmod 0640 "$unbound_key"
