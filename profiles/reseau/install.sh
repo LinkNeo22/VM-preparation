@@ -447,7 +447,7 @@ fi
 if [[ "$SERVICES" == kea ]]; then
   kea_conf_source="$DATA_DIR/kea/conf/kea-dhcp4.conf"
   [[ ! -L "$kea_conf_source" ]] || die "Le fichier de configuration Kea ne doit pas être un lien symbolique."
-  kea_conf_tmp="$kea_conf_source.tmp.$"
+  kea_conf_tmp="$kea_conf_source.tmp.$RANDOM"
   python3 "$SCRIPT_DIR/render_kea_config.py" \
     --interface "$KEA_INTERFACE" \
     --interface-address "$KEA_INTERFACE_ADDRESS" \
