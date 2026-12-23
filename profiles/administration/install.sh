@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 COMMON_DIR="$ROOT_DIR/common"
 STATE_DIR="/etc/vm-preparation/profiles/administration"
 DATA_DIR=""
@@ -13,6 +13,7 @@ NON_INTERACTIVE=0
 BOOTSTRAP_PORTAINER=0
 FORCE_CONFIG=0
 ALLOW_ALL_INTERFACES=0
+PORTAINER_EXPECT_RUNNING=0
 die(){ echo "[ERREUR] $*" >&2; exit 1; }
 usage(){
 cat <<'EOF'
@@ -46,6 +47,12 @@ while (($#)); do
     *) die "Option inconnue : $1";;
   esac
 done
+if [[ -r "$STATE_DIR/config.env" ]]; then
+  previous_portainer_state="$(grep "^PORTAINER_EXPECT_RUNNING=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1)"
+  previous_bootstrap_state="$(grep "^BOOTSTRAP_PORTAINER=" "$STATE_DIR/config.env" | cut -d= -f2- | tail -n1)"
+  if [[ "$previous_portainer_state" == "1" || "$previous_bootstrap_state" == "1" ]]; then PORTAINER_EXPECT_RUNNING=1; fi
+fi
+(( BOOTSTRAP_PORTAINER )) && PORTAINER_EXPECT_RUNNING=1
 if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
   if (( NON_INTERACTIVE )); then (( CONFIRM_STANDARDS )) || die "Standards absent : ajouter --confirm-standards."
   elif [[ -t 0 ]]; then
@@ -202,7 +209,7 @@ elif [[ "$MODE" == "direct" ]]; then
   die "Le mode direct exige au moins une stack applicative autre que Portainer Server."
 fi
 install -d -m 0750 "$STATE_DIR"
-printf 'DATA_DIR=%q\nBIND_ADDRESS=%q\nSERVICES=%q\nMODE=%q\nBOOTSTRAP_PORTAINER=%q\n' "$DATA_DIR" "$BIND_ADDRESS" "$SERVICES" "$MODE" "$BOOTSTRAP_PORTAINER" > "$STATE_DIR/config.env"
+printf 'DATA_DIR=%q\nBIND_ADDRESS=%q\nSERVICES=%q\nMODE=%q\nBOOTSTRAP_PORTAINER=%q\nPORTAINER_EXPECT_RUNNING=%q\n' "$DATA_DIR" "$BIND_ADDRESS" "$SERVICES" "$MODE" "$BOOTSTRAP_PORTAINER" "$PORTAINER_EXPECT_RUNNING" > "$STATE_DIR/config.env"
 chmod 0600 "$STATE_DIR/config.env"
 echo "[OK] Profil Administration préparé."
 echo "[INFO] Services facultatifs non démarrés ; les importer avec l'outil commun après initialisation de Portainer."
