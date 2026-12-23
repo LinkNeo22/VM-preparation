@@ -7,8 +7,9 @@ die() { echo "[ERREUR] $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 Usage: sudo bash check.sh [--services LIST] [--wait SECONDS]
-  --services LIST  Services séparés par des virgules ; sans cette option,
-                   toutes les stacks préparées dans DATA_DIR/stacks sont vérifiées.
+  --services LIST  adguardhome,pihole,technitium,unbound,nginx-proxy-manager,traefik
+                   (séparés par des virgules) ; sans cette option, toutes les
+                   stacks préparées dans DATA_DIR/stacks sont vérifiées.
   --wait SECONDS   Délai maximal par service (défaut : 60).
 EOF
 }
