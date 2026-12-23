@@ -42,7 +42,7 @@ sudo bash profiles/install-profile.sh --profile divertissement
 sudo bash profiles/install-profile.sh --profile reseau
 ~~~
 
-Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application. Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau prépare au choix AdGuard Home, Pi-hole ou Technitium DNS ; un seul serveur DNS principal est sélectionné par VM et aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
+Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application. Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour le profil multimédia. Le profil Réseau prépare au choix AdGuard Home, Pi-hole ou Technitium DNS comme serveur principal, et Unbound comme résolveur récursif complémentaire. Aucune configuration DHCP, DNS système ou pare-feu n'est modifiée automatiquement. Voir profiles/reseau/README.md pour les prérequis, ports et procédures.
 
 ## 3. Prérequis et comportement
 
