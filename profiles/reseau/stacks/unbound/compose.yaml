@@ -1,6 +1,7 @@
 name: reseau-unbound
 services:
   unbound:
+    network_mode: bridge
     image: 11notes/unbound:1.26.2
     container_name: reseau-unbound
     restart: unless-stopped
