@@ -133,6 +133,10 @@ def prepare(args) -> Path:
         "notes": ["Les chemins Compose sont des chemins de la VM cible, jamais de la machine d'administration.",
                   "Les secrets de stack.env ne doivent pas être partagés en clair."]
     }
+    if args.profile == "reseau" and "kea" in services:
+        manifest["deployment_warnings"] = [
+            "Kea DHCPv4 will answer DHCP requests on the selected LAN interface. Immediately before import/start, confirm that the router DHCP server and every other DHCP server on this broadcast segment are disabled."
+        ]
     manifest_path = bundle / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.chmod(manifest_path, 0o640)
