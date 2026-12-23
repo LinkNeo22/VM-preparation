@@ -21,10 +21,8 @@ services:
       - type: bind
         source: ${ROMM_ASSETS_DIR:?ROMM_ASSETS_DIR must be set}
         target: /romm/assets
-      - type: bind
-        source: ${ROMM_ROMS_DIR:?ROMM_ROMS_DIR must be set}
-        target: /romm/library
-        read_only: true
+      # VM_PREPARATION_LIBRARY_MOUNTS_START
+      # VM_PREPARATION_LIBRARY_MOUNTS_END
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}8080:8080"
     depends_on:
