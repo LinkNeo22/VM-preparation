@@ -66,15 +66,17 @@ if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   echo "  1. AdGuard Home"
   echo "  2. Pi-hole"
   echo "  3. Technitium DNS"
+  echo "  4. Unbound (résolveur récursif complémentaire)"
   read -r -p "Choix [1-3] : " choice
   case "${choice:-1}" in
     1) SERVICES=adguardhome ;;
     2) SERVICES=pihole ;;
     3) SERVICES=technitium ;;
+    4) SERVICES=unbound ;;
     *) die "Choix invalide." ;;
   esac
 fi
-[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium)$ ]] || die "Choisir exactement un service : adguardhome, pihole ou technitium."
+[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound)$ ]] || die "Choisir exactement un service : adguardhome, pihole, technitium ou unbound."
 
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "Racine persistante des configurations réseau (chemin absolu) : " DATA_DIR
@@ -162,6 +164,7 @@ case "$SERVICES" in
   adguardhome) ports=(53 3000 80) ;;
   pihole) ports=(53 80) ;;
   technitium) ports=(53 5380 53443) ;;
+  unbound) ports=(5335) ;;
 esac
 for port in "${ports[@]}"; do
   ss -H -lntu "sport = :$port" | grep -q . && die "Port $port déjà utilisé. Identifier le service avant de poursuivre ; aucune désactivation automatique."
@@ -201,7 +204,29 @@ case "$SERVICES" in
   adguardhome) install -d -m 0750 "$DATA_DIR/adguardhome/work" "$DATA_DIR/adguardhome/conf" ;;
   pihole) install -d -m 0750 "$DATA_DIR/pihole/etc-pihole" "$DATA_DIR/pihole/etc-dnsmasq.d" ;;
   technitium) install -d -m 0750 "$DATA_DIR/technitium/config" ;;
+  unbound) install -d -o 1000 -g 1000 -m 0750 "$DATA_DIR/unbound/conf" ;;
 esac
+if [[ "$SERVICES" == unbound ]]; then
+  unbound_conf_source="$SCRIPT_DIR/stacks/unbound/unbound.conf"
+  unbound_conf_target="$DATA_DIR/unbound/conf/unbound.conf"
+  [[ -r "$unbound_conf_source" ]] || die "Configuration Unbound modèle absente."
+  if [[ -e "$unbound_conf_target" ]]; then
+    if ! cmp -s "$unbound_conf_source" "$unbound_conf_target"; then
+      (( FORCE_CONFIG )) || die "Configuration Unbound existante différente. Sauvegarder puis utiliser --force-config."
+      cp -a "$unbound_conf_target" "$unbound_conf_target.backup.$(date +%Y%m%d%H%M%S)"
+      install -o 1000 -g 1000 -m 0640 "$unbound_conf_source" "$unbound_conf_target"
+    fi
+  else
+    install -o 1000 -g 1000 -m 0640 "$unbound_conf_source" "$unbound_conf_target"
+  fi
+  unbound_key="$DATA_DIR/unbound/conf/root.key"
+  if [[ ! -e "$unbound_key" ]]; then
+    install -o 1000 -g 1000 -m 0640 /dev/null "$unbound_key"
+  elif [[ ! -f "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
+    die "root.key doit être un fichier possédé par l'UID 1000 du conteneur Unbound."
+  fi
+fi
+
 source_file="$SCRIPT_DIR/stacks/$SERVICES/compose.yaml"
 [[ -r "$source_file" ]] || die "Compose modèle absent : $source_file"
 target="$DATA_DIR/stacks/$SERVICES/compose.yaml"
