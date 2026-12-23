@@ -53,7 +53,7 @@ jobs:
           find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
       - name: Validate shared Portainer deployment tooling
         run: |
-          python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py profiles/reseau/render_unbound_config.py profiles/reseau/render_kea_config.py
+          python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py profiles/administration/portainer-agents.py profiles/reseau/render_unbound_config.py profiles/reseau/render_kea_config.py
           python3 -m unittest discover -s profiles/common/tests -v
           python3 -m unittest discover -s profiles/reseau/tests -v
           python3 -m py_compile profiles/administration/inventory.py profiles/administration/stacks/netbox/configuration.py
@@ -66,6 +66,9 @@ jobs:
           bash ./profiles/administration/install.sh --help | grep -q -- "--mode"
           bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/administration/install.sh --help | grep -q -- "netbox"
+          python3 profiles/administration/portainer-agents.py --help | grep -q "discover"
+          python3 profiles/administration/portainer-agents.py discover --help | grep -q -- "--network"
+          python3 profiles/administration/portainer-agents.py add --help | grep -q -- "--expected-docker-name"
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^reseau$"
           test "$(bash ./profiles/reseau/install.sh --version)" = "0.5.0"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--allow-all-interfaces"
