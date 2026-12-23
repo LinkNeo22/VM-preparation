@@ -63,6 +63,13 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn("docker compose up", install)
         self.assertNotIn("docker-compose up", install)
 
+    def test_prepare_is_default_even_when_portainer_is_configured(self):
+        install = (Path(__file__).resolve().parents[2] / "divertissement" / "install.sh").read_text()
+        self.assertIn('if [[ -z "$MODE" ]]; then MODE=prepare; fi', install)
+        self.assertNotIn('if [[ -n "$PORTAINER_URL" && -n "$ENDPOINT_ID" ]]; then MODE=direct', install)
+        self.assertIn('portainer-import.py', install)
+        self.assertNotIn('bash "$SCRIPT_DIR/portainer.sh"', install)
+
     def test_export_excludes_secret_stack_env(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
