@@ -225,6 +225,12 @@ if [[ "$SERVICES" == *romm* ]]; then
   [[ -n "$ROMM_ASSETS_DIR" && -d "$ROMM_ASSETS_DIR" ]] || die "ROMM_ASSETS_DIR doit être un dossier existant."
   check_directory_access "$PUID" "$PGID" read "$ROMM_ROMS_DIR" "ROMs RomM"
   check_directory_access "$PUID" "$PGID" write "$ROMM_ASSETS_DIR" "assets RomM"
+  python3 - "$ROMM_ROMS_DIR" "$ROMM_ASSETS_DIR" <<'PY'
+import os, sys
+roms, assets = map(os.path.realpath, sys.argv[1:])
+if os.path.commonpath((roms, assets)) in (roms, assets):
+    raise SystemExit("Les dossiers ROMs et assets RomM doivent être distincts et ne pas être imbriqués.")
+PY
   for secret in ROMM_DB_PASSWORD ROMM_DB_ROOT_PASSWORD ROMM_AUTH_SECRET_KEY; do
     [[ -n "${!secret}" ]] || { command -v openssl >/dev/null 2>&1 || die "openssl est requis pour les secrets RomM."; printf -v "$secret" '%s' "$(openssl rand -hex 32)"; }
     [[ "${!secret}" =~ ^[A-Fa-f0-9]{64}$ ]] || die "Secret RomM invalide : $secret"
