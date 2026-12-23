@@ -121,7 +121,11 @@ BESZEL_DATA_DIR=$DATA_DIR/beszel
 BESZEL_SOCKET_DIR=$DATA_DIR/beszel_socket
 EOF
 if [[ -n "${seen[netbox]:-}" ]]; then
-  netbox_secret() { python3 -c 'import secrets; print(secrets.token_hex(48))'; }
+  netbox_secret() {
+    local key="$1" previous
+    previous="$(awk -F= -v key="$key" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$DATA_DIR/.env" 2>/dev/null || true)"
+    if [[ "$previous" =~ ^[a-f0-9]{96}$ ]]; then printf '%s\n' "$previous"; else python3 -c 'import secrets; print(secrets.token_hex(48))'; fi
+  }
   {
     printf 'NETBOX_VERSION=%s\n' 'v4.7-5.1.2'
     printf 'NETBOX_CONFIG_DIR=%s\n' "$DATA_DIR/netbox/configuration"
@@ -132,11 +136,11 @@ if [[ -n "${seen[netbox]:-}" ]]; then
     printf 'NETBOX_REPORTS_DIR=%s\n' "$DATA_DIR/netbox/reports"
     printf 'NETBOX_SCRIPTS_DIR=%s\n' "$DATA_DIR/netbox/scripts"
     printf 'NETBOX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
-    printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret)"
-    printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret)"
-    printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret)"
-    printf 'NETBOX_SECRET_KEY=%s\n' "$(netbox_secret)"
-    printf 'NETBOX_API_TOKEN_PEPPER=%s\n' "$(netbox_secret)"
+    printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret NETBOX_DB_PASSWORD)"
+    printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_PASSWORD)"
+    printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_CACHE_PASSWORD)"
+    printf 'NETBOX_SECRET_KEY=%s\n' "$(netbox_secret NETBOX_SECRET_KEY)"
+    printf 'NETBOX_API_TOKEN_PEPPER=%s\n' "$(netbox_secret NETBOX_API_TOKEN_PEPPER)"
   } >> "$DATA_DIR/.env"
 fi
 chmod 0600 "$DATA_DIR/.env"
