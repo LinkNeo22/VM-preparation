@@ -1,0 +1,15 @@
+name: reseau-nginx-proxy-manager
+services:
+  app:
+    image: jc21/nginx-proxy-manager:2.17.1
+    container_name: reseau-nginx-proxy-manager
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ${DATA_DIR:?DATA_DIR must be set}/nginx-proxy-manager/data:/data
+      - ${DATA_DIR:?DATA_DIR must be set}/nginx-proxy-manager/letsencrypt:/etc/letsencrypt
+    ports:
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}80:80/tcp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}81:81/tcp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}443:443/tcp"
