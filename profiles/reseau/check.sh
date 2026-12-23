@@ -120,7 +120,7 @@ check_once() {
 deadline=$((SECONDS + WAIT_SECONDS))
 while :; do
   if check_once; then
-    echo "[OK] Le service DNS est opérationnel."
+    echo "[OK] Le service $SERVICES est opérationnel."
     exit 0
   fi
   if (( SECONDS >= deadline )); then
