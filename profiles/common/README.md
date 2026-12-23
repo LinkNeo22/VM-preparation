@@ -65,6 +65,8 @@ python3 profiles/common/portainer-import.py \
 
 Par défaut, le script demande l'URL HTTPS de Portainer, le jeton API (saisie masquée), puis l'endpoint cible. Pour une exécution directe depuis la VM cible, il accepte aussi `--url`, `--endpoint-id` et `--api-key-file` ; `--yes` confirme l'import de manière non interactive. Le jeton lu depuis le fichier est utilisé uniquement en mémoire et n'est pas écrit dans le manifeste ou l'historique.
 
+Si le manifeste contient Kea DHCPv4, une confirmation distincte est obligatoire juste avant l'import : saisir `OUI` ou fournir `--confirm-dhcp-authority` après avoir vérifié que le DHCP du routeur et tout autre serveur du segment sont désactivés. `--yes` ne remplace jamais cette confirmation.
+
 L'import refuse les endpoints dont le Docker Engine ID ou le nom ne correspondent pas au manifeste. Il refuse également tout nom de stack déjà présent sur l'endpoint, sauf si l'historique du même import prouve que cette stack précise (même endpoint et même ID Portainer) a été créée par ce lot. Dans ce dernier cas, son état est recontrôlé et l'import reprend les stacks restantes sans doublon. Aucune stack existante n'est mise à jour ou supprimée.
 
 Les variables secrètes expurgées de l'archive sont demandées en saisie masquée au moment de l'import. Les variables ordinaires conservées dans l'archive sont transmises dans le champ \`Env\` de l'API Portainer.
