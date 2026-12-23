@@ -271,7 +271,7 @@ sudo bash profiles/administration/agent/check.sh
 - Le script ne configure pas les exports NFS côté serveur.
 - Les chemins NFS acceptés doivent être absolus et ne pas contenir d'espaces.
 - La disponibilité des paquets `docker-compose` et `docker-buildx` dépend des dépôts de la version Debian ; le moteur `docker.io`, lui, est obligatoire pour l'option Docker.
-- Portainer Agent publie le port TCP configuré (9001 par défaut) sur l'adresse sélectionnée. L'adresse de la route par défaut est proposée ; `0.0.0.0` demande une confirmation explicite. Ce port ne doit pas être exposé à Internet et doit être limité au réseau d'administration ou au VPN.
+- Portainer Agent est configuré séparément par l'installateur du profil Administration. L'adresse IPv4 doit être fournie avec `--bind` ou l'écoute sur toutes les interfaces doit être explicitement confirmée ; le port TCP est configurable (9001 par défaut). Restreindre l'accès au seul serveur Portainer et ne jamais exposer ce port sur Internet.
 - Si le service QEMU Guest Agent ne démarre pas, vérifier que le périphérique correspondant est activé dans la configuration de la VM Proxmox.
 - Le paquet Debian `docker-compose` n'est pas nécessairement la même version ni le même mode de distribution que le plugin Compose proposé par le dépôt Docker.
 - L'ajout au groupe `sudo` ne prend effet dans les sessions existantes qu'après reconnexion.
@@ -309,8 +309,8 @@ Le diagnostic affiche notamment l'espace disque disponible, la mémoire, l'état
 - Le script utilise un verrou `flock` pour empêcher deux préparations simultanées lorsqu'il est disponible.
 - Le journal est créé avec des permissions limitées à root.
 - Le menu NFS avertit avant de monter un partage sur un répertoire local non vide, car le contenu local serait masqué pendant le montage.
-- Le choix d'une adresse précise pour Portainer Agent est vérifié contre les adresses IPv4 configurées sur la VM.
-- Le secret Portainer est demandé sans être affiché et n'est pas écrit dans le journal.
+- L'installateur Portainer Agent du profil Administration vérifie que l'adresse IPv4 fournie est configurée sur la VM distante.
+- Les secrets éventuels de Portainer Agent sont gérés par son installateur dédié ; le socle Standards ne demande ni ne journalise de secret Portainer.
 - La commande `--check` est conçue pour être non destructive. Elle ne modifie ni APT, ni systemd, ni la configuration locale.
 
 Le workflow GitHub Actions contrôle la syntaxe Bash, ShellCheck, les options d'aide/version, le caractère non destructif de `--check` et le démarrage du menu sous Debian 12 et Debian 13.
