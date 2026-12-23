@@ -38,10 +38,13 @@ services:
       MARIADB_USER: romm
       MARIADB_PASSWORD: ${ROMM_DB_PASSWORD:?ROMM_DB_PASSWORD must be set}
     volumes:
-      - ${DATA_DIR:?DATA_DIR must be set}/romm/mariadb:/var/lib/mysql
+      - romm-db-data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       start_period: 30s
       interval: 10s
       timeout: 5s
       retries: 5
+
+volumes:
+  romm-db-data:
