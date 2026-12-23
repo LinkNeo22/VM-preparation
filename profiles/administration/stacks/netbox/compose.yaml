@@ -38,9 +38,9 @@ services:
       interval: 15s
     volumes:
       - ${NETBOX_CONFIG_DIR}:/etc/netbox/config:ro
-      - ${NETBOX_MEDIA_DIR}:/opt/netbox/netbox/media
-      - ${NETBOX_REPORTS_DIR}:/opt/netbox/netbox/reports
-      - ${NETBOX_SCRIPTS_DIR}:/opt/netbox/netbox/scripts
+      - netbox-media-files:/opt/netbox/netbox/media
+      - netbox-reports-files:/opt/netbox/netbox/reports
+      - netbox-scripts-files:/opt/netbox/netbox/scripts
     security_opt:
       - no-new-privileges:true
 
@@ -70,7 +70,7 @@ services:
       POSTGRES_USER: netbox
       POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:?Set NETBOX_DB_PASSWORD}
     volumes:
-      - ${NETBOX_POSTGRES_DIR}:/var/lib/postgresql
+      - netbox-postgres:/var/lib/postgresql
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -q -t 2 -d netbox -U netbox" ]
       start_period: 20s
@@ -91,7 +91,7 @@ services:
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?Set NETBOX_REDIS_PASSWORD}
     volumes:
-      - ${NETBOX_REDIS_DIR}:/data
+      - netbox-redis-data:/data
     healthcheck:
       test: [ "CMD-SHELL", "[ \"$(valkey-cli --pass \"$$REDIS_PASSWORD\" ping)\" = 'PONG' ]" ]
       start_period: 10s
@@ -112,7 +112,7 @@ services:
     environment:
       REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?Set NETBOX_REDIS_CACHE_PASSWORD}
     volumes:
-      - ${NETBOX_REDIS_CACHE_DIR}:/data
+      - netbox-redis-cache-data:/data
     healthcheck:
       test: [ "CMD-SHELL", "[ \"$(valkey-cli --pass \"$$REDIS_PASSWORD\" ping)\" = 'PONG' ]" ]
       start_period: 10s
@@ -121,3 +121,41 @@ services:
       retries: 10
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  netbox-media-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_MEDIA_DIR}
+  netbox-postgres:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_POSTGRES_DIR}
+  netbox-redis-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REDIS_DIR}
+  netbox-redis-cache-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REDIS_CACHE_DIR}
+  netbox-reports-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REPORTS_DIR}
+  netbox-scripts-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_SCRIPTS_DIR}
