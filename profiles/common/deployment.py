@@ -68,7 +68,7 @@ def prepare(args) -> Path:
         if not source.is_file():
             fail(f"Compose absent pour {service}: {source}")
         compose = source.read_text(encoding="utf-8")
-        refs = sorted(set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", compose)))
+        refs = sorted(set(re.findall(r"(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)", compose)))
         missing = [key for key in refs if key not in env_values]
         if missing:
             fail(f"Variables absentes pour {service}: {', '.join(missing)}")
