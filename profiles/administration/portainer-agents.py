@@ -76,7 +76,7 @@ def probe_agent(host: str, port: int = DEFAULT_PORT, timeout: float = DEFAULT_TI
                 connection.sendall(request.encode("ascii"))
                 response = connection.recv(4096)
         first_line = response.split(b"\r\n", 1)[0].decode("ascii", "replace")
-        match = re.match(r"^HTTP/1\\.[01] ([0-9]{3})(?:\\s|$)", first_line)
+        match = re.match(r"^HTTP/1\.[01] ([0-9]{3})(?:\s|$)", first_line)
         if not match or int(match.group(1)) != 204:
             raise AgentError(f"Le port répond, mais /ping n'a pas retourné HTTP 204 ({first_line[:100]}).")
         return {
