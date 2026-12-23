@@ -53,6 +53,14 @@ class KeaConfigTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             KEA.build_config(args(router="192.168.20.1"))
 
+    def test_rejects_gateway_equal_to_server_address(self):
+        with self.assertRaises(SystemExit):
+            KEA.build_config(args(router="192.168.10.2"))
+
+    def test_rejects_pool_containing_declared_dns_server(self):
+        with self.assertRaises(SystemExit):
+            KEA.build_config(args(pool="192.168.10.2-192.168.10.200", dns="192.168.10.150"))
+
     def test_rejects_network_and_broadcast_addresses_in_pool(self):
         with self.assertRaises(SystemExit):
             KEA.build_config(args(pool="192.168.10.0-192.168.10.200"))
