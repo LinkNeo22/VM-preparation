@@ -108,7 +108,9 @@ def discover_vmware(args):
     return {"schema_version": 1, "provider": "vmware", "hypervisor": api.base_url, "discovered_at": now(), "vms": vms}
 
 def validate_export(data):
-    if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("provider") not in PROVIDERS or not isinstance(data.get("vms"), list):
+    if (not isinstance(data, dict) or data.get("schema_version") != 1
+            or not isinstance(data.get("provider"), str) or data.get("provider") not in PROVIDERS
+            or not isinstance(data.get("vms"), list)):
         raise InventoryError("Export hyperviseur invalide : version, fournisseur ou liste vms incorrecte.")
     hypervisor = data.get("hypervisor", "")
     if not isinstance(hypervisor, str):
@@ -121,7 +123,8 @@ def validate_export(data):
         if vm_id in seen_ids:
             raise InventoryError(f"VM dupliquée dans l'export : {vm_id}")
         seen_ids.add(vm_id)
-        if item.get("status", "unknown") not in {"unknown", "online", "offline", "maintenance"}:
+        status = item.get("status", "unknown")
+        if not isinstance(status, str) or status not in {"unknown", "online", "offline", "maintenance"}:
             raise InventoryError("État de VM invalide dans l'export.")
         for field in ("cpu_count", "memory_bytes", "disk_bytes"):
             value = item.get(field)
