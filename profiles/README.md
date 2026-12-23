@@ -29,7 +29,7 @@ profiles/
 │   ├── configure.sh
 │   ├── check.sh
 │   ├── inventory.py
-│   ├── hypervisor-connectors.py
+│   ├── hypervisor_connectors.py
 │   ├── inventory/
 │   │   ├── README.md
 │   │   ├── HYPERVISEURS.md
