@@ -280,7 +280,7 @@ case "$SERVICES" in
   nginx-proxy-manager) install -d -m 0750 "$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt" ;;
   traefik) install -d -m 0750 "$DATA_DIR/traefik/dynamic" ;;
 esac
-if [[ "$SERVICES" == traefik ]]; then
+if [[ "$SERVICES" == traefik && ! -e "$DATA_DIR/traefik/dynamic/empty.yaml" ]]; then
   install -m 0640 "$SCRIPT_DIR/stacks/traefik/dynamic/empty.yaml" "$DATA_DIR/traefik/dynamic/empty.yaml"
 fi
 if [[ "$SERVICES" == unbound ]]; then
@@ -318,8 +318,12 @@ if [[ "$SERVICES" == unbound ]]; then
   unbound_key="$DATA_DIR/unbound/conf/root.key"
   if [[ ! -e "$unbound_key" ]]; then
     install -o 1000 -g 1000 -m 0640 /dev/null "$unbound_key"
-  elif [[ ! -f "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
-    die "root.key doit être un fichier possédé par l'UID 1000 du conteneur Unbound."
+  elif [[ ! -f "$unbound_key" || -L "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
+    die "root.key doit être un fichier normal (sans lien symbolique) possédé par l'UID 1000 du conteneur Unbound."
+  else
+    key_mode="$(stat -c '%a' "$unbound_key")"
+    (( (8#$key_mode & 007) == 0 )) || die "root.key est trop accessible ; retirer les droits aux autres utilisateurs."
+    chmod 0640 "$unbound_key"
   fi
 fi
 
@@ -356,9 +360,18 @@ printf '%s\n' "$prepare_output"
 bundle="$(sed -n 's/^\[OK\] Déploiement préparé : //p' <<< "$prepare_output" | tail -n 1)"
 [[ -d "$bundle" ]] || die "Dossier de déploiement introuvable."
 python3 "$COMMON_DIR/verify-target.py" --directory "$bundle"
-log "Préparation terminée. Aucun conteneur DNS n'a été démarré et aucun résolveur système n'a été modifié."
-log "Dossier prêt à exporter : $bundle"
-if [[ -t 0 && $NON_INTERACTIVE -eq 0 ]]; then
+if [[ "$MODE" == prepare ]]; then
+  log "Préparation terminée. Aucun conteneur applicatif n'a été démarré et aucun service réseau de l'hôte n'a été modifié."
+  log "Dossier prêt à exporter : $bundle"
+else
+  import_args=(--directory "$bundle" --url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID")
+  [[ -z "$API_KEY_FILE" ]] || import_args+=(--api-key-file "$API_KEY_FILE")
+  [[ -z "$CA_CERT" ]] || import_args+=(--ca-cert "$CA_CERT")
+  (( CONFIRM_IMPORT )) && import_args+=(--yes)
+  python3 "$COMMON_DIR/portainer-import.py" "${import_args[@]}"
+  log "Import direct terminé via le moteur commun Portainer."
+fi
+if [[ "$MODE" == prepare && -t 0 && $NON_INTERACTIVE -eq 0 ]]; then
   read -r -p "Préparer un autre service facultatif compatible ? [o/N] " answer
   if [[ "${answer,,}" == o || "${answer,,}" == oui ]]; then
     next_args=(--data-dir "$DATA_DIR")
