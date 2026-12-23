@@ -59,7 +59,7 @@ class KeaConfigTests(unittest.TestCase):
 
     def test_rejects_pool_containing_declared_dns_server(self):
         with self.assertRaises(SystemExit):
-            KEA.build_config(args(pool="192.168.10.2-192.168.10.200", dns="192.168.10.150"))
+            KEA.build_config(args(interface_address="192.168.10.3", pool="192.168.10.100-192.168.10.200", dns="192.168.10.150"))
 
     def test_rejects_network_and_broadcast_addresses_in_pool(self):
         with self.assertRaises(SystemExit):
