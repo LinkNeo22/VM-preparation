@@ -52,7 +52,7 @@ Dans Portainer Server :
 
 La connexion Agent utilise HTTPS avec un certificat généré par l'Agent. L'Agent standard doit être joignable depuis Portainer Server sur le port TCP choisi. Restreindre les règles de pare-feu et les ACL à la VM Administration. Le projet ne modifie pas le pare-feu automatiquement.
 
-L'Agent standard applique une protection de première connexion : le premier serveur Portainer qui le revendique est autorisé. Un Agent non revendiqué dans les cinq minutes après son premier démarrage s'arrête ; préparer Portainer Server avant l'installation et ajouter l'environnement immédiatement. Si Portainer Server utilise un `AGENT_SECRET` personnalisé, fournir exactement le même secret à l'Agent ; ne pas en configurer un seul côté. La configuration standard du projet ne définit pas de secret partagé.
+L'Agent standard applique une protection de première connexion : le premier serveur Portainer qui le revendique est autorisé. Un Agent non revendiqué dans les cinq minutes après son premier démarrage s'arrête ; préparer Portainer Server avant l'installation et ajouter l'environnement immédiatement. La configuration standard du projet ne définit pas de `AGENT_SECRET` personnalisé. Si ton Portainer Server a été configuré avec un secret partagé, ne pas utiliser cette procédure telle quelle : l'Agent doit recevoir exactement le même secret de manière sécurisée. Cette option sera ajoutée dans une évolution dédiée plutôt que de faire passer le secret en argument de ligne de commande.
 
 ## Contrôle et limites
 
