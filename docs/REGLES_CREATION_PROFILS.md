@@ -627,3 +627,42 @@ Les services d'administration ne doivent être publiés que sur l'adresse
 LAN fournie à l'exécution. Aucun nom de domaine ni aucune adresse IP ne
 doivent être codés en dur. Le profil ne modifie pas le pare-feu et ne doit
 pas exposer les interfaces d'administration sur Internet.
+
+
+18. INVENTAIRE DES VM ET COMPATIBILITÉ HYPERVISEUR
+----------------------------------------------
+
+Le profil Administration est le plan de contrôle du parc de VM et des
+profils. Il ne doit pas devenir un regroupement des applications métiers
+des profils spécialisés.
+
+L'inventaire doit être indépendant de l'hyperviseur. Proxmox VE est un
+adaptateur facultatif, pas une dépendance obligatoire. Le modèle doit
+permettre de référencer des VM sous VMware, Hyper-V, libvirt/KVM,
+VirtualBox, cloud, autre environnement ou sans hyperviseur identifié.
+
+Chaque entrée peut contenir un identifiant stable, un nom, un rôle,
+l'hyperviseur et son nœud éventuel, l'identifiant de VM, une adresse
+facultative, le système, un état, les profils installés, des tags et des
+notes. Les champs hyperviseur, identifiant externe et réseau sont
+facultatifs. L'inventaire ne stocke aucun secret.
+
+L'inventaire initial peut être alimenté manuellement et ne doit pas
+nécessiter d'API hyperviseur. Les adaptateurs automatiques sont séparés,
+optionnels et utilisent des API officielles avec des droits minimaux.
+L'absence d'adaptateur ne doit pas empêcher la gestion des conteneurs
+d'une VM via Portainer.
+
+Distinguer obligatoirement l'état de la VM, l'état de l'agent de
+gestion/supervision, l'état de l'environnement Docker et des stacks, et
+l'état des applications.
+
+Portainer gère les conteneurs et stacks, pas le cycle de vie des VM.
+Les opérations hyperviseur (démarrage, arrêt, snapshot, suppression,
+allocation de ressources) doivent passer par un adaptateur explicite,
+avec affichage de la cible et confirmation pour toute action sensible.
+Aucune opération destructive ne doit être exécutée implicitement.
+
+L'outil d'inventaire doit protéger les fichiers (répertoire 0700,
+fichier 0600), écrire atomiquement, valider le schéma et ne jamais
+enregistrer de mots de passe, jetons, clés privées ou secrets.

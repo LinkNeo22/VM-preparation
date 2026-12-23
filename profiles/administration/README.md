@@ -90,3 +90,28 @@ Le profil Administration est le point d'arrivée prévu pour le transfert des ar
 - Beszel nécessite un agent sur chaque hôte surveillé ; cette première version ne les installe pas à distance.
 - Les tags d'images sont déclarés dans les Compose et doivent être revus avant les mises à jour.
 - Aucun service n'est publié sur un nom de domaine ou une IP prédéfinie.
+
+## Pilotage des VM et inventaire
+
+Le profil Administration n'est pas dépendant de Proxmox. Il doit fonctionner avec Proxmox VE, VMware, Hyper-V, libvirt/KVM, VirtualBox, un fournisseur cloud ou sans intégration hyperviseur. Les adaptateurs d'hyperviseur sont facultatifs et séparés du cœur.
+
+L'inventaire local permet de référencer les VM, leur rôle, l'hyperviseur et l'identifiant externe éventuels, une adresse facultative, le système, l'état déclaré, les profils installés, des tags et des notes. Il ne stocke aucun secret et ne contacte pas les VM ou hyperviseurs.
+
+Voir [Inventaire des VM et des profils](inventory/README.md).
+
+Exemple :
+
+```bash
+python3 profiles/administration/inventory.py --data-dir /srv/administration add \
+  --id vm-media --name "VM Multimédia" --role divertissement \
+  --provider proxmox --hypervisor-node "<noeud>" --vm-id "<ID_VM>" \
+  --profiles divertissement
+
+python3 profiles/administration/inventory.py --data-dir /srv/administration list
+```
+
+Le retrait d'une entrée avec `remove --confirm` ne supprime jamais la VM réelle. La découverte automatique et les actions hyperviseur seront ajoutées via des adaptateurs optionnels, avec authentification à droits minimaux et confirmation des opérations sensibles.
+
+## Distinction des états
+
+L'état de la VM, celui de son agent de gestion, celui de l'environnement Docker/Portainer et celui de chaque application doivent être suivis séparément. Portainer gère les conteneurs et stacks ; il ne remplace pas l'API de l'hyperviseur pour démarrer, arrêter ou modifier une VM.
