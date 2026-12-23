@@ -19,7 +19,7 @@ Profil Administration — préparation d'une VM centrale.
 Usage: sudo bash install.sh [options]
   --data-dir PATH          Racine persistante à choisir
   --bind IPv4              Adresse IPv4 LAN d'écoute
-  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle
+  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle,netbox
   --bootstrap-portainer    Installer/démarrer explicitement Portainer CE local
   --confirm-standards      Autoriser Standards en mode non interactif
   --non-interactive        Interdire les questions
@@ -85,7 +85,7 @@ fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
 for service in "${selected[@]}"; do
-  case "$service" in portainer|uptime-kuma|beszel-hub|dozzle) ;; *) die "Service inconnu : $service";; esac
+  case "$service" in portainer|uptime-kuma|beszel-hub|dozzle|netbox) ;; *) die "Service inconnu : $service";; esac
   [[ -z "${seen[$service]:-}" ]] || die "Service dupliqué : $service"
   seen[$service]=1
 done
@@ -102,12 +102,31 @@ install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
 for service in "${selected[@]}"; do
   case "$service" in
     portainer) install -d -m 0750 "$DATA_DIR/portainer";;
+    netbox)
+      install -d -m 0750 "$DATA_DIR/netbox/configuration" "$DATA_DIR/netbox/postgres" "$DATA_DIR/netbox/redis" "$DATA_DIR/netbox/redis-cache" "$DATA_DIR/netbox/media" "$DATA_DIR/netbox/reports" "$DATA_DIR/netbox/scripts"
+      install -m 0640 "$SCRIPT_DIR/stacks/netbox/configuration.py" "$DATA_DIR/netbox/configuration/configuration.py"
+      ;;
     uptime-kuma) install -d -m 0750 "$DATA_DIR/uptime-kuma";;
     beszel-hub) install -d -m 0750 "$DATA_DIR/beszel" "$DATA_DIR/beszel_socket";;
   esac
   install -d -m 0750 "$DATA_DIR/stacks/$service"
   cp "$SCRIPT_DIR/stacks/$service/compose.yaml" "$DATA_DIR/stacks/$service/compose.yaml"
 done
+OLD_NETBOX_DB_PASSWORD=""
+OLD_NETBOX_REDIS_PASSWORD=""
+OLD_NETBOX_REDIS_CACHE_PASSWORD=""
+OLD_NETBOX_SECRET_KEY=""
+OLD_NETBOX_API_TOKEN_PEPPER=""
+OLD_NETBOX_ALLOWED_HOSTS=""
+if [[ -f "$DATA_DIR/.env" ]]; then
+  read_old_secret() { awk -F= -v key="$1" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$DATA_DIR/.env"; }
+  OLD_NETBOX_DB_PASSWORD="$(read_old_secret NETBOX_DB_PASSWORD)"
+  OLD_NETBOX_REDIS_PASSWORD="$(read_old_secret NETBOX_REDIS_PASSWORD)"
+  OLD_NETBOX_REDIS_CACHE_PASSWORD="$(read_old_secret NETBOX_REDIS_CACHE_PASSWORD)"
+  OLD_NETBOX_SECRET_KEY="$(read_old_secret NETBOX_SECRET_KEY)"
+  OLD_NETBOX_API_TOKEN_PEPPER="$(read_old_secret NETBOX_API_TOKEN_PEPPER)"
+  OLD_NETBOX_ALLOWED_HOSTS="$(read_old_secret NETBOX_ALLOWED_HOSTS)"
+fi
 umask 077
 cat > "$DATA_DIR/.env" <<EOF
 BIND_ADDRESS=$BIND_ADDRESS
@@ -116,6 +135,37 @@ UPTIME_KUMA_DATA_DIR=$DATA_DIR/uptime-kuma
 BESZEL_DATA_DIR=$DATA_DIR/beszel
 BESZEL_SOCKET_DIR=$DATA_DIR/beszel_socket
 EOF
+if [[ -n "${seen[netbox]:-}" || -n "$OLD_NETBOX_DB_PASSWORD" ]]; then
+  netbox_secret() {
+    local key="$1" previous
+    case "$key" in
+      NETBOX_DB_PASSWORD) previous="$OLD_NETBOX_DB_PASSWORD" ;;
+      NETBOX_REDIS_PASSWORD) previous="$OLD_NETBOX_REDIS_PASSWORD" ;;
+      NETBOX_REDIS_CACHE_PASSWORD) previous="$OLD_NETBOX_REDIS_CACHE_PASSWORD" ;;
+      NETBOX_SECRET_KEY) previous="$OLD_NETBOX_SECRET_KEY" ;;
+      NETBOX_API_TOKEN_PEPPER) previous="$OLD_NETBOX_API_TOKEN_PEPPER" ;;
+      *) die "Secret NetBox inconnu : $key" ;;
+    esac
+    if [[ "$previous" =~ ^[a-f0-9]{96}$ ]]; then printf '%s\n' "$previous"; else python3 -c 'import secrets; print(secrets.token_hex(48))'; fi
+  }
+  {
+    printf 'NETBOX_VERSION=%s\n' 'v4.7-5.1.2'
+    printf 'NETBOX_CONFIG_DIR=%s\n' "$DATA_DIR/netbox/configuration"
+    printf 'NETBOX_POSTGRES_DIR=%s\n' "$DATA_DIR/netbox/postgres"
+    printf 'NETBOX_REDIS_DIR=%s\n' "$DATA_DIR/netbox/redis"
+    printf 'NETBOX_REDIS_CACHE_DIR=%s\n' "$DATA_DIR/netbox/redis-cache"
+    printf 'NETBOX_MEDIA_DIR=%s\n' "$DATA_DIR/netbox/media"
+    printf 'NETBOX_REPORTS_DIR=%s\n' "$DATA_DIR/netbox/reports"
+    printf 'NETBOX_SCRIPTS_DIR=%s\n' "$DATA_DIR/netbox/scripts"
+    printf 'NETBOX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
+    if [[ -n "$OLD_NETBOX_ALLOWED_HOSTS" ]]; then printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$OLD_NETBOX_ALLOWED_HOSTS"; elif [[ "$BIND_ADDRESS" == "0.0.0.0" ]]; then printf 'NETBOX_ALLOWED_HOSTS=*\n'; else printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$BIND_ADDRESS"; fi
+    printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret NETBOX_DB_PASSWORD)"
+    printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_PASSWORD)"
+    printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_CACHE_PASSWORD)"
+    printf 'NETBOX_SECRET_KEY=%s\n' "$(netbox_secret NETBOX_SECRET_KEY)"
+    printf 'NETBOX_API_TOKEN_PEPPER=%s\n' "$(netbox_secret NETBOX_API_TOKEN_PEPPER)"
+  } >> "$DATA_DIR/.env"
+fi
 chmod 0600 "$DATA_DIR/.env"
 for service in "${selected[@]}"; do
   docker compose --env-file "$DATA_DIR/.env" -f "$DATA_DIR/stacks/$service/compose.yaml" config --quiet

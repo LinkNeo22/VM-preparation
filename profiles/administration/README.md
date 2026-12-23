@@ -15,6 +15,7 @@ Il regroupe les fonctions d'administration déjà nécessaires au projet (Docker
 | Uptime Kuma | Surveillance de disponibilité HTTP/TCP et alertes | Facultatif |
 | Beszel Hub | Supervision légère des ressources des VM via des agents Beszel | Facultatif |
 | Dozzle | Consultation des journaux Docker accessibles au moteur local | Facultatif, accès local uniquement |
+| NetBox Community | Inventaire DCIM/IPAM : sites, équipements, hyperviseurs, VM, racks, interfaces, adresses et liens | Facultatif, stack autonome avec PostgreSQL et Valkey |
 
 Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, ajouter leurs Agents comme environnements dans Portainer. Ne pas exposer le port Agent à Internet ; limiter son accès au réseau d'administration. L'Agent n'est pas lancé automatiquement depuis cette VM car il doit s'exécuter sur chaque hôte distant.
 
@@ -115,3 +116,36 @@ Le retrait d'une entrée avec `remove --confirm` ne supprime jamais la VM réell
 ## Distinction des états
 
 L'état de la VM, celui de son agent de gestion, celui de l'environnement Docker/Portainer et celui de chaque application doivent être suivis séparément. Portainer gère les conteneurs et stacks ; il ne remplace pas l'API de l'hyperviseur pour démarrer, arrêter ou modifier une VM.
+
+
+### Inventaire central avec NetBox
+
+NetBox Community est l'outil d'inventaire recommandé lorsque l'utilisateur souhaite une interface Web centralisée. Il sert de référentiel documentaire DCIM/IPAM : sites, emplacements, racks, équipements physiques, hyperviseurs, VM, interfaces, adresses IP, préfixes, VLAN et câblage logique.
+
+NetBox ne découvre pas automatiquement les machines et ne remplace pas la supervision. Les données peuvent être saisies manuellement ; les futures intégrations Proxmox, VMware, Hyper-V, libvirt/KVM ou cloud seront des adaptateurs optionnels. Aucun hyperviseur n'est obligatoire.
+
+La stack `netbox` comprend NetBox, son worker, PostgreSQL et deux instances Valkey (files de tâches et cache). Elle reste indépendante des autres stacks. Les volumes persistants sont créés sous `DATA_DIR/netbox/`, la configuration et les secrets sont générés localement. Les secrets ne sont pas inclus en clair dans les archives exportées ; ils doivent être renseignés dans Portainer lors de l'import.
+
+Le port Web local est 8085, lié à l'adresse choisie avec `--bind`. La liste `NETBOX_ALLOWED_HOSTS` est initialisée avec cette adresse ; si NetBox est accédé par un nom DNS, ajouter ce nom dans cette variable du fichier `.env` avant l'import. En mode `--allow-all-interfaces`, la valeur initiale est `*` : limiter alors l'accès par pare-feu ou proxy et définir une liste d'hôtes plus stricte. Ne pas exposer NetBox sur Internet. Après le premier démarrage, créer le compte administrateur :
+
+```bash
+docker exec -it administration-netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py createsuperuser
+```
+
+La version de l'image NetBox est épinglée dans la configuration générée. Vérifier les notes de migration NetBox et effectuer une sauvegarde de PostgreSQL, des médias et de la configuration avant toute mise à niveau majeure. Ne pas modifier le tag d'image sans vérifier la compatibilité avec la version du projet netbox-docker.
+
+L'inventaire JSON local (`inventory.py`) reste disponible comme mode de secours, notamment lorsque NetBox n'est pas installé. Il n'y a pas encore de synchronisation automatique entre ce fichier local et NetBox : ne pas considérer ces deux inventaires comme synchronisés.
+
+## Catalogue communautaire d'applications Portainer
+
+Portainer possède ses propres App Templates. Il est aussi possible d'ajouter un catalogue communautaire tiers depuis **Settings → App Templates**. Une option documentée est le projet communautaire [Lissy93/portainer-templates](https://github.com/Lissy93/portainer-templates), qui agrège des modèles d'applications et de stacks :
+
+```text
+https://raw.githubusercontent.com/Lissy93/portainer-templates/main/templates.json
+```
+
+Pour l'utiliser, ouvrir les paramètres de Portainer, renseigner l'URL dans App Templates puis enregistrer. Vérifier que le catalogue est au format v3 pris en charge par la version de Portainer utilisée.
+
+Ce catalogue est externe et communautaire : il n'est ni maintenu ni garanti par VM-preparation. Les modèles peuvent être incomplets, obsolètes ou demander des privilèges importants. Lire et vérifier chaque Compose, les images, les volumes, les ports, les variables et les permissions avant de déployer. Les modèles du catalogue ne suivent pas automatiquement les règles VM-preparation sur les chemins de stockage, les secrets et la préparation différée.
+
+Aucun catalogue officiel VM-preparation n'est créé, intégré ou configuré automatiquement. L'utilisateur choisit librement s'il souhaite ajouter un catalogue tiers dans Portainer.

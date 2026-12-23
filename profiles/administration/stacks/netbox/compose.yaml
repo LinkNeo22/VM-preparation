@@ -1,0 +1,161 @@
+services:
+  netbox: &netbox
+    image: docker.io/netboxcommunity/netbox:${NETBOX_VERSION:?Set NETBOX_VERSION}
+    container_name: administration-netbox
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+    user: "netbox:root"
+    environment:
+      ALLOWED_HOSTS: ${NETBOX_ALLOWED_HOSTS:-*}
+      DB_HOST: postgres
+      DB_NAME: netbox
+      DB_USER: netbox
+      DB_PASSWORD: ${NETBOX_DB_PASSWORD:?Set NETBOX_DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?Set NETBOX_REDIS_PASSWORD}
+      REDIS_DATABASE: "0"
+      REDIS_CACHE_HOST: redis-cache
+      REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?Set NETBOX_REDIS_CACHE_PASSWORD}
+      REDIS_CACHE_DATABASE: "1"
+      SECRET_KEY: ${NETBOX_SECRET_KEY:?Set NETBOX_SECRET_KEY}
+      API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:?Set NETBOX_API_TOKEN_PEPPER}
+      SKIP_SUPERUSER: "true"
+      CORS_ORIGIN_ALLOW_ALL: "false"
+      GRAPHQL_ENABLED: "true"
+      WEBHOOKS_ENABLED: "true"
+    ports:
+      - "${NETBOX_BIND_ADDRESS}:8085:8080"
+    healthcheck:
+      test: [ "CMD", "/opt/netbox/health.sh" ]
+      start_period: 120s
+      timeout: 5s
+      interval: 15s
+    volumes:
+      - ${NETBOX_CONFIG_DIR}:/etc/netbox/config:ro
+      - netbox-media-files:/opt/netbox/netbox/media
+      - netbox-reports-files:/opt/netbox/netbox/reports
+      - netbox-scripts-files:/opt/netbox/netbox/scripts
+    security_opt:
+      - no-new-privileges:true
+
+  netbox-worker:
+    <<: *netbox
+    container_name: administration-netbox-worker
+    ports: []
+    depends_on:
+      netbox:
+        condition: service_healthy
+    command:
+      - /opt/netbox/venv/bin/python
+      - /opt/netbox/netbox/manage.py
+      - rqworker
+    healthcheck:
+      test: [ "CMD-SHELL", "ps -aux | grep -v grep | grep -q rqworker || exit 1" ]
+      start_period: 30s
+      timeout: 5s
+      interval: 15s
+
+  postgres:
+    image: docker.io/postgres:18-alpine
+    container_name: administration-netbox-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: netbox
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:?Set NETBOX_DB_PASSWORD}
+    volumes:
+      - netbox-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -q -t 2 -d netbox -U netbox" ]
+      start_period: 20s
+      timeout: 30s
+      interval: 10s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: docker.io/valkey/valkey:9.1-alpine
+    container_name: administration-netbox-redis
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - valkey-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?Set NETBOX_REDIS_PASSWORD}
+    volumes:
+      - netbox-redis-data:/data
+    healthcheck:
+      test: [ "CMD-SHELL", "[ \"$(valkey-cli --pass \"$$REDIS_PASSWORD\" ping)\" = 'PONG' ]" ]
+      start_period: 10s
+      timeout: 5s
+      interval: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  redis-cache:
+    image: docker.io/valkey/valkey:9.1-alpine
+    container_name: administration-netbox-redis-cache
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - valkey-server --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?Set NETBOX_REDIS_CACHE_PASSWORD}
+    volumes:
+      - netbox-redis-cache-data:/data
+    healthcheck:
+      test: [ "CMD-SHELL", "[ \"$(valkey-cli --pass \"$$REDIS_PASSWORD\" ping)\" = 'PONG' ]" ]
+      start_period: 10s
+      timeout: 5s
+      interval: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  netbox-media-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_MEDIA_DIR}
+  netbox-postgres:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_POSTGRES_DIR}
+  netbox-redis-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REDIS_DIR}
+  netbox-redis-cache-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REDIS_CACHE_DIR}
+  netbox-reports-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_REPORTS_DIR}
+  netbox-scripts-files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${NETBOX_SCRIPTS_DIR}
