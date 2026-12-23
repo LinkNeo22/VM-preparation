@@ -193,7 +193,6 @@ jobs:
             docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1 \
             -t /etc/kea/kea-dhcp4.conf
       - name: Validate Portainer API payload JSON
-      - name: Validate Portainer API payload JSON
         run: |
           jq -n --arg name "divertissement-immich" --arg compose "services: {}" \
             --argjson env '[{"name":"IMMICH_UPLOAD_DIR","value":"/tmp/test-immich-upload"},{"name":"DB_PASSWORD","value":"ciTestPassword0123456789abcdef"}]' \
