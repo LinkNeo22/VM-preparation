@@ -8,6 +8,7 @@ PROFILE_STATE_DIR="/etc/vm-preparation/profiles/reseau"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
 DATA_DIR=""
 BIND_ADDRESS=""
+BIND_ADDRESS_ARGUMENT=0
 SERVICES=""
 MODE="prepare"
 PORTAINER_URL=""
@@ -80,7 +81,7 @@ while (($#)); do
     --mode) (($# >= 2)) || die "Valeur manquante pour --mode"; MODE="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante pour --services"; SERVICES="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante pour --data-dir"; DATA_DIR="$2"; shift 2 ;;
-    --bind) (($# >= 2)) || die "Valeur manquante pour --bind"; BIND_ADDRESS="$2"; shift 2 ;;
+    --bind) (($# >= 2)) || die "Valeur manquante pour --bind"; BIND_ADDRESS="$2"; BIND_ADDRESS_ARGUMENT=1; shift 2 ;;
     --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift ;;
     --kea-interface) (($# >= 2)) || die "Valeur manquante pour --kea-interface"; KEA_INTERFACE="$2"; shift 2 ;;
     --kea-subnet) (($# >= 2)) || die "Valeur manquante pour --kea-subnet"; KEA_SUBNET="$2"; shift 2 ;;
@@ -149,6 +150,10 @@ if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   esac
 fi
 [[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik|kea)$ ]] || die "Choisir un service valide. Tous sont facultatifs ; utiliser le menu 0 pour ne rien préparer."
+if [[ "$SERVICES" == kea ]]; then
+  (( BIND_ADDRESS_ARGUMENT == 0 )) || die "Kea utilise --kea-interface et non --bind."
+  BIND_ADDRESS=""
+fi
 
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "Racine persistante des configurations réseau (chemin absolu) : " DATA_DIR
@@ -319,20 +324,22 @@ fi
 if [[ -f "$DATA_DIR/.env" && $FORCE_CONFIG -eq 0 ]]; then
   existing_data="$(sed -n 's/^DATA_DIR=//p' "$DATA_DIR/.env" | head -n 1)"
   existing_bind="$(sed -n 's/^BIND_ADDRESS=//p' "$DATA_DIR/.env" | head -n 1)"
-  [[ "$existing_data" == "$DATA_DIR" && "$existing_bind" == "$BIND_ADDRESS" ]] || die "Le .env existant contient d'autres paramètres. Sauvegarder puis relancer avec --force-config."
+  [[ "$existing_data" == "$DATA_DIR" && ( "$SERVICES" == kea || "$existing_bind" == "$BIND_ADDRESS" ) ]] || die "Le .env existant contient d'autres paramètres. Sauvegarder puis relancer avec --force-config."
   if [[ "$SERVICES" == pihole ]] && ! grep -q '^PIHOLE_WEBPASSWORD=..*' "$DATA_DIR/.env"; then
     die "Le secret Pi-hole manque dans le .env existant. Sauvegarder puis utiliser --force-config."
   fi
 else
   old_password=""
+  old_bind="$BIND_ADDRESS"
   if [[ -f "$DATA_DIR/.env" ]]; then
     cp -a "$DATA_DIR/.env" "$DATA_DIR/.env.backup.$(date +%Y%m%d%H%M%S%N)"
     old_password="$(sed -n 's/^PIHOLE_WEBPASSWORD=//p' "$DATA_DIR/.env" | head -n 1)"
+    if [[ "$SERVICES" == kea ]]; then old_bind="$(sed -n 's/^BIND_ADDRESS=//p' "$DATA_DIR/.env" | head -n 1)"; fi
   fi
   env_tmp="$DATA_DIR/.env.tmp.$$"
   {
     printf 'DATA_DIR=%s\n' "$DATA_DIR"
-    printf 'BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
+    printf 'BIND_ADDRESS=%s\n' "$old_bind"
     if [[ "$SERVICES" == pihole && -z "$old_password" ]]; then
       command -v openssl >/dev/null || die "openssl requis pour générer le secret Pi-hole."
       old_password="$(openssl rand -hex 24)"
