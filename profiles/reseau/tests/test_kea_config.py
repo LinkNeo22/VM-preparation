@@ -29,7 +29,7 @@ def args(**overrides):
 class KeaConfigTests(unittest.TestCase):
     def test_builds_expected_dhcpv4_configuration(self):
         config = KEA.build_config(args())["Dhcp4"]
-        self.assertEqual(config["interfaces-config"]["interfaces"], ["ens18"])
+        self.assertEqual(config["interfaces-config"]["interfaces"], ["ens18/192.168.10.2"])
         self.assertEqual(config["interfaces-config"]["dhcp-socket-type"], "raw")
         self.assertEqual(config["subnet4"][0]["subnet"], "192.168.10.0/24")
         self.assertEqual(config["subnet4"][0]["pools"][0]["pool"], "192.168.10.100 - 192.168.10.200")
