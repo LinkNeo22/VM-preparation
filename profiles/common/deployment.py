@@ -8,7 +8,7 @@ FORMAT_VERSION = 1
 SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
 PROFILE_SERVICES = {
     "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich"},
-    "reseau": {"adguardhome", "pihole", "technitium", "unbound", "nginx-proxy-manager", "traefik"},
+    "reseau": {"adguardhome", "pihole", "technitium", "unbound", "nginx-proxy-manager", "traefik", "kea"},
 }
 
 def fail(message: str) -> None:
