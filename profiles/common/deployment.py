@@ -9,7 +9,7 @@ SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "ROMM_DB_P
 PROFILE_SERVICES = {
     "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich", "romm"},
     "reseau": {"adguardhome", "pihole", "technitium", "unbound", "nginx-proxy-manager", "traefik", "kea"},
-    "administration": {"uptime-kuma", "beszel-hub", "dozzle"},
+    "administration": {"uptime-kuma", "beszel-hub", "dozzle", "netbox"},
 }
 
 def fail(message: str) -> None:
