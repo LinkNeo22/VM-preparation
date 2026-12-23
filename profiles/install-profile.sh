@@ -16,7 +16,7 @@ Les options après --profile sont transmises au script install.sh du profil.
 EOF
 }
 if [[ "${1:-}" == "--list-profiles" || "${1:-}" == "--list" ]]; then
-  printf '%s\n' divertissement
+  printf '%s\n' administration divertissement
   exit 0
 fi
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -31,15 +31,20 @@ if [[ "${1:-}" == "--profile" ]]; then
 else
   [[ -t 0 ]] || { usage >&2; echo "[ERREUR] --profile est obligatoire en mode non interactif." >&2; exit 2; }
   echo "Profils spécialisés disponibles :"
-  echo "  1. Divertissement (Jellyfin, Navidrome, Audiobookshelf, Kavita, Immich)"
+  echo "  1. Administration (Portainer, supervision, outils de diagnostic)"
+  echo "  2. Divertissement (Jellyfin, Navidrome, Audiobookshelf, Kavita, Immich, RomM)"
   read -r -p "Choisir un profil [1] : " choice
   choice="${choice:-1}"
   case "$choice" in
-    1) PROFILE="divertissement" ;;
+    1) PROFILE="administration" ;;
+    2) PROFILE="divertissement" ;;
     *) echo "[ERREUR] Choix invalide." >&2; exit 2 ;;
   esac
 fi
 case "$PROFILE" in
+  administration)
+    exec bash "$SCRIPT_DIR/administration/install.sh" "$@"
+    ;;
   divertissement)
     exec bash "$SCRIPT_DIR/divertissement/install.sh" "$@"
     ;;
