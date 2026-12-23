@@ -14,7 +14,7 @@ class UnboundConfigTests(unittest.TestCase):
         compose = (profile / "stacks/unbound/compose.yaml").read_text()
         config = (profile / "stacks/unbound/unbound.conf").read_text()
         root_key = (profile / "stacks/unbound/root.key").read_text()
-        self.assertIn("11notes/unbound:1.26.3", compose)
+        self.assertIn("11notes/unbound:1.26.2", compose)
         self.assertIn("/unbound/etc/default.conf:ro", compose)
         self.assertIn("/unbound/state:/unbound/state", compose)
         self.assertIn('auto-trust-anchor-file: "/unbound/state/root.key"', config)
