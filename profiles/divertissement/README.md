@@ -250,7 +250,7 @@ La suppression n'est pas automatisée afin d'éviter toute perte de données. De
 ## 14. Limites et options futures
 
 - L'accélération matérielle GPU Intel/AMD/NVIDIA n'est pas activée automatiquement ; elle dépend du matériel et des pilotes de la VM.
-- La gestion du cycle de vie Portainer Server/Agent est hors périmètre. Aucun profil Portainer dédié n'est encore présent dans le dépôt ; cette brique doit être créée pour satisfaire entièrement la règle d'infrastructure Portainer du projet.
+- La gestion du cycle de vie Portainer Server/Agent est hors périmètre. Le profil Administration couvre le bootstrap de Portainer Server et l'installation explicite des Agents standards sur les VM distantes. Edge Agent et l'enrôlement automatique restent hors périmètre.
 - Le profil cible un endpoint Docker standalone, pas Swarm ou Kubernetes.
 - Aucun pare-feu, DNS, VPN, reverse proxy, TLS applicatif ou partage NFS n'est configuré par ce profil.
 - Les contrôles HTTP et API ne prouvent pas que la lecture/transcodage des médias fonctionne.
