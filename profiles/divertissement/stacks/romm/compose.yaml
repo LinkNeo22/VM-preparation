@@ -28,13 +28,6 @@ services:
     depends_on:
       romm-db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/heartbeat"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
-
   romm-db:
     image: mariadb:11.4
     container_name: divertissement-romm-db
