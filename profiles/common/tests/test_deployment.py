@@ -121,7 +121,7 @@ class DeploymentTests(unittest.TestCase):
             (config / "unbound.conf").write_text("server:\n  port: 53\n")
             (state / "root.key").write_text(". IN DS 38696 8 2 example\n")
             compose = (
-                "services:\n  unbound:\n    image: 11notes/unbound:1.26.3\n"
+                "services:\n  unbound:\n    image: 11notes/unbound:1.26.2\n"
                 "    container_name: reseau-unbound\n    volumes:\n"
                 "      - ${DATA_DIR:?required}/unbound/conf/unbound.conf:/unbound/etc/default.conf:ro\n"
                 "      - ${DATA_DIR:?required}/unbound/state:/unbound/state\n"
