@@ -1,20 +1,20 @@
 # Profil Réseau
 
-Version 0.1.1 — première étape : préparation des services DNS sur Debian 12/13 et génération de stacks Compose importables dans Portainer.
+Version 0.2.0 — préparation des serveurs DNS filtrants et du résolveur récursif Unbound sur Debian 12/13, avec génération de stacks Compose importables dans Portainer.
 
 ## Périmètre de cette version
 
-Le profil propose **un seul serveur DNS principal par VM**, au choix :
+Le profil propose **un seul serveur DNS principal par VM**, au choix, et Unbound comme résolveur récursif complémentaire :
 
 | Service | Usage | Ports publiés |
 |---|---|---|
 | AdGuard Home | DNS filtrant, interface d'administration initiale puis configurée | TCP/UDP 53, TCP 3000 et 80 |
 | Pi-hole | DNS filtrant et blocage publicitaire | TCP/UDP 53, TCP 80 |
-| Technitium DNS | Serveur DNS polyvalent avec interface d'administration | TCP/UDP 53, TCP 5380 et 53443 |
+| Technitium DNS | Serveur DNS polyvalent avec interface d'administration | TCP/UDP 53, TCP 5380 et 53443 |\n| Unbound | Résolveur récursif avec cache et validation DNSSEC | TCP/UDP 5335 sur l'hôte (53 dans le conteneur) |
 
-Ces services sont mutuellement exclusifs dans cette version : ils utilisent tous le port 53. Le script refuse les sélections multiples et ne désactive jamais automatiquement un résolveur déjà présent.
+AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilisent tous le port 53. Unbound est complémentaire : il écoute sur le port hôte 5335 et peut donc coexister avec l'un des trois serveurs principaux. Le script prépare une seule stack par exécution ; pour utiliser les deux, préparer d'abord le serveur principal puis lancer à nouveau le profil avec `--services unbound`. Les stacks existantes ne sont ni arrêtées ni supprimées.
 
-**Non inclus dans cette première étape :** Unbound, Kea DHCP, Traefik et Nginx Proxy Manager. Ils nécessitent des choix de topologie et de sécurité distincts. Kea DHCP peut perturber tout le LAN s'il distribue des baux en parallèle du routeur ; un reverse proxy demande des règles d'hôtes, de certificats et des noms DNS que le profil ne doit pas inventer. Ils feront l'objet d'une étape séparée.
+**Non inclus :** Kea DHCP, Traefik et Nginx Proxy Manager. Kea DHCP peut perturber tout le LAN s'il distribue des baux en parallèle du routeur ; un reverse proxy demande des règles d'hôtes, de certificats et des noms DNS que le profil ne doit pas inventer. Ils feront l'objet d'une étape séparée.
 
 ## Standards et prérequis
 
@@ -44,7 +44,7 @@ sudo bash profiles/install-profile.sh --profile reseau \
   --confirm-standards
 ```
 
-Pour Pi-hole ou Technitium, remplacer `adguardhome` par `pihole` ou `technitium`. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
+Pour Pi-hole ou Technitium, remplacer `adguardhome` par `pihole` ou `technitium`. Pour préparer Unbound, relancer le profil avec `--services unbound` ; il peut être ajouté après le serveur DNS principal sans remplacer sa stack. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
 
 Les Compose sont copiés sous `DATA_DIR/stacks/SERVICE/compose.yaml`, validés avec Docker Compose, puis préparés par `profiles/common/deployment.py`. Le moteur commun produit un manifeste et l'archive d'import expurgée des secrets. Le contrôle local `verify-target.py` est exécuté sur la VM cible. Aucun appel à Portainer n'est effectué en mode prepare.
 
@@ -68,17 +68,17 @@ Le contenu Compose est enregistré dans Portainer ; chaque serveur DNS constitue
 
 ## Stockage et secrets
 
-Le profil demande une racine persistante explicite. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair.
+Le profil demande une racine persistante explicite. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Unbound conserve sa configuration et son fichier de confiance DNSSEC dans `DATA_DIR/unbound/conf/` ; son fichier `root.key` est détenu par l'UID 1000 utilisé par le conteneur. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair. Unbound n'expose pas d'interface Web ; sa configuration est administrée par son fichier Compose/configuration et son interface DNS.
 
 Les fichiers Compose et variables ne contiennent aucune adresse IP ou aucun domaine prédéfini. Le paramètre `BIND_ADDRESS` est fourni par l'exécutant ; il peut être omis uniquement après confirmation explicite d'une publication sur toutes les interfaces.
 
 ## Vérification
 
 ```bash
-sudo bash profiles/reseau/check.sh
+sudo bash profiles/reseau/check.sh --services adguardhome\n# Pour le résolveur récursif :\nsudo bash profiles/reseau/check.sh --services unbound
 ```
 
-Le contrôle valide la configuration Compose, attend les conteneurs, envoie une requête DNS réelle (NS de la racine DNS via UDP/53) et vérifie l'interface d'administration HTTP. Il accepte `--services` et `--wait` pour choisir le service et le délai. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
+Le contrôle valide la configuration Compose, attend les conteneurs, envoie une requête DNS réelle (NS de la racine DNS via UDP) et vérifie l'interface d'administration HTTP pour AdGuard Home, Pi-hole et Technitium. Pour Unbound, il teste le port UDP 5335 ; ce service n'a pas d'interface Web. Il accepte `--services` et `--wait` pour choisir le service et le délai. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
 
 ## Limites et prochaines étapes
 
