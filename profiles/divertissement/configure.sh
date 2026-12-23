@@ -353,7 +353,6 @@ for service in ${SERVICES//,/ }; do
     romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
   esac
   for dir in "${dirs[@]}"; do [[ -d "$dir" ]] || dirs_to_create+=("$dir"); done
-  [[ "$service" != romm || -d "$DATA_DIR/romm/mariadb" ]] || dirs_to_create+=("$DATA_DIR/romm/mariadb")
 done
 if (("${#dirs_to_create[@]}" > 0)); then
   printf '[INFO] Répertoires qui seront créés :\n'
@@ -388,10 +387,6 @@ for service in ${SERVICES//,/ }; do
     if [[ ! -d "$dir" ]]; then install -d -m 0750 -o "$PUID" -g "$PGID" "$dir"; fi
   done
 done
-if [[ "$SERVICES" == *romm* ]]; then
-  db_dir="$DATA_DIR/romm/mariadb"
-  if [[ ! -d "$db_dir" ]]; then install -d -m 0750 -o 999 -g 999 "$db_dir"; else check_directory_access 999 999 write "$db_dir" "base MariaDB RomM (UID:GID 999:999)"; fi
-fi
 for service in ${SERVICES//,/ }; do
   case "$service" in
     jellyfin) dirs=("$DATA_DIR/jellyfin/config" "$DATA_DIR/jellyfin/cache") ;;
