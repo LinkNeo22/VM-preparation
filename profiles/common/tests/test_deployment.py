@@ -113,16 +113,17 @@ class DeploymentTests(unittest.TestCase):
             data = root / "data"
             stack = data / "stacks" / "unbound"
             config = data / "unbound" / "conf"
+            state = data / "unbound" / "state"
             stack.mkdir(parents=True)
             config.mkdir(parents=True)
+            state.mkdir(parents=True)
             (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
             (config / "unbound.conf").write_text("server:\n  port: 53\n")
-            (config / "root.key").write_text("")
             compose = (
                 "services:\n  unbound:\n    image: 11notes/unbound:1.26.2\n"
                 "    container_name: reseau-unbound\n    volumes:\n"
                 "      - ${DATA_DIR:?required}/unbound/conf/unbound.conf:/unbound/etc/unbound.conf:ro\n"
-                "      - ${DATA_DIR:?required}/unbound/conf/root.key:/unbound/etc/root.key\n"
+                "      - ${DATA_DIR:?required}/unbound/state:/unbound/state\n"
                 "    ports:\n      - \"${BIND_ADDRESS:+${BIND_ADDRESS}:}5335:53/udp\"\n"
             )
             (stack / "compose.yaml").write_text(compose)
@@ -136,7 +137,7 @@ class DeploymentTests(unittest.TestCase):
             app = manifest["applications"][0]
             self.assertEqual(app["stack_name"], "reseau-unbound")
             self.assertIn(str(config / "unbound.conf"), json.dumps(app["storage_files"]))
-            self.assertIn(str(config / "root.key"), json.dumps(app["storage_files"]))
+            self.assertIn(str(state), json.dumps(app["storage_paths"]))
             self.assertTrue((bundle / "unbound" / "stack.env").is_file())
 
     def test_profile_prepare_exits_before_any_app_deployment(self):
