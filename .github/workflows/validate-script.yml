@@ -138,7 +138,9 @@ jobs:
           grep -q '^KAVITA_LIBRARY_DIR=$' profiles/divertissement/.env.example
           grep -q '^IMMICH_UPLOAD_DIR=$' profiles/divertissement/.env.example
           grep -q '^IMMICH_DB_DIR=$' profiles/divertissement/.env.example
-          grep -q '^IMMICH_EXTERNAL_LIBRARY_DIR=
+          grep -q '^IMMICH_EXTERNAL_LIBRARY_DIR=$' profiles/divertissement/.env.example
+          grep -q '^ROMM_ROMS_DIR=$' profiles/divertissement/.env.example
+          grep -q '^ROMM_ASSETS_DIR=$' profiles/divertissement/.env.example
           grep -q '^DATA_DIR=$' profiles/divertissement/.env.example
       - name: Validate generated multiple-library Compose files
         run: |
