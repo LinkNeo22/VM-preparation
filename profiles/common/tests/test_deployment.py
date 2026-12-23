@@ -28,7 +28,10 @@ class DeploymentTests(unittest.TestCase):
             for service, variable in variables.items():
                 folder = data / "stacks" / service
                 folder.mkdir()
-                (folder / "compose.yaml").write_text("services:\n  app:\n    image: ${" + variable + "}\n    volumes:\n      - /srv/media/" + service + ":/library\n")
+                compose = "services:\\n  app:\\n    image: ${" + variable + "}\\n    volumes:\\n      - /srv/media/" + service + ":/library\\n"
+                if service == "immich":
+                    compose += "    healthcheck:\\n      test: [CMD-SHELL, pg_isready -d ${POSTGRES_DB} -U ${POSTGRES_USER}]\\n"
+                (folder / "compose.yaml").write_text(compose)
                 if variable != "DB_PASSWORD":
                     env_lines.append(f"{variable}=example/image:1")
             (data / ".env").write_text("\n".join(env_lines) + "\n")
@@ -44,6 +47,9 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(len(manifest["applications"]), 5)
             self.assertIn("/srv/media/jellyfin", json.dumps(manifest["applications"][0]["storage_paths"]))
             self.assertEqual({app["service"] for app in manifest["applications"]}, set(services))
+            immich = next(app for app in manifest["applications"] if app["service"] == "immich")
+            self.assertNotIn("POSTGRES_DB", immich["environment_variables"])
+            self.assertNotIn("POSTGRES_USER", immich["environment_variables"])
             for service in services:
                 self.assertTrue((bundle / service / "compose.yaml").is_file())
                 self.assertTrue((bundle / service / "stack.env").is_file())
