@@ -119,7 +119,7 @@ finally:
 if len(response) < 12:
     raise SystemExit("Réponse DNSSEC trop courte.")
 reply_id, flags, questions, answers, _, _ = struct.unpack("!HHHHHH", response[:12])
-if reply_id != identifier or not (flags & 0x8000) or questions != 1 or (flags & 0x000F):
+if reply_id != identifier or not (flags & 0x8000) or questions != 1 or answers < 1 or (flags & 0x000F):
     raise SystemExit("Réponse DNSSEC invalide ou en erreur.")
 if not (flags & 0x0020):
     raise SystemExit("Le bit AD est absent : réponse non confirmée comme validée DNSSEC.")
