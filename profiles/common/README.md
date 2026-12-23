@@ -83,4 +83,4 @@ Portainer Agent expose l'API Docker, mais ne donne pas une interface générique
 
 L'API Docker ne permet pas non plus de garantir à distance les permissions effectives de chaque processus applicatif. Le profil Divertissement vérifie déjà les permissions des chemins avant de générer les Compose ; la vérification locale confirme leur présence et leur lisibilité.
 
-L'historique \`import-history.json\` est écrit au fur et à mesure et contient les identifiants des stacks créées, jamais les valeurs des variables.
+L'historique `import-history.json` est écrit au fur et à mesure et contient les identifiants des stacks créées, l'endpoint et l'empreinte du manifeste, jamais les valeurs des variables. Les variables de stockage `*_DIR` sont comparées aux chemins du manifeste avant tout appel de création ; une modification après vérification impose une nouvelle préparation.
