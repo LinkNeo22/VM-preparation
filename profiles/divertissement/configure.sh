@@ -68,6 +68,11 @@ done
 # explicitement fournies à cette exécution restent prioritaires.
 if [[ -n "$DATA_DIR" && -r "$DATA_DIR/.env" ]]; then
   IMMICH_DB_PASSWORD="$(sed -n 's/^DB_PASSWORD=//p' "$DATA_DIR/.env" | head -n1)"
+  ROMM_DB_PASSWORD="$(sed -n 's/^ROMM_DB_PASSWORD=//p' "$DATA_DIR/.env" | head -n1)"
+  ROMM_DB_ROOT_PASSWORD="$(sed -n 's/^ROMM_DB_ROOT_PASSWORD=//p' "$DATA_DIR/.env" | head -n1)"
+  ROMM_AUTH_SECRET_KEY="$(sed -n 's/^ROMM_AUTH_SECRET_KEY=//p' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$ROMM_ROMS_DIR" ]] || ROMM_ROMS_DIR="$(sed -n 's/^ROMM_ROMS_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
+  [[ -n "$ROMM_ASSETS_DIR" ]] || ROMM_ASSETS_DIR="$(sed -n 's/^ROMM_ASSETS_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
   IMMICH_PREVIOUS_VERSION="$(sed -n 's/^IMMICH_VERSION=//p' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_UPLOAD_DIR" ]] || IMMICH_UPLOAD_DIR="$(sed -n 's/^IMMICH_UPLOAD_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
   [[ -n "$IMMICH_DB_DIR" ]] || IMMICH_DB_DIR="$(sed -n 's/^IMMICH_DB_DIR="//; s/"$//' "$DATA_DIR/.env" | head -n1)"
@@ -295,7 +300,6 @@ for service in ${SERVICES//,/ }; do
     kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
     immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
     romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
-    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   if [[ -e "$target_file" ]] && ! cmp -s <(printf '%s' "$compose_content") "$target_file" && (( FORCE_CONFIG == 0 )); then
@@ -307,7 +311,6 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
-    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
     romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
   esac
   for dir in "${dirs[@]}"; do
