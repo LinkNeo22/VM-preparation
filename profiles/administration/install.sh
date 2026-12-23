@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+COMMON_DIR="$ROOT_DIR/common"
+STATE_DIR="/etc/vm-preparation/profiles/administration"
+DATA_DIR=""
+BIND_ADDRESS=""
+SERVICES="portainer,uptime-kuma,beszel-hub,dozzle"
+CONFIRM_STANDARDS=0
+NON_INTERACTIVE=0
+BOOTSTRAP_PORTAINER=0
+FORCE_CONFIG=0
+die(){ echo "[ERREUR] $*" >&2; exit 1; }
+usage(){
+cat <<'EOF'
+Profil Administration — préparation d'une VM centrale.
+Usage: sudo bash install.sh [options]
+  --data-dir PATH          Racine persistante à choisir
+  --bind IPv4              Adresse IPv4 LAN d'écoute
+  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle
+  --bootstrap-portainer    Installer/démarrer explicitement Portainer CE local
+  --confirm-standards      Autoriser Standards en mode non interactif
+  --non-interactive        Interdire les questions
+  --force-config           Autoriser le remplacement après sauvegarde manuelle
+  --help
+Le mode normal prépare les Compose sans démarrer les applications.
+EOF
+}
+while (($#)); do
+  case "$1" in
+    --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2;;
+    --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2;;
+    --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2;;
+    --confirm-standards) CONFIRM_STANDARDS=1; shift;;
+    --non-interactive) NON_INTERACTIVE=1; shift;;
+    --bootstrap-portainer) BOOTSTRAP_PORTAINER=1; shift;;
+    --force-config) FORCE_CONFIG=1; shift;;
+    -h|--help) usage; exit 0;;
+    *) die "Option inconnue : $1";;
+  esac
+done
+if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
+  if (( NON_INTERACTIVE )); then (( CONFIRM_STANDARDS )) || die "Standards absent : ajouter --confirm-standards."
+  elif [[ -t 0 ]]; then
+    read -r -p "Exécuter Standards avant Administration ? [o/N] " answer
+    [[ "${answer,,}" == "o" || "${answer,,}" == "oui" ]] || die "Standards est obligatoire."
+  else die "Standards absent ; confirmer explicitement son exécution."; fi
+  bash "$ROOT_DIR/standards/prepare-vm-debian.sh" --profile-bootstrap --confirm-standards
+fi
+command -v docker >/dev/null 2>&1 || die "Docker est requis."
+docker info >/dev/null 2>&1 || die "Daemon Docker indisponible."
+docker compose version >/dev/null 2>&1 || die "Plugin Docker Compose absent."
+if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
+  read -r -p "Racine absolue des données persistantes : " DATA_DIR
+fi
+[[ "$DATA_DIR" == /* ]] || die "--data-dir absolu obligatoire."
+[[ -d "$(dirname "$DATA_DIR")" ]] || die "Le parent de DATA_DIR doit déjà exister."
+if [[ -z "$BIND_ADDRESS" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
+  read -r -p "IPv4 LAN configurée sur cette VM : " BIND_ADDRESS
+fi
+[[ -n "$BIND_ADDRESS" ]] || die "--bind IPv4 obligatoire."
+python3 - "$BIND_ADDRESS" <<'PY'
+import ipaddress,sys
+try:
+    ip=ipaddress.ip_address(sys.argv[1])
+    assert ip.version == 4 and not ip.is_loopback and not ip.is_unspecified and not ip.is_multicast
+except Exception:
+    raise SystemExit("Adresse IPv4 invalide.")
+PY
+ip -o -4 addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$BIND_ADDRESS" || die "Cette IPv4 n'est pas configurée sur la VM."
+IFS=',' read -r -a selected <<< "$SERVICES"
+declare -A seen=()
+for service in "${selected[@]}"; do
+  case "$service" in portainer|uptime-kuma|beszel-hub|dozzle) ;; *) die "Service inconnu : $service";; esac
+  [[ -z "${seen[$service]:-}" ]] || die "Service dupliqué : $service"
+  seen[$service]=1
+done
+(("${#selected[@]}" > 0)) || die "Sélection vide."
+if [[ -e "$DATA_DIR" && -n "$(find "$DATA_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" && $FORCE_CONFIG -eq 0 ]]; then
+  die "DATA_DIR non vide ; sauvegarder et examiner avant --force-config."
+fi
+install -d -m 0750 "$DATA_DIR" "$DATA_DIR/stacks"
+for service in "${selected[@]}"; do
+  case "$service" in
+    portainer) install -d -m 0750 "$DATA_DIR/portainer";;
+    uptime-kuma) install -d -m 0750 "$DATA_DIR/uptime-kuma";;
+    beszel-hub) install -d -m 0750 "$DATA_DIR/beszel" "$DATA_DIR/beszel_socket";;
+  esac
+  install -d -m 0750 "$DATA_DIR/stacks/$service"
+  cp "$SCRIPT_DIR/stacks/$service/compose.yaml" "$DATA_DIR/stacks/$service/compose.yaml"
+done
+umask 077
+cat > "$DATA_DIR/.env" <<EOF
+BIND_ADDRESS=$BIND_ADDRESS
+PORTAINER_DATA_DIR=$DATA_DIR/portainer
+UPTIME_KUMA_DATA_DIR=$DATA_DIR/uptime-kuma
+BESZEL_DATA_DIR=$DATA_DIR/beszel
+BESZEL_SOCKET_DIR=$DATA_DIR/beszel_socket
+EOF
+chmod 0600 "$DATA_DIR/.env"
+for service in "${selected[@]}"; do
+  docker compose --env-file "$DATA_DIR/.env" -f "$DATA_DIR/stacks/$service/compose.yaml" config --quiet
+done
+if (( BOOTSTRAP_PORTAINER )); then
+  [[ -n "${seen[portainer]:-}" ]] || die "--bootstrap-portainer exige le service portainer."
+  docker compose --env-file "$DATA_DIR/.env" -f "$DATA_DIR/stacks/portainer/compose.yaml" up -d
+  echo "[OK] Portainer Server démarré ; terminer son initialisation dans l'interface."
+fi
+deploy_services=()
+for service in "${selected[@]}"; do [[ "$service" == "portainer" ]] || deploy_services+=("$service"); done
+if (("${#deploy_services[@]}" > 0)); then
+  csv="$(IFS=,; echo "${deploy_services[*]}")"
+  python3 "$COMMON_DIR/deployment.py" prepare --profile administration --data-dir "$DATA_DIR" --services "$csv"
+  latest="$(find "$DATA_DIR/deployments" -mindepth 1 -maxdepth 1 -type d -name 'administration-*' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+  python3 "$COMMON_DIR/verify-target.py" --directory "$latest"
+fi
+install -d -m 0750 "$STATE_DIR"
+printf 'DATA_DIR=%q\nBIND_ADDRESS=%q\nSERVICES=%q\n' "$DATA_DIR" "$BIND_ADDRESS" "$SERVICES" > "$STATE_DIR/config.env"
+chmod 0600 "$STATE_DIR/config.env"
+echo "[OK] Profil Administration préparé."
+echo "[INFO] Services facultatifs non démarrés ; les importer avec l'outil commun après initialisation de Portainer."
