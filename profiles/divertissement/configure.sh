@@ -27,7 +27,7 @@ FORCE_CONFIG=0
 CONFIRM_CREATE_DATA_DIRS=0
 
 usage() {
-  echo "Usage: sudo bash configure.sh --portainer-url HTTPS_URL --endpoint-id ID --data-dir PATH [--confirm-create-data-dirs] [options]"
+  echo "Usage: sudo bash configure.sh --data-dir PATH [--portainer-url HTTPS_URL --endpoint-id ID] [--confirm-create-data-dirs] [options]"
 }
 die() { echo "[ERREUR] $*" >&2; exit 1; }
 log() { echo "[INFO] $*"; }
@@ -87,10 +87,18 @@ for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAV
     validate_simple_path "$library_path" "$key"
   done
 done
-[[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
-PORTAINER_URL="${PORTAINER_URL%/}"
-[[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
+if [[ -n "$PORTAINER_URL" ]]; then
+  [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "PORTAINER_URL doit utiliser HTTPS."
+  PORTAINER_URL="${PORTAINER_URL%/}"
+fi
+[[ -z "$ENDPOINT_ID" || "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+IFS=',' read -r -a selected_services <<< "$SERVICES"
+declare -A unique_services=()
+for service in "${selected_services[@]}"; do
+  [[ -z "${unique_services[$service]:-}" ]] || die "Service sélectionné plusieurs fois : $service"
+  unique_services[$service]=1
+done
 [[ "$PUID" =~ ^[0-9]+$ && "$PGID" =~ ^[0-9]+$ ]] || die "PUID/PGID invalides."
 [[ "$TZ" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "Fuseau horaire invalide."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."

@@ -6,7 +6,11 @@ on:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - "profiles/**/*.sh"
+      - "profiles/**/*.md"
       - "profiles/**/*.yaml"
+      - "profiles/common/**/*.py"
+      - "profiles/common/tests/**/*.py"
+      - "docs/**/*.md"
       - "profiles/**/.env.example"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
@@ -16,6 +20,9 @@ on:
       - "install.sh"
       - "profiles/**/*.sh"
       - "profiles/**/*.yaml"
+      - "profiles/common/**/*.py"
+      - "profiles/common/tests/**/*.py"
+      - "docs/**/*.md"
       - "profiles/**/.env.example"
       - ".github/workflows/validate-script.yml"
       - ".github/workflows/release.yml"
@@ -39,21 +46,26 @@ jobs:
         run: |
           shellcheck --severity=error prepare-vm-debian.sh install.sh
           find profiles -type f -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error
+      - name: Validate shared Portainer deployment tooling
+        run: |
+          python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py profiles/common/portainer_api.py
+          python3 -m unittest discover -s profiles/common/tests -v
       - name: Validate profile CLI
         run: |
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin
           bash ./profiles/install-profile.sh --profile divertissement --dry-run --portainer-url https://localhost --endpoint-id 1 --services immich
-          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.0"
+          test "$(bash ./profiles/divertissement/install.sh --version)" = "2.5.1"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--immich-external-library-dir"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--allow-all-interfaces"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-standards"
+          bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-import"
           bash ./profiles/divertissement/install.sh --help | grep -q -- "--confirm-create-data-dirs"
           bash ./profiles/divertissement/configure.sh --help | grep -q -- "--confirm-create-data-dirs"
           bash ./profiles/standards/prepare-vm-debian.sh --help | grep -q -- "--profile-bootstrap"
           bash ./profiles/divertissement/check.sh --help | grep -q -- "--services"
-          bash ./profiles/divertissement/portainer.sh --help | grep -q -- "deploy"
           bash ./profiles/divertissement/install.sh --dry-run --portainer-url https://localhost --endpoint-id 1 --services jellyfin,navidrome
+          if bash ./profiles/divertissement/install.sh --dry-run --services jellyfin,jellyfin; then echo "Duplicate services must be rejected." >&2; exit 1; fi
       - name: Validate Compose templates
         run: |
           mkdir -p /tmp/test-jellyfin /tmp/test-music /tmp/test-audiobooks /tmp/test-kavita /tmp/test-immich-upload /tmp/test-immich-external /tmp/test-immich-db /tmp/test-profile-data
@@ -83,7 +95,7 @@ jobs:
           sudo chown 1000:1000 /tmp/test-jellyfin /tmp/test-jellyfin-extra /tmp/test-immich-upload /tmp/test-immich-external
           sudo chown 999:999 /tmp/test-immich-db
           sudo bash profiles/divertissement/configure.sh \
-            --portainer-url https://localhost --endpoint-id 1 --services jellyfin \
+            --services jellyfin \
             --jellyfin-media-dir /tmp/test-jellyfin \
             --jellyfin-media-dir /tmp/test-jellyfin-extra \
             --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
@@ -150,6 +162,10 @@ jobs:
         run: |
           apt-get update
           apt-get install --no-install-recommends -y bash coreutils grep iproute2 python3
+      - name: Test shared deployment tools on Debian
+        run: |
+          python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py
+          python3 -m unittest discover -s profiles/common/tests -v
       - name: Run read-only system diagnostic
         shell: bash
         run: |

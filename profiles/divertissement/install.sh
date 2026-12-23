@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.5.0"
+VERSION="2.5.1"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -23,17 +23,21 @@ PUID="${SUDO_UID:-1000}"
 PGID="${SUDO_GID:-1000}"
 TZ="Europe/Paris"
 DRY_RUN=0
+MODE=""
 CHECK=0
 FORCE_CONFIG=0
-FORCE_UPDATE=0
 NON_INTERACTIVE=0
 ALLOW_ALL_INTERFACES=0
 CONFIRM_CREATE_DATA_DIRS=0
 CONFIRM_STANDARDS=0
+CONFIRM_IMPORT=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.5.0 — déploiement automatique via l'API Portainer.
+Profil Divertissement v2.5.1 — préparation locale et déploiement Portainer.
 Usage: sudo bash install.sh [options]
+  --mode MODE           prepare (mode par défaut) ou direct
+  --prepare-only        Alias de --mode prepare
+  --direct              Alias de --mode direct
   --services LIST       jellyfin,navidrome,audiobookshelf,kavita,immich (jellyfin par défaut)
   --jellyfin-media-dir PATH         Dossier médias de Jellyfin
   --navidrome-music-dir PATH        Dossier musical de Navidrome
@@ -48,6 +52,7 @@ Les options de bibliothèques --*-dir peuvent être répétées pour monter plus
   --allow-all-interfaces Confirmer explicitement une publication sur toutes les interfaces
   --confirm-create-data-dirs Autoriser la création des répertoires persistants manquants
   --confirm-standards    Autoriser l'exécution automatique du socle Standards en mode non interactif
+  --confirm-import       Confirmer l'import Portainer en mode non interactif
   --portainer-url URL   URL HTTPS de Portainer Server
   --endpoint-id ID      Identifiant de l'environnement Docker Portainer
   --api-key-file FILE   Fichier contenant le jeton API Portainer
@@ -55,7 +60,6 @@ Les options de bibliothèques --*-dir peuvent être répétées pour monter plus
   --puid UID --pgid GID Identité des dossiers persistants
   --tz ZONE             Fuseau horaire
   --force-config        Remplacer les fichiers locaux après sauvegarde
-  --force-update        Remplacer explicitement une stack Portainer divergente
   --dry-run             Simuler sans connexion API ni modification
   --check               Vérifier les stacks déjà déployées
   --non-interactive     Interdire les questions interactives
@@ -86,6 +90,9 @@ if [[ -r "$CONFIG_FILE" ]]; then
 fi
 while (($#)); do
   case "$1" in
+    --mode) (($# >= 2)) || die "Valeur manquante"; MODE="$2"; shift 2 ;;
+    --prepare-only) MODE=prepare; shift ;;
+    --direct) MODE=direct; shift ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
     --jellyfin-media-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${JELLYFIN_MEDIA_DIR}" ]]; then JELLYFIN_MEDIA_DIR+=";$2"; else JELLYFIN_MEDIA_DIR="$2"; fi; shift 2 ;;
     --navidrome-music-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "${NAVIDROME_MUSIC_DIR}" ]]; then NAVIDROME_MUSIC_DIR+=";$2"; else NAVIDROME_MUSIC_DIR="$2"; fi; shift 2 ;;
@@ -104,19 +111,27 @@ while (($#)); do
     --pgid) (($# >= 2)) || die "Valeur manquante"; PGID="$2"; shift 2 ;;
     --tz) (($# >= 2)) || die "Valeur manquante"; TZ="$2"; shift 2 ;;
     --force-config) FORCE_CONFIG=1; shift ;;
-    --force-update) FORCE_UPDATE=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --check) CHECK=1; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
     --allow-all-interfaces) ALLOW_ALL_INTERFACES=1; shift ;;
     --confirm-create-data-dirs) CONFIRM_CREATE_DATA_DIRS=1; shift ;;
     --confirm-standards) CONFIRM_STANDARDS=1; shift ;;
+    --confirm-import) CONFIRM_IMPORT=1; shift ;;
     --version) echo "$VERSION"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+IFS=',' read -r -a selected_services <<< "$SERVICES"
+declare -A unique_services=()
+for service in "${selected_services[@]}"; do
+  [[ -z "${unique_services[$service]:-}" ]] || die "Service sélectionné plusieurs fois : $service"
+  unique_services[$service]=1
+done
+if [[ -z "$MODE" ]]; then MODE=prepare; fi
+[[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
 if [[ -z "$DATA_DIR" && "$DRY_RUN" == "0" ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
@@ -207,16 +222,18 @@ if (( DRY_RUN == 0 )); then
     done
   fi
 fi
-if [[ ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
+if [[ "$MODE" == "direct" && ! "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL
   else die "Fournir --portainer-url avec l'URL HTTPS de Portainer Server."; fi
 fi
-if [[ ! "$ENDPOINT_ID" =~ ^[0-9]+$ ]]; then
+if [[ "$MODE" == "direct" && ! "$ENDPOINT_ID" =~ ^[0-9]+$ ]]; then
   if (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then read -r -p "ID de l'environnement Docker Portainer : " ENDPOINT_ID
   else die "Fournir --endpoint-id."; fi
 fi
-[[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Endpoint ID invalide."
-PORTAINER_URL="${PORTAINER_URL%/}"
+if [[ "$MODE" == "direct" ]]; then
+  [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Endpoint ID invalide."
+  PORTAINER_URL="${PORTAINER_URL%/}"
+fi
 if (( DRY_RUN )); then
   log "DRY-RUN : services=$SERVICES"
   log "VM=$(hostname), liaison réseau=${BIND_ADDRESS:-toutes les interfaces}, endpoint=$ENDPOINT_ID, Portainer=$PORTAINER_URL"
@@ -259,44 +276,34 @@ docker info >/dev/null 2>&1 || die "Le daemon Docker est arrêté ou inaccessibl
 docker compose version --short >/dev/null 2>&1 || die "Docker Compose CLI plugin V2 ou supérieur est requis."
 for command_name in curl ss python3 sha256sum install; do command -v "$command_name" >/dev/null 2>&1 || die "Commande requise absente : $command_name"; done
 [[ "$(dpkg --print-architecture)" == "amd64" || "$(dpkg --print-architecture)" == "arm64" ]] || die "Architecture prise en charge pour les cinq applications : amd64 ou arm64."
-if ! command -v jq >/dev/null 2>&1; then
-  command -v apt-get >/dev/null 2>&1 || die "jq absent et apt-get indisponible."
-  log "Installation du prérequis jq depuis les dépôts Debian."
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y jq
-fi
-command -v jq >/dev/null 2>&1 || die "Installation de jq impossible."
 [[ -z "$CA_CERT" || -r "$CA_CERT" ]] || die "Certificat CA absent ou illisible."
-if [[ -z "$API_KEY_SOURCE" ]]; then API_KEY_SOURCE="$API_KEY_FILE"; fi
-install -d -m 0700 "$PROFILE_STATE_DIR"
-if [[ -n "${PORTAINER_API_KEY:-}" ]]; then
-  [[ "$PORTAINER_API_KEY" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Format de PORTAINER_API_KEY invalide."
-  printf '%s' "$PORTAINER_API_KEY" > "$API_KEY_FILE"
-  unset PORTAINER_API_KEY
+if [[ "$MODE" == "direct" ]]; then
+  [[ "$PORTAINER_URL" =~ ^https://[^[:space:]]+$ ]] || die "Fournir --portainer-url HTTPS en mode direct."
+  [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Fournir --endpoint-id en mode direct."
+  if (( NON_INTERACTIVE )) && (( CONFIRM_IMPORT == 0 )); then
+    die "Le mode direct non interactif exige --confirm-import."
+  fi
+  if [[ -z "$API_KEY_SOURCE" ]]; then API_KEY_SOURCE="$API_KEY_FILE"; fi
+  install -d -m 0700 "$PROFILE_STATE_DIR"
+  if [[ -n "${PORTAINER_API_KEY:-}" ]]; then
+    [[ "$PORTAINER_API_KEY" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Format de PORTAINER_API_KEY invalide."
+    printf '%s' "$PORTAINER_API_KEY" > "$API_KEY_FILE"
+    unset PORTAINER_API_KEY
+    chmod 0600 "$API_KEY_FILE"
+  elif [[ -n "$API_KEY_SOURCE" && -r "$API_KEY_SOURCE" ]]; then
+    if [[ "$API_KEY_SOURCE" != "$API_KEY_FILE" ]]; then install -m 0600 "$API_KEY_SOURCE" "$API_KEY_FILE"; fi
+  elif (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
+    read -r -s -p "Jeton API Portainer (saisie masquée) : " api_key
+    echo
+    [[ "$api_key" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Jeton API vide ou format invalide."
+    printf '%s' "$api_key" > "$API_KEY_FILE"
+    unset api_key
+    chmod 0600 "$API_KEY_FILE"
+  else
+    die "Jeton API absent. Fournir --api-key-file ou PORTAINER_API_KEY."
+  fi
   chmod 0600 "$API_KEY_FILE"
-elif [[ -n "$API_KEY_SOURCE" && -r "$API_KEY_SOURCE" ]]; then
-  if [[ "$API_KEY_SOURCE" != "$API_KEY_FILE" ]]; then install -m 0600 "$API_KEY_SOURCE" "$API_KEY_FILE"; fi
-elif (( NON_INTERACTIVE == 0 )) && [[ -t 0 ]]; then
-  read -r -s -p "Jeton API Portainer (saisie masquée) : " api_key
-  echo
-  [[ "$api_key" =~ ^[A-Za-z0-9._~-]+$ ]] || die "Jeton API vide ou format invalide."
-  printf '%s' "$api_key" > "$API_KEY_FILE"
-  unset api_key
-  chmod 0600 "$API_KEY_FILE"
-else
-  die "Jeton API absent. Fournir --api-key-file ou PORTAINER_API_KEY."
 fi
-chmod 0600 "$API_KEY_FILE"
-source "$SCRIPT_DIR/lib/portainer-api.sh"
-portainer_api_init
-endpoint="$(portainer_api GET "/endpoints/$ENDPOINT_ID")"
-[[ "$(jq -r '.Status // 0' <<< "$endpoint")" == "1" ]] || die "L'environnement Portainer $ENDPOINT_ID n'est pas en ligne."
-endpoint_type="$(jq -r '.Type // 0' <<< "$endpoint")"
-[[ "$endpoint_type" == "1" || "$endpoint_type" == "2" || "$endpoint_type" == "4" ]] || die "L'endpoint choisi n'est pas un environnement Docker."
-docker_info="$(portainer_api GET "/endpoints/$ENDPOINT_ID/docker/info")"
-remote_host="$(jq -r '.Name // empty' <<< "$docker_info")"
-[[ -n "$remote_host" && "${remote_host,,}" == "$(hostname | tr '[:upper:]' '[:lower:]')" ]] || die "L'endpoint $ENDPOINT_ID ne correspond pas à cette VM. Hôte Portainer : ${remote_host:-inconnu} ; VM locale : $(hostname)."
-[[ "$(jq -r '.Swarm.LocalNodeState // "inactive"' <<< "$docker_info")" != "active" ]] || die "Le profil prend en charge Docker standalone, pas Swarm."
 for service in ${SERVICES//,/ }; do
   case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; esac
   if ss -H -ltn "sport = :$port" | grep -q .; then
@@ -330,9 +337,20 @@ args=(--portainer-url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --bind "$BIN
 (( FORCE_CONFIG )) && args+=(--force-config)
 (( CONFIRM_CREATE_DATA_DIRS )) && args+=(--confirm-create-data-dirs)
 bash "$SCRIPT_DIR/configure.sh" "${args[@]}"
-deploy_args=(deploy --services "$SERVICES")
-(( FORCE_UPDATE )) && deploy_args+=(--force-update)
-bash "$SCRIPT_DIR/portainer.sh" "${deploy_args[@]}"
-log "Déploiement demandé à Portainer. Vérification des conteneurs et accès HTTP..."
-bash "$SCRIPT_DIR/portainer.sh" check --services "$SERVICES" --wait 180
-log "Profil Divertissement installé et vérifié."
+COMMON_DIR="$SCRIPT_DIR/../common"
+[[ -r "$COMMON_DIR/deployment.py" && -r "$COMMON_DIR/verify-target.py" ]] || die "Moteur commun de déploiement absent."
+prepare_output="$(python3 "$COMMON_DIR/deployment.py" prepare --data-dir "$DATA_DIR" --profile divertissement --services "$SERVICES")"
+printf '%s\n' "$prepare_output"
+bundle="$(sed -n 's/^\[OK\] Déploiement préparé : //p' <<< "$prepare_output" | tail -n 1)"
+[[ -n "$bundle" && -d "$bundle" ]] || die "Impossible d'identifier le dossier de déploiement préparé."
+python3 "$COMMON_DIR/verify-target.py" --directory "$bundle"
+if [[ "$MODE" == "prepare" ]]; then
+  log "Mode prepare terminé. Aucun déploiement applicatif ni appel Portainer n'a été effectué."
+  log "Pour transférer les stacks : exécuter deployment.py export sur ce dossier."
+  exit 0
+fi
+import_args=(--directory "$bundle" --url "$PORTAINER_URL" --endpoint-id "$ENDPOINT_ID" --api-key-file "$API_KEY_FILE")
+[[ -z "$CA_CERT" ]] || import_args+=(--ca-cert "$CA_CERT")
+(( CONFIRM_IMPORT )) && import_args+=(--yes)
+python3 "$COMMON_DIR/portainer-import.py" "${import_args[@]}"
+log "Import direct terminé via le moteur commun Portainer."

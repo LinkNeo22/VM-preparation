@@ -42,7 +42,7 @@ sudo bash profiles/install-profile.sh --profile divertissement \
   --portainer-url https://portainer.lan:9443 --endpoint-id 2
 ~~~
 
-Le profil Divertissement prépare les bibliothèques et déploie une stack Portainer indépendante par application. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour les prérequis, variables, ports et procédures de sauvegarde.
+Le profil Divertissement prépare les bibliothèques et génère une stack indépendante par application. Son mode `prepare` est toujours le mode par défaut et ne nécessite pas Portainer Server ; l'import dans Portainer se fait ensuite depuis une machine d'administration ou en mode `direct` explicitement demandé. Si le socle standards n'a pas encore été terminé, l'installateur le lance avant de poursuivre. Consulter profiles/README.md et profiles/divertissement/README.md pour les prérequis, variables, ports et procédures de sauvegarde.
 
 ## 3. Prérequis et comportement
 
@@ -337,4 +337,13 @@ git push origin v2.1.0
 Le workflow GitHub Actions déclenché par le tag vérifie la syntaxe Bash, ShellCheck et la concordance entre le tag et `SCRIPT_VERSION`. Il calcule ensuite l'empreinte SHA-256 et publie une GitHub Release contenant le script et son fichier `.sha256`.
 
 L'installateur `install.sh` télécharge uniquement les artefacts d'une release publiée. Les VM déjà préparées ne sont pas mises à jour automatiquement.
+
+
+## Préparation des stacks et importation différée dans Portainer
+
+Le profil Divertissement peut désormais préparer une VM sans Portainer Server. Son mode par défaut est toujours `prepare`, même si une connexion Portainer est déjà configurée : il génère les Compose, les variables et un manifeste sous `DATA_DIR/deployments/`, sans contacter Portainer ni démarrer les applications.
+
+Trois modes sont disponibles : `prepare` (préparation locale), `direct` (déploiement immédiat dans Portainer Server) et l'importation différée depuis une machine d'administration avec `profiles/common/portainer-import.py`.
+
+Le flux complet, les contrôles d'identité de la VM, l'export sans secrets et les limites techniques sont décrits dans [la documentation d'importation Portainer](docs/PORTAINER_IMPORT_DIFFERE.md) et [le guide des outils communs](profiles/common/README.md).
 
