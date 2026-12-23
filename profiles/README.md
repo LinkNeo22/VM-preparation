@@ -27,6 +27,7 @@ profiles/
 │   └── prepare-vm-debian.sh
 ├── administration/
 │   ├── install.sh
+│   ├── portainer-agents.py
 │   ├── configure.sh
 │   ├── check.sh
 │   ├── README.md

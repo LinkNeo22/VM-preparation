@@ -28,6 +28,14 @@ class AdministrationProfileContractTests(unittest.TestCase):
         self.assertIn('metadata.st_gid != 0', verifier)
         self.assertIn('metadata.st_mode & 0o020', verifier)
 
+    def test_portainer_agent_discovery_is_non_installing_and_explicit(self):
+        script = self.read("profiles/administration/portainer-agents.py")
+        self.assertIn("EndpointCreationType", script)
+        self.assertIn("TLSSkipVerify", script)
+        self.assertIn("MAX_SCAN_ADDRESSES = 4096", script)
+        self.assertIn("Fournir au moins un --network CIDR ou un --target explicite", script)
+        self.assertIn("docker/info", script)
+
     def test_check_can_require_running_services(self):
         checker = self.read("profiles/administration/check.sh")
         self.assertIn("--require-running", checker)
