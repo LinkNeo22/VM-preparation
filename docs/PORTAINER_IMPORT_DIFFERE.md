@@ -1,46 +1,87 @@
-# Préparation locale et importation différée dans Portainer
+# Préparation locale et déploiement dans Portainer
 
-## Objectif
+## Objectif et périmètre
 
-La préparation d'une VM et le déploiement des applications sont deux opérations indépendantes. Une VM peut être préparée sans Portainer Server. Les Compose sont ensuite importés depuis une machine d'administration dans Portainer Server, qui conserve la gestion centralisée des stacks.
+Les profils spécialisés qui déploient des applications Docker/Compose utilisent le moteur commun de `profiles/common/`. La préparation d'une VM et l'import des stacks sont deux étapes distinctes : une VM peut générer et vérifier ses fichiers sans Portainer Server. L'import dans Portainer est ensuite explicite, depuis la VM cible ou depuis une machine d'administration.
 
-## Modes du profil Divertissement
+Cette architecture est utilisée par les profils Divertissement et Réseau, ainsi que par les services complémentaires du profil Administration. Portainer Server lui-même fait exception : il doit être démarré localement une première fois avant de pouvoir administrer son propre environnement.
 
-- \`prepare\` : mode par défaut dans tous les cas, même si des paramètres Portainer sont déjà enregistrés. Exécute Standards, vérifie Docker/Compose, demande les paramètres et stockages, génère les Compose sélectionnés, les fichiers de variables et le manifeste. Ne contacte pas Portainer et ne démarre aucun conteneur applicatif.
-- \`direct\` : option explicite qui prépare la VM, vérifie la cible et appelle le même importateur commun que le mode différé. Aucun client API parallèle n'est maintenu dans le profil.
-- \`import différé\` : utilise le dossier exporté et \`profiles/common/portainer-import.py\` depuis une machine d'administration.
+## Modes des profils applicatifs
 
-Options :
-- \`--mode prepare\` ou \`--prepare-only\`
-- \`--mode direct\` ou \`--direct\`
+### `prepare` — mode par défaut
 
-Les paramètres Portainer enregistrés ne changent jamais le mode par défaut : il reste `prepare`. Le déploiement immédiat doit toujours être demandé explicitement avec `--direct`.
+Le profil :
+- vérifie ou déclenche le socle Standards si son marqueur est absent ;
+- vérifie Docker, Compose, les paramètres, les stockages et les ports applicables ;
+- génère un Compose indépendant par application sélectionnée, les variables locales et le manifeste ;
+- exécute la vérification locale de la cible via `verify-target.py`.
 
-## Flux complet
+Ce mode ne contacte pas l'API Portainer et ne démarre aucun conteneur applicatif. Il ne nécessite donc pas de Portainer Server.
 
-1. Sur la VM Divertissement, exécuter \`install.sh --mode prepare\` avec les chemins de stockage.
-2. Repérer le dossier généré sous \`DATA_DIR/deployments/\`.
-3. La préparation exécute automatiquement \`verify-target.py\` sur la VM cible ; il peut être relancé manuellement pour refaire le contrôle.
-4. Exporter le dossier avec \`deployment.py export\`. L'archive ne contient aucun secret réel.
-5. Transférer et décompresser l'archive sur la machine d'administration.
-6. Exécuter \`portainer-import.py --directory DOSSIER\`.
-7. Saisir l'URL HTTPS, le jeton API, sélectionner l'endpoint et confirmer.
-8. Les stacks sont créées séparément dans Portainer. Les secrets manquants sont demandés de manière masquée.
+### `direct` — import immédiat explicitement demandé
 
-Voir [profiles/common/README.md](../profiles/common/README.md) pour les commandes détaillées.
+Le profil prépare et vérifie le même dossier que le mode `prepare`, puis appelle `profiles/common/portainer-import.py`. Il n'existe pas de client API parallèle dans les profils. L'utilisateur fournit l'URL HTTPS, l'endpoint cible et le jeton API ; TLS reste vérifié.
 
-## Sécurité et limites
+Le mode direct n'est pas activé par la simple présence de paramètres Portainer enregistrés. Il doit être choisi explicitement avec `--mode direct` ou l'option équivalente documentée par le profil.
 
-- Le manifeste versionné ne contient aucun jeton Portainer.
-- Les fichiers \`stack.env\` locaux contenant des secrets sont en permissions 0600.
-- L'archive d'export utilise une copie expurgée de \`stack.env\`; les secrets sont ressaisis lors de l'import.
-- TLS reste activé et vérifié. Une CA privée peut être fournie explicitement.
-- L'importateur refuse toute stack déjà existante qui ne correspond pas à son historique d'import. En cas d'interruption partielle, il reconnaît les stacks créées par le même import (identifiant de stack et manifeste identiques), vérifie qu'elles tournent et reprend les stacks restantes. Il ne fait ni écrasement ni suppression.
-- La cible est contrôlée par nom d'hôte et identifiant Docker Engine, puis par une preuve locale liée au manifeste qui inclut le condensat de l'identité machine.
-- La vérification des chemins sur l'hôte doit être exécutée sur la VM cible : l'API Portainer/Docker ne fournit pas de lecture arbitraire du système de fichiers hôte.
-- L'importation via l'API crée des stacks Compose Standalone dont le contenu est enregistré dans Portainer et administrable depuis son interface.
+### Import différé
 
-Le format actuel du manifeste est la version 1. Toute évolution incompatible doit incrémenter \`manifest_version\`.
+1. Sur la VM cible, préparer le profil en mode `prepare`.
+2. Repérer le dossier généré sous `DATA_DIR/deployments/`.
+3. Vérifier que la commande de préparation a terminé avec succès ; elle exécute normalement `verify-target.py` automatiquement.
+4. Exporter le dossier avec `deployment.py export`.
+5. Transférer l'archive par un canal de confiance vers la machine d'administration.
+6. Décompresser l'archive puis exécuter `portainer-import.py --directory DOSSIER`.
+7. Saisir l'URL HTTPS, le jeton API et sélectionner l'endpoint. Les secrets expurgés de l'archive sont redemandés de manière masquée.
 
+Commandes génériques (adapter les chemins à ceux affichés par le profil) :
 
-Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Pour Kea, la confirmation distincte `--confirm-dhcp-authority` reste obligatoire et ne peut pas être remplacée par `--yes`. Le profil applicatif ne contient pas de client API Portainer spécifique.
+```bash
+# Sur la VM cible
+python3 profiles/common/deployment.py export \
+  --directory "<dossier de déploiement>" \
+  --output "<archive de transfert>.zip"
+
+# Sur la machine d'administration, après transfert et extraction
+python3 profiles/common/portainer-import.py \
+  --directory "<dossier décompressé>"
+```
+
+## Particularités des profils
+
+### Divertissement
+
+Jellyfin est sélectionné par défaut ; Navidrome, Audiobookshelf, Kavita, Immich et RomM sont optionnels. Chaque application possède une stack indépendante. Le mode `prepare` génère les fichiers sans démarrer les applications.
+
+### Réseau
+
+AdGuard Home, Pi-hole et Technitium DNS sont des choix alternatifs pour le DNS principal ; Unbound, Kea DHCPv4 et le reverse proxy sont des composants complémentaires soumis à leurs propres prérequis. Kea exige les paramètres réseau fournis par l'administrateur et une confirmation spécifique attestant que tout DHCP concurrent a été désactivé. Cette confirmation reste une responsabilité humaine : le script ne peut pas prouver l'absence de tout autre serveur DHCP sur le segment.
+
+### Administration
+
+Portainer CE Server est démarré localement uniquement avec `--bootstrap-portainer`, car il ne peut pas être importé dans l'instance Portainer qu'il héberge avant son premier démarrage. La stack Portainer n'est donc pas envoyée au moteur d'import commun. Uptime Kuma, Beszel Hub et Dozzle sont des stacks facultatives préparées puis importées avec le moteur commun.
+
+Le profil Administration fournit un installateur dédié de Portainer Agent à exécuter explicitement sur chaque VM distante (profiles/administration/agent/install.sh). Le mode par défaut prépare les fichiers ; l'option --install démarre l'Agent localement. L'ajout de l'environnement dans Portainer Server reste manuel et doit être vérifié dans l'interface. Standards ne propose pas de menu d'installation de l'Agent.
+
+## Sécurité, intégrité et comportement de l'import
+
+- Le manifeste ne contient jamais de jeton Portainer.
+- Les fichiers locaux `stack.env` pouvant contenir des secrets sont protégés par des permissions restrictives (0600).
+- L'archive d'export remplace les valeurs secrètes par des marqueurs ; l'import demande à nouveau ces valeurs.
+- TLS est vérifié. Une autorité privée peut être fournie avec `--ca-cert` ; la validation TLS ne doit pas être désactivée.
+- L'importateur compare l'identité Docker de l'endpoint à celle du manifeste et contrôle la preuve de vérification locale.
+- Les chemins hôte doivent être vérifiés sur la VM cible : l'API Portainer/Docker Agent ne fournit pas de lecture arbitraire du système de fichiers de l'hôte distant.
+- L'importateur refuse les collisions de stacks, sauf reprise d'un import interrompu dont l'historique prouve que la stack précise a été créée par ce même lot. Il ne met pas à jour et ne supprime pas une stack préexistante.
+- Après création, l'importateur vérifie l'état des stacks/containers et conserve un historique sans valeurs secrètes.
+- L'import via l'API crée des stacks Compose Standalone dont le contenu est enregistré dans Portainer et consultable/modifiable depuis son interface.
+- Pour Kea DHCPv4, une confirmation distincte est demandée juste avant l'import. `--yes` ne remplace pas `--confirm-dhcp-authority`.
+
+Le format actuel du manifeste est la version 1. Toute évolution incompatible doit incrémenter `manifest_version` et mettre à jour les tests et cette documentation.
+
+## Références
+
+- [Moteur commun et commandes détaillées](../profiles/common/README.md)
+- [Profil Administration](../profiles/administration/README.md)
+- [Profil Divertissement](../profiles/divertissement/README.md)
+- [Profil Réseau](../profiles/reseau/README.md)
+- [Règles de création des profils](REGLES_CREATION_PROFILS.md)
