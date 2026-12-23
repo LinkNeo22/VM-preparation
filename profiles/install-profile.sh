@@ -16,7 +16,7 @@ Les options après --profile sont transmises au script install.sh du profil.
 EOF
 }
 if [[ "${1:-}" == "--list-profiles" || "${1:-}" == "--list" ]]; then
-  printf '%s\\n' divertissement reseau
+  printf '%s\n' divertissement reseau
   exit 0
 fi
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
