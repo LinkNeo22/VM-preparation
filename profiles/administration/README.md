@@ -14,11 +14,11 @@ Il regroupe les fonctions d'administration déjà nécessaires au projet (Docker
 | Portainer Agent | Agent installé sur les VM distantes à administrer | À installer sur chaque VM distante, pas sur le serveur central |
 | Uptime Kuma | Surveillance de disponibilité HTTP/TCP et alertes | Facultatif |
 | Beszel Hub | Supervision légère des ressources des VM via des agents Beszel | Facultatif |
-| Dozzle | Consultation des journaux Docker accessibles au moteur local | Facultatif, accès local uniquement |
+| Dozzle | Consultation des journaux Docker accessibles au moteur local | Facultatif ; interface publiée sur l'adresse de liaison LAN |
 
 Portainer Server utilise le socket Docker local pour administrer la VM Administration. Pour les autres VM, ajouter leurs Agents comme environnements dans Portainer. Ne pas exposer le port Agent à Internet ; limiter son accès au réseau d'administration. L'Agent n'est pas lancé automatiquement depuis cette VM car il doit s'exécuter sur chaque hôte distant.
 
-Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services de supervision ne sont pas nécessaires au fonctionnement de Portainer.
+Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services de supervision ne sont pas nécessaires au fonctionnement de Portainer. Le script sélectionne ces quatre services par défaut ; utiliser `--services` pour réduire explicitement la sélection (par exemple `--services portainer` ou `--services uptime-kuma,dozzle`).
 
 ## Pré-requis et sécurité
 
@@ -28,7 +28,7 @@ Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services d
 - Choisir une racine persistante absolue, par exemple /srv/administration (exemple uniquement, aucun chemin personnel n'est imposé).
 - Fournir l'adresse IPv4 LAN réellement configurée sur cette VM avec --bind. Il est possible de ne pas la fournir, mais cela exige une confirmation explicite avec --allow-all-interfaces et publie les ports sur toutes les interfaces. Aucune adresse IP ni aucun nom de domaine n'est codé en dur.
 - Les interfaces Web sont publiées uniquement sur l'adresse fournie. Le profil ne modifie pas le pare-feu ; autoriser les ports depuis le réseau d'administration uniquement.
-- Le socket Docker donne des privilèges équivalents à root : Portainer et Dozzle doivent rester réservés à des administrateurs de confiance.
+- Le socket Docker donne des privilèges équivalents à root : Portainer et Dozzle doivent rester réservés à des administrateurs de confiance. Dozzle n'a pas d'authentification configurée dans le Compose fourni ; toute personne pouvant atteindre son port peut consulter les journaux. Ne le publier que sur un réseau d'administration de confiance et ne pas l'exposer à Internet.
 - Ports publiés par les Compose actuels : Portainer CE HTTPS TCP 9443 et TCP 8000 (canal Edge Agent, non utilisé/configuré automatiquement par cette version) ; Uptime Kuma TCP 3001 ; Beszel Hub TCP 8090 ; Dozzle TCP 8888 vers le port interne 8080. Ces ports sont liés à `BIND_ADDRESS`, ou à `0.0.0.0` après confirmation explicite.
 - Ne pas exposer directement les interfaces d'administration sur Internet. Utiliser un VPN ou un reverse proxy HTTPS correctement configuré.
 
