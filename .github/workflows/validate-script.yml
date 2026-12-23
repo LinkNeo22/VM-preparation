@@ -65,6 +65,7 @@ jobs:
           bash ./profiles/reseau/install.sh --help | grep -q -- "traefik"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--kea-interface"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--confirm-dhcp-authority"
+          python3 profiles/common/portainer-import.py --help | grep -q -- "--confirm-dhcp-authority"
           bash ./profiles/reseau/check.sh --help | grep -q -- "kea"
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services unbound --data-dir /tmp/test-network
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --services none
