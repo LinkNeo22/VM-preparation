@@ -123,20 +123,20 @@ EOF
 if [[ -n "${seen[netbox]:-}" ]]; then
   netbox_secret() { python3 -c 'import secrets; print(secrets.token_hex(48))'; }
   {
-    printf 'NETBOX_VERSION=%s\\n' 'v4.7-5.1.2'
-    printf 'NETBOX_CONFIG_DIR=%s\\n' "$DATA_DIR/netbox/configuration"
-    printf 'NETBOX_POSTGRES_DIR=%s\\n' "$DATA_DIR/netbox/postgres"
-    printf 'NETBOX_REDIS_DIR=%s\\n' "$DATA_DIR/netbox/redis"
-    printf 'NETBOX_REDIS_CACHE_DIR=%s\\n' "$DATA_DIR/netbox/redis-cache"
-    printf 'NETBOX_MEDIA_DIR=%s\\n' "$DATA_DIR/netbox/media"
-    printf 'NETBOX_REPORTS_DIR=%s\\n' "$DATA_DIR/netbox/reports"
-    printf 'NETBOX_SCRIPTS_DIR=%s\\n' "$DATA_DIR/netbox/scripts"
-    printf 'NETBOX_BIND_ADDRESS=%s\\n' "$BIND_ADDRESS"
-    printf 'NETBOX_DB_PASSWORD=%s\\n' "$(netbox_secret)"
-    printf 'NETBOX_REDIS_PASSWORD=%s\\n' "$(netbox_secret)"
-    printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\\n' "$(netbox_secret)"
-    printf 'NETBOX_SECRET_KEY=%s\\n' "$(netbox_secret)"
-    printf 'NETBOX_API_TOKEN_PEPPER=%s\\n' "$(netbox_secret)"
+    printf 'NETBOX_VERSION=%s\n' 'v4.7-5.1.2'
+    printf 'NETBOX_CONFIG_DIR=%s\n' "$DATA_DIR/netbox/configuration"
+    printf 'NETBOX_POSTGRES_DIR=%s\n' "$DATA_DIR/netbox/postgres"
+    printf 'NETBOX_REDIS_DIR=%s\n' "$DATA_DIR/netbox/redis"
+    printf 'NETBOX_REDIS_CACHE_DIR=%s\n' "$DATA_DIR/netbox/redis-cache"
+    printf 'NETBOX_MEDIA_DIR=%s\n' "$DATA_DIR/netbox/media"
+    printf 'NETBOX_REPORTS_DIR=%s\n' "$DATA_DIR/netbox/reports"
+    printf 'NETBOX_SCRIPTS_DIR=%s\n' "$DATA_DIR/netbox/scripts"
+    printf 'NETBOX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
+    printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret)"
+    printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret)"
+    printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret)"
+    printf 'NETBOX_SECRET_KEY=%s\n' "$(netbox_secret)"
+    printf 'NETBOX_API_TOKEN_PEPPER=%s\n' "$(netbox_secret)"
   } >> "$DATA_DIR/.env"
 fi
 chmod 0600 "$DATA_DIR/.env"
