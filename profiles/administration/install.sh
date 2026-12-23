@@ -117,6 +117,7 @@ OLD_NETBOX_REDIS_PASSWORD=""
 OLD_NETBOX_REDIS_CACHE_PASSWORD=""
 OLD_NETBOX_SECRET_KEY=""
 OLD_NETBOX_API_TOKEN_PEPPER=""
+OLD_NETBOX_ALLOWED_HOSTS=""
 if [[ -f "$DATA_DIR/.env" ]]; then
   read_old_secret() { awk -F= -v key="$1" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$DATA_DIR/.env"; }
   OLD_NETBOX_DB_PASSWORD="$(read_old_secret NETBOX_DB_PASSWORD)"
@@ -124,6 +125,7 @@ if [[ -f "$DATA_DIR/.env" ]]; then
   OLD_NETBOX_REDIS_CACHE_PASSWORD="$(read_old_secret NETBOX_REDIS_CACHE_PASSWORD)"
   OLD_NETBOX_SECRET_KEY="$(read_old_secret NETBOX_SECRET_KEY)"
   OLD_NETBOX_API_TOKEN_PEPPER="$(read_old_secret NETBOX_API_TOKEN_PEPPER)"
+  OLD_NETBOX_ALLOWED_HOSTS="$(read_old_secret NETBOX_ALLOWED_HOSTS)"
 fi
 umask 077
 cat > "$DATA_DIR/.env" <<EOF
@@ -133,7 +135,7 @@ UPTIME_KUMA_DATA_DIR=$DATA_DIR/uptime-kuma
 BESZEL_DATA_DIR=$DATA_DIR/beszel
 BESZEL_SOCKET_DIR=$DATA_DIR/beszel_socket
 EOF
-if [[ -n "${seen[netbox]:-}" ]]; then
+if [[ -n "${seen[netbox]:-}" || -n "$OLD_NETBOX_DB_PASSWORD" ]]; then
   netbox_secret() {
     local key="$1" previous
     case "$key" in
@@ -156,7 +158,7 @@ if [[ -n "${seen[netbox]:-}" ]]; then
     printf 'NETBOX_REPORTS_DIR=%s\n' "$DATA_DIR/netbox/reports"
     printf 'NETBOX_SCRIPTS_DIR=%s\n' "$DATA_DIR/netbox/scripts"
     printf 'NETBOX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
-    if [[ "$BIND_ADDRESS" == "0.0.0.0" ]]; then printf 'NETBOX_ALLOWED_HOSTS=*\n'; else printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$BIND_ADDRESS"; fi
+    if [[ -n "$OLD_NETBOX_ALLOWED_HOSTS" ]]; then printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$OLD_NETBOX_ALLOWED_HOSTS"; elif [[ "$BIND_ADDRESS" == "0.0.0.0" ]]; then printf 'NETBOX_ALLOWED_HOSTS=*\n'; else printf 'NETBOX_ALLOWED_HOSTS=%s\n' "$BIND_ADDRESS"; fi
     printf 'NETBOX_DB_PASSWORD=%s\n' "$(netbox_secret NETBOX_DB_PASSWORD)"
     printf 'NETBOX_REDIS_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_PASSWORD)"
     printf 'NETBOX_REDIS_CACHE_PASSWORD=%s\n' "$(netbox_secret NETBOX_REDIS_CACHE_PASSWORD)"
