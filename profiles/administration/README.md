@@ -106,7 +106,7 @@ python3 profiles/administration/portainer-agents.py add \
 
 Le jeton API est demandé de façon masquée. Il peut aussi être lu depuis un fichier local protégé en mode 0600 avec `--api-key-file`. Une CA privée Portainer peut être fournie avec `--ca-cert` ; la vérification TLS du serveur Portainer reste active.
 
-L'ajout exige une confirmation explicite (`AJOUTER`) après affichage de l'empreinte et des identités attendues. Portainer utilise le mode TLS skip-verify pour les certificats auto-signés habituels des Agents : c'est pourquoi l'empreinte doit être contrôlée séparément avant la confirmation. Le script vérifie ensuite le nom retourné par Docker Engine via Portainer. En cas d'identité inattendue ou d'échec de connexion après création, il conserve l'environnement pour inspection et ne le supprime jamais automatiquement.
+L'ajout exige de fournir une empreinte SHA-256 obtenue indépendamment (ou de la saisir lorsqu'elle est demandée), puis une confirmation explicite (`AJOUTER`) après affichage de l'empreinte et des identités attendues. L'option `--yes` n'est acceptée qu'avec `--expected-fingerprint`. Portainer utilise le mode TLS skip-verify pour les certificats auto-signés habituels des Agents : c'est pourquoi l'empreinte doit être contrôlée séparément avant la confirmation. Le script vérifie ensuite le nom retourné par Docker Engine via Portainer. En cas d'identité inattendue ou d'échec de connexion après création, il conserve l'environnement pour inspection et ne le supprime jamais automatiquement.
 
 Le script détecte les URL d'Agent déjà enregistrées et évite les doublons ; il vérifie alors également l'identité Docker existante. Il ne renomme, ne supprime et ne modifie aucun environnement déjà présent.
 
