@@ -149,6 +149,12 @@ Services :
 - Snipe-IT
 - GLPI
 
+État actuel : le profil `profiles/administration/` fournit un inventaire local
+JSON des VM et des profils, indépendant de l'hyperviseur. NetBox, phpIPAM,
+Snipe-IT et GLPI ne sont pas installés ni intégrés par ce profil ; ils restent
+des pistes de services à évaluer séparément. L'inventaire local ne réalise
+aucune découverte automatique et ne contacte aucun hyperviseur.
+
 RÈGLES DE CRÉATION DES PROFILS
 --------------------------------
 Les règles obligatoires de structure, de développement, de sécurité, de
