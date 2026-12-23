@@ -12,6 +12,7 @@ import re
 import socket
 import ssl
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -216,12 +217,19 @@ def add_agent(client: PortainerClient, address: str, name: str, expected_docker_
     endpoint_id = created.get("Id")
     if not isinstance(endpoint_id, int):
         raise AgentError("Portainer n'a pas retourné d'identifiant d'environnement après la création.")
-    try:
-        info = client.request("GET", f"/endpoints/{endpoint_id}/docker/info")
-    except PortainerAPIError as exc:
+    deadline = time.monotonic() + 30
+    last_error = None
+    while time.monotonic() < deadline:
+        try:
+            info = client.request("GET", f"/endpoints/{endpoint_id}/docker/info")
+            break
+        except PortainerAPIError as exc:
+            last_error = exc
+            time.sleep(2)
+    else:
         raise AgentError(
-            f"Environnement créé (ID {endpoint_id}), mais l'API Docker de l'Agent est inaccessible : {exc}. "
-            "Ne pas recréer l'environnement ; vérifier le réseau et les paramètres TLS dans Portainer."
+            f"Environnement créé (ID {endpoint_id}), mais l'API Docker de l'Agent reste inaccessible après 30 s : "
+            f"{last_error}. Ne pas recréer l'environnement ; vérifier le réseau et les paramètres TLS dans Portainer."
         ) from None
     actual = str(info.get("Name", "")).strip()
     if actual.casefold() != expected.casefold():
