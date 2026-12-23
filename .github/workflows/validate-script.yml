@@ -10,6 +10,7 @@ on:
       - "profiles/**/*.yaml"
       - "profiles/common/**/*.py"
       - "profiles/reseau/**/*.py"
+      - "profiles/reseau/stacks/unbound/root.key"
       - "profiles/common/tests/**/*.py"
       - "docs/**/*.md"
       - "profiles/**/.env.example"
@@ -63,6 +64,11 @@ jobs:
           bash ./profiles/reseau/install.sh --help | grep -q -- "nginx-proxy-manager"
           bash ./profiles/reseau/install.sh --help | grep -q -- "traefik"
           bash ./profiles/reseau/install.sh --dry-run --non-interactive --allow-all-interfaces --services unbound --data-dir /tmp/test-network
+          bash ./profiles/reseau/install.sh --dry-run --non-interactive --services none
+          grep -q "38696 8 2" profiles/reseau/stacks/unbound/root.key
+          grep -q "11notes/unbound:1.26.3" profiles/reseau/stacks/unbound/compose.yaml
+          grep -q "/unbound/etc/default.conf:ro" profiles/reseau/stacks/unbound/compose.yaml
+          grep -q "/unbound/state:/unbound/state" profiles/reseau/stacks/unbound/compose.yaml
           bash ./profiles/reseau/check.sh --help | grep -q -- "--wait"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--mode"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--confirm-import"
