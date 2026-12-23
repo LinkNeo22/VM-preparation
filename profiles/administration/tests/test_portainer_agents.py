@@ -78,7 +78,7 @@ class AgentDiscoveryTests(unittest.TestCase):
 
     @patch.object(agents, "probe_agent", return_value={"certificate_sha256": "c" * 64})
     def test_existing_endpoint_is_not_duplicated_and_identity_is_checked(self, _probe):
-        existing = {"Id": 7, "Name": "VM Media", "URL": "tcp://192.0.2.10:9001"}
+        existing = {"Id": 7, "Name": "VM Media", "URL": "tcp://192.0.2.10:9001", "Type": 2}
         client = FakePortainer(endpoints=[existing], docker_info={"Name": "vm-media"})
         result = agents.add_agent(client, "192.0.2.10", "VM Media", "vm-media",
                                   probe_result={"certificate_sha256": "c" * 64})
