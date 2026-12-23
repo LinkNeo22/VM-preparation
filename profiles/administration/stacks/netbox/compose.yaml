@@ -12,7 +12,7 @@ services:
         condition: service_healthy
     user: "netbox:root"
     environment:
-      ALLOWED_HOSTS: "*"
+      ALLOWED_HOSTS: ${NETBOX_ALLOWED_HOSTS:-*}
       DB_HOST: postgres
       DB_NAME: netbox
       DB_USER: netbox
