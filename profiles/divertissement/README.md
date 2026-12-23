@@ -44,7 +44,7 @@ Divertissement ne crée pas d'endpoint, ne déploie aucun Agent et ne modifie pa
 5. Saisir l'adresse HTTPS réelle du serveur Portainer lors de l'exécution ; aucun nom d'hôte ni aucune adresse n'est prédéfini dans le profil.
 6. Si le serveur utilise une autorité de certification privée, exporter le certificat CA et le fournir avec --ca-cert. La vérification TLS n'est jamais désactivée.
 
-La clé est conservée dans /etc/vm-preparation/profiles/divertissement/portainer-api-key avec des permissions root-only (0600). Elle n'est jamais intégrée au dépôt, aux fichiers Compose, aux variables de stack ou aux journaux.
+En mode `direct`, la clé peut être conservée localement dans `/etc/vm-preparation/profiles/divertissement/portainer-api-key` avec des permissions root-only (0600). En import différé, le jeton est saisi de manière masquée sur la machine d'administration et n'est pas persisté par l'importateur. Aucun jeton n'est intégré au dépôt, aux fichiers Compose, au manifeste ou aux archives.
 
 ## 5. Choisir les stockages des services
 
