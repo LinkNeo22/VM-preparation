@@ -44,3 +44,45 @@ class PortainerClient:
             raise PortainerAPIError(f"HTTP {exc.code} pour {path}: {detail}") from None
         except Exception as exc:
             raise PortainerAPIError(f"Connexion API impossible pour {path}: {exc}") from None
+
+
+    def request_multipart(self, method: str, path: str, fields: dict[str, str]) -> Any:
+        """Send a multipart/form-data request (required by Portainer endpoint creation)."""
+        import secrets
+        boundary = "----vm-preparation-" + secrets.token_hex(18)
+        chunks = []
+        for name, value in fields.items():
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name):
+                raise ValueError("Nom de champ multipart invalide.")
+            text = str(value)
+            if "\\r" in text or "\\n" in text:
+                raise ValueError("Valeur multipart contenant un retour à la ligne interdit.")
+            chunks.extend((
+                f"--{boundary}\\r\\n".encode(),
+                f'Content-Disposition: form-data; name="{name}"\\r\\n\\r\\n'.encode(),
+                text.encode("utf-8"),
+                b"\\r\\n",
+            ))
+        chunks.append(f"--{boundary}--\\r\\n".encode())
+        request = urllib.request.Request(
+            self.base_url + "/api" + path,
+            data=b"".join(chunks),
+            method=method.upper(),
+            headers={
+                "X-API-Key": self.api_key,
+                "Accept": "application/json",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, context=self.context, timeout=self.timeout) as response:
+                raw = response.read()
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:500]
+            for name, value in fields.items():
+                if "secret" in name.lower() and value:
+                    detail = detail.replace(str(value), "[SECRET MASQUÉ]")
+            raise PortainerAPIError(f"HTTP {exc.code} pour {path}: {detail}") from None
+        except Exception as exc:
+            raise PortainerAPIError(f"Connexion API impossible pour {path}: {exc}") from None
