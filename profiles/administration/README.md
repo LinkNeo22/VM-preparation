@@ -157,7 +157,7 @@ Le fichier `DATA_DIR/.env` sert à générer le dossier de déploiement. Après 
 
 ### Déploiement direct
 
-Après avoir initialisé Portainer Server et créé son compte administrateur, il est possible d'utiliser `--mode direct` pour lancer l'importateur commun à la fin de la préparation. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint, puis conserve ses contrôles de cible et de conflit. Ne pas combiner `--mode direct` avec `--bootstrap-portainer` : le premier démarrage de Portainer nécessite une initialisation manuelle avant l'import. Le mode par défaut reste `prepare`.
+Après avoir initialisé Portainer Server et créé son compte administrateur, il est possible d'utiliser `--mode direct` pour lancer l'importateur commun à la fin de la préparation. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint, puis conserve ses contrôles de cible et de conflit. Ce mode est interactif ; pour une exécution automatisée avec `--non-interactive`, utiliser `prepare` puis lancer l'importateur dans une session dédiée. Ne pas combiner `--mode direct` avec `--bootstrap-portainer` : le premier démarrage de Portainer nécessite une initialisation manuelle avant l'import. Le mode par défaut reste `prepare`.
 
 
 ## Sauvegarde, restauration et retour arrière
