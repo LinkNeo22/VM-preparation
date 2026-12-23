@@ -19,7 +19,7 @@ Profil Administration — préparation d'une VM centrale.
 Usage: sudo bash install.sh [options]
   --data-dir PATH          Racine persistante à choisir
   --bind IPv4              Adresse IPv4 LAN d'écoute
-  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle
+  --services LIST          portainer,uptime-kuma,beszel-hub,dozzle,netbox
   --bootstrap-portainer    Installer/démarrer explicitement Portainer CE local
   --confirm-standards      Autoriser Standards en mode non interactif
   --non-interactive        Interdire les questions
