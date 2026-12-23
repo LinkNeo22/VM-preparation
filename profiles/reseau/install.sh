@@ -166,9 +166,16 @@ case "$SERVICES" in
   technitium) ports=(53 5380 53443) ;;
   unbound) ports=(5335) ;;
 esac
-for port in "${ports[@]}"; do
-  ss -H -lntu "sport = :$port" | grep -q . && die "Port $port déjà utilisé. Identifier le service avant de poursuivre ; aucune désactivation automatique."
-done
+expected_container="reseau-$SERVICES"
+if ! docker ps --format '{{.Names}}' | grep -Fxq "$expected_container"; then
+  for port in "${ports[@]}"; do
+    if ss -H -lntu "sport = :$port" | grep -q . || docker ps --format '{{.Ports}}' | grep -Fq ":$port->"; then
+      die "Port $port déjà utilisé par un service hôte ou un conteneur. Identifier le conflit avant de poursuivre ; aucune désactivation automatique."
+    fi
+  done
+else
+  log "Stack existante $expected_container détectée ; ses ports seront réutilisés."
+fi
 
 if [[ -f "$DATA_DIR/.env" && $FORCE_CONFIG -eq 0 ]]; then
   existing_data="$(sed -n 's/^DATA_DIR=//p' "$DATA_DIR/.env" | head -n 1)"
