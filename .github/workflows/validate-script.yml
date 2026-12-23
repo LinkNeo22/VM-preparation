@@ -56,7 +56,7 @@ jobs:
           python3 -m py_compile profiles/common/deployment.py profiles/common/verify-target.py profiles/common/portainer-import.py profiles/common/portainer_api.py profiles/reseau/render_unbound_config.py profiles/reseau/render_kea_config.py
           python3 -m unittest discover -s profiles/common/tests -v
           python3 -m unittest discover -s profiles/reseau/tests -v
-          python3 -m py_compile profiles/administration/inventory.py
+          python3 -m py_compile profiles/administration/inventory.py profiles/administration/stacks/netbox/configuration.py
           python3 -m unittest discover -s profiles/administration/tests -v
       - name: Validate profile CLI
         run: |
@@ -64,6 +64,7 @@ jobs:
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^divertissement$"
           bash ./profiles/administration/install.sh --help | grep -q -- "--bootstrap-portainer"
           bash ./profiles/administration/install.sh --help | grep -q -- "--allow-all-interfaces"
+          bash ./profiles/administration/install.sh --help | grep -q -- "netbox"
           bash ./profiles/install-profile.sh --list-profiles | grep -q "^reseau$"
           test "$(bash ./profiles/reseau/install.sh --version)" = "0.5.0"
           bash ./profiles/reseau/install.sh --help | grep -q -- "--allow-all-interfaces"
@@ -107,13 +108,27 @@ jobs:
           if bash ./profiles/divertissement/install.sh --dry-run --services jellyfin,jellyfin; then echo "Duplicate services must be rejected." >&2; exit 1; fi
       - name: Validate Compose templates
         run: |
-          mkdir -p /tmp/test-administration/portainer /tmp/test-administration/uptime-kuma /tmp/test-administration/beszel /tmp/test-administration/beszel_socket
+          mkdir -p /tmp/test-administration/portainer /tmp/test-administration/uptime-kuma /tmp/test-administration/beszel /tmp/test-administration/beszel_socket /tmp/test-administration/netbox/configuration /tmp/test-administration/netbox/postgres /tmp/test-administration/netbox/redis /tmp/test-administration/netbox/redis-cache /tmp/test-administration/netbox/media /tmp/test-administration/netbox/reports /tmp/test-administration/netbox/scripts
           cat >/tmp/test-administration/.env <<'EOF'
           BIND_ADDRESS=127.0.0.1
           PORTAINER_DATA_DIR=/tmp/test-administration/portainer
           UPTIME_KUMA_DATA_DIR=/tmp/test-administration/uptime-kuma
           BESZEL_DATA_DIR=/tmp/test-administration/beszel
           BESZEL_SOCKET_DIR=/tmp/test-administration/beszel_socket
+          NETBOX_VERSION=v4.7-5.1.2
+          NETBOX_BIND_ADDRESS=127.0.0.1
+          NETBOX_CONFIG_DIR=/tmp/test-administration/netbox/configuration
+          NETBOX_POSTGRES_DIR=/tmp/test-administration/netbox/postgres
+          NETBOX_REDIS_DIR=/tmp/test-administration/netbox/redis
+          NETBOX_REDIS_CACHE_DIR=/tmp/test-administration/netbox/redis-cache
+          NETBOX_MEDIA_DIR=/tmp/test-administration/netbox/media
+          NETBOX_REPORTS_DIR=/tmp/test-administration/netbox/reports
+          NETBOX_SCRIPTS_DIR=/tmp/test-administration/netbox/scripts
+          NETBOX_DB_PASSWORD=ciNetboxDbPassword0123456789
+          NETBOX_REDIS_PASSWORD=ciNetboxRedisPassword0123456789
+          NETBOX_REDIS_CACHE_PASSWORD=ciNetboxCachePassword0123456789
+          NETBOX_SECRET_KEY=ciNetboxSecretKey01234567890123456789012345678901234567890123456789
+          NETBOX_API_TOKEN_PEPPER=ciNetboxApiTokenPepper0123456789012345678901234567890123456789
           EOF
           for file in profiles/administration/stacks/*/compose.yaml; do
             docker compose --env-file /tmp/test-administration/.env -f "$file" config --quiet
