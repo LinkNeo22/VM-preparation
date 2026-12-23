@@ -51,7 +51,15 @@ while (($#)); do
 done
 
 (( EUID == 0 )) || die "Exécuter ce script avec sudo ou en root."
-[[ "$AGENT_PORT" =~ ^[0-9]+$ ]] && (( AGENT_PORT >= 1 && AGENT_PORT <= 65535 )) || die "Port TCP invalide."
+[[ "$AGENT_PORT" =~ ^[0-9]+$ ]] || die "Port TCP invalide."
+AGENT_PORT="$(python3 - "$AGENT_PORT" <<PY
+import sys
+port = int(sys.argv[1])
+if not 1 <= port <= 65535:
+    raise SystemExit(1)
+print(port)
+PY
+)" || die "Port TCP invalide."
 if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
   if (( NON_INTERACTIVE )); then
     (( CONFIRM_STANDARDS )) || die "Standards absent : ajouter --confirm-standards."
@@ -64,11 +72,13 @@ if [[ ! -f /etc/prepare-vm-debian/standards-completed ]]; then
   bash "$STANDARDS_SCRIPT" --profile-bootstrap
 fi
 
-if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" == "Enforcing" ]]; then
+if { command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" == "Enforcing" ]]; } || { [[ -r /sys/fs/selinux/enforce ]] && [[ "$(< /sys/fs/selinux/enforce)" == "1" ]]; }; then
   die "SELinux est en mode Enforcing ; ce bootstrap ne passe pas automatiquement en mode --privileged. Adapter la politique SELinux explicitement ou utiliser une méthode prise en charge."
 fi
 command -v docker >/dev/null 2>&1 || die "Docker est requis."
 docker info >/dev/null 2>&1 || die "Daemon Docker indisponible."
+docker_security_options="$(docker info --format "{{json .SecurityOptions}}")"
+grep -qi rootless <<< "$docker_security_options" && die "Docker rootless n’est pas pris en charge par ce bootstrap Agent."
 docker compose version >/dev/null 2>&1 || die "Plugin Docker Compose absent."
 
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
