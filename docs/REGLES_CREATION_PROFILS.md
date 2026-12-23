@@ -584,3 +584,46 @@ En cas de divergence entre un exemple de profil et le moteur commun, le
 contrat du moteur commun et cette règle prévalent. Toute évolution du
 contrat doit être faite dans `profiles/common/`, testée, documentée et
 prise en compte par les profils déjà existants.
+
+17. PROFIL ADMINISTRATION
+-------------------------
+
+Le profil `profiles/administration/` est le plan de contrôle central de
+l'infrastructure. Il reste un profil spécialisé et doit donc exécuter
+Standards avant toute opération spécifique.
+
+Périmètre :
+- Portainer CE Server : service central, initialisé localement lors du
+  premier démarrage car il ne peut pas être importé dans sa propre instance.
+  Cette exception doit être explicite (option `--bootstrap-portainer`) et
+  limitée à Portainer Server.
+- Portainer Agent : installé sur chaque VM distante à administrer ; il ne
+  doit pas être lancé par défaut sur la VM centrale.
+- Uptime Kuma : supervision de disponibilité, facultative.
+- Beszel Hub : supervision des ressources, facultative et nécessitant des
+  agents sur les hôtes suivis.
+- Dozzle : consultation des journaux Docker locaux, facultative et réservée
+  aux administrateurs de confiance.
+
+Les services applicatifs provenant d'autres profils ne doivent pas être
+dupliqués sur la VM Administration sans besoin fonctionnel documenté. Le
+profil centralise leur gestion dans Portainer ; il n'installe pas Jellyfin,
+Immich, Kavita ou les autres applications Divertissement.
+
+Les services facultatifs du profil Administration doivent être préparés
+comme des stacks Compose autonomes et importés via le moteur commun.
+Portainer Server lui-même est l'unique exception de bootstrap local. Ne
+jamais tenter de créer une stack Portainer Server dans l'instance Portainer
+qu'elle héberge.
+
+Le profil Administration est également le point d'arrivée prévu pour le
+transfert temporaire des archives préparées par les profils applicatifs.
+Tant que le récepteur sécurisé (jeton aléatoire à usage unique, expiration,
+validation stricte de l'archive et arrêt automatique) n'est pas implémenté
+et testé, aucun port de réception ne doit être ouvert et le transfert doit
+rester manuel par un canal de confiance.
+
+Les services d'administration ne doivent être publiés que sur l'adresse
+LAN fournie à l'exécution. Aucun nom de domaine ni aucune adresse IP ne
+doivent être codés en dur. Le profil ne modifie pas le pare-feu et ne doit
+pas exposer les interfaces d'administration sur Internet.
