@@ -213,6 +213,7 @@ if [[ "$SERVICES" == kea ]]; then
     fi
     echo "[ATTENTION] Kea deviendra un serveur DHCPv4 actif sur le réseau de cette interface."
     echo "[ATTENTION] Un seul serveur DHCP doit distribuer des baux sur ce segment."
+    echo "[ATTENTION] L'adresse de la VM Kea doit rester stable et être exclue de la plage DHCP ; le profil ne modifie pas le réseau Debian."
     read -r -p "As-tu désactivé le DHCP de la box/routeur et de tout autre serveur ? Saisir OUI pour confirmer : " answer
     [[ "$answer" == OUI ]] || die "Préparation de Kea annulée."
     CONFIRM_DHCP_AUTHORITY=1
