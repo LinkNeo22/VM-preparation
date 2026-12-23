@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-VERSION="2.5.0"
+VERSION="2.5.1"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/divertissement"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -33,7 +33,7 @@ CONFIRM_STANDARDS=0
 CONFIRM_IMPORT=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.5.0 — préparation locale et déploiement Portainer.
+Profil Divertissement v2.5.1 — préparation locale et déploiement Portainer.
 Usage: sudo bash install.sh [options]
   --mode MODE           prepare (mode par défaut) ou direct
   --prepare-only        Alias de --mode prepare
