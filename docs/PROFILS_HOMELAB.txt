@@ -152,10 +152,11 @@ Services :
 - GLPI
 
 État actuel : le profil `profiles/administration/` fournit un inventaire local
-JSON des VM et des profils, indépendant de l'hyperviseur. NetBox, phpIPAM,
-Snipe-IT et GLPI ne sont pas installés ni intégrés par ce profil ; ils restent
-des pistes de services à évaluer séparément. L'inventaire local ne réalise
-aucune découverte automatique et ne contacte aucun hyperviseur.
+JSON des VM et des profils, indépendant de l'hyperviseur, ainsi qu'une stack
+NetBox Community facultative pour l'inventaire DCIM/IPAM. NetBox n'est pas
+installé par défaut et doit être sélectionné explicitement. phpIPAM, Snipe-IT
+et GLPI ne sont pas intégrés. L'inventaire JSON local ne réalise aucune
+découverte automatique et ne contacte aucun hyperviseur.
 
 RÈGLES DE CRÉATION DES PROFILS
 --------------------------------
