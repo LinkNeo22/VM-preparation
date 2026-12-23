@@ -34,7 +34,7 @@ def main():
                     fail(f"Stockage illisible : {value}")
                 if app["service"] == "netbox" and key in {"NETBOX_MEDIA_DIR", "NETBOX_REPORTS_DIR", "NETBOX_SCRIPTS_DIR"}:
                     metadata = path.stat()
-                    if metadata.st_gid != 0 or not (metadata.st_mode & 0o020):
+                    if metadata.st_gid != 0 or (metadata.st_mode & 0o030) != 0o030:
                         fail(f"NetBox doit pouvoir écrire via le groupe root (root:root avec écriture groupe) : {value}")
                 checked.append({"service": app["service"], "path": str(path), "readable": True, "kind": "directory"})
         for key, raw in app.get("storage_files", {}).items():
