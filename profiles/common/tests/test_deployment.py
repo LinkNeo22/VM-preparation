@@ -58,7 +58,7 @@ class DeploymentTests(unittest.TestCase):
     def test_profile_prepare_exits_before_any_app_deployment(self):
         install = (Path(__file__).resolve().parents[2] / "divertissement" / "install.sh").read_text()
         prepare_branch = install.index('if [[ "$MODE" == "prepare" ]]; then')
-        app_deploy = install.index('deploy_args=(deploy --services "$SERVICES")')
+        app_deploy = install.index('python3 "$COMMON_DIR/portainer-import.py"')
         self.assertLess(prepare_branch, app_deploy)
         self.assertNotIn("docker compose up", install)
         self.assertNotIn("docker-compose up", install)
