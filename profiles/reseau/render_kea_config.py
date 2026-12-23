@@ -74,7 +74,7 @@ def build_config(args: argparse.Namespace) -> dict:
     return {
         "Dhcp4": {
             "interfaces-config": {
-                "interfaces": [args.interface],
+                "interfaces": [f"{args.interface}/{interface_address}"],
                 "dhcp-socket-type": "raw"
             },
             "lease-database": {
