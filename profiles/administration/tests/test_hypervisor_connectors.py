@@ -50,6 +50,21 @@ class HypervisorConnectorTests(unittest.TestCase):
         self.assertEqual(inventory["vms"][0]["profiles"], ["administration"])
         self.assertEqual(inventory["vms"][0]["notes"], "manual")
 
+    def test_import_attaches_to_manual_provider_and_vm_id_without_hypervisor(self):
+        inventory = {"schema_version": 1, "vms": [{
+            "id": "manual-vm", "name": "Manual", "provider": "proxmox",
+            "vm_id": "qemu:42", "hypervisor_node": "pve01", "address": "192.0.2.42",
+            "role": "media", "profiles": ["divertissement"], "tags": [], "notes": ""
+        }]}
+        export = {"schema_version": 1, "provider": "proxmox", "hypervisor": "https://pve.invalid",
+                  "vms": [{"vm_id": "qemu:42", "name": "Media VM", "status": "online"}]}
+        added, updated = connectors.merge_export(inventory, export)
+        self.assertEqual((added, updated), (0, 1))
+        self.assertEqual(len(inventory["vms"]), 1)
+        self.assertEqual(inventory["vms"][0]["hypervisor"], "https://pve.invalid")
+        self.assertEqual(inventory["vms"][0]["address"], "192.0.2.42")
+        self.assertEqual(inventory["vms"][0]["profiles"], ["divertissement"])
+
     def test_duplicate_source_ids_are_rejected_without_mutation(self):
         inventory = {"schema_version": 1, "vms": []}
         export = {"schema_version": 1, "provider": "proxmox", "hypervisor": "https://pve.invalid",
