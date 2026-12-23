@@ -75,16 +75,16 @@ Les fichiers Compose et variables ne contiennent aucune adresse IP ou aucun doma
 ## Vérification
 
 ```bash
-sudo bash profiles/reseau/check.sh --services adguardhome\n# Pour le résolveur récursif :\nsudo bash profiles/reseau/check.sh --services unbound
+sudo bash profiles/reseau/check.sh --services adguardhome
+# Pour le résolveur récursif :
+sudo bash profiles/reseau/check.sh --services unbound
 ```
 
 Le contrôle valide la configuration Compose, attend les conteneurs, envoie une requête DNS réelle (NS de la racine DNS via UDP) et vérifie l'interface d'administration HTTP pour AdGuard Home, Pi-hole et Technitium. Pour Unbound, il teste le port UDP 5335 ; ce service n'a pas d'interface Web. Il accepte `--services` et `--wait` pour choisir le service et le délai. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
 
 ## Limites et prochaines étapes
 
-- Ajouter Unbound comme résolveur récursif, avec liaison réseau Docker contrôlée entre les stacks et tests DNS.
 - Ajouter Kea DHCP uniquement après saisie et validation explicites de l'interface, du sous-réseau, de la plage, de la passerelle, du DNS et confirmation qu'aucun autre serveur DHCP ne distribue de baux.
 - Ajouter Traefik ou Nginx Proxy Manager dans un module reverse proxy distinct, avec noms d'hôtes fournis par l'utilisateur, certificats et règles de pare-feu documentés.
-- Étendre `check.sh` pour tester les requêtes DNS depuis la VM et le LAN après déploiement.
 
 Aucune modification de routage, DHCP, pare-feu, DNS système, données existantes ou stacks Portainer n'est effectuée automatiquement.
