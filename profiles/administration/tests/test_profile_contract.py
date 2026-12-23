@@ -32,6 +32,8 @@ class AdministrationProfileContractTests(unittest.TestCase):
         checker = self.read("profiles/administration/check.sh")
         self.assertIn("--require-running", checker)
         self.assertIn("docker inspect", checker)
+        self.assertIn("state=", checker)
+        self.assertIn("running", checker)
 
     def test_remote_agent_is_explicit_bootstrap_and_uses_local_standards(self):
         installer = self.read("profiles/administration/agent/install.sh")
@@ -52,6 +54,11 @@ class AdministrationProfileContractTests(unittest.TestCase):
         self.assertIn("Environments → Add environment", docs)
         self.assertIn("cinq minutes", docs)
         self.assertIn("ne modifie pas le pare-feu", docs)
+
+    def test_netbox_backup_restarts_web_and_worker(self):
+        docs = self.read("profiles/administration/README.md")
+        self.assertIn("trap restart_netbox EXIT", docs)
+        self.assertIn("docker start administration-netbox administration-netbox-worker", docs)
 
     def test_portainer_bootstrap_state_survives_reconfiguration(self):
         installer = self.read("profiles/administration/install.sh")
