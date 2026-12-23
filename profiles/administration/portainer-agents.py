@@ -165,6 +165,13 @@ def connect_portainer(url: str | None, key_file: str | None, ca_cert: str | None
     return base, PortainerClient(base, load_api_key(key_file), context=context)
 
 
+def normalize_fingerprint(value: str) -> str:
+    normalized = value.replace(":", "").replace(" ", "").lower()
+    if not re.fullmatch(r"[a-f0-9]{64}", normalized):
+        raise AgentError("Empreinte SHA-256 invalide ; fournir 64 caractères hexadécimaux.")
+    return normalized
+
+
 def add_agent(client: PortainerClient, address: str, name: str, expected_docker_name: str,
               port: int = DEFAULT_PORT, timeout: float = DEFAULT_TIMEOUT,
               probe_result: dict | None = None) -> dict:
@@ -241,6 +248,7 @@ def main() -> int:
     add.add_argument("--api-key-file", help="Fichier local contenant le jeton API (permissions 0600)")
     add.add_argument("--ca-cert", help="CA privée de Portainer Server ; TLS reste vérifié")
     add.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    add.add_argument("--expected-fingerprint", help="Empreinte SHA-256 vérifiée indépendamment (obligatoire avec --yes)")
     add.add_argument("--yes", action="store_true", help="Confirmer l'ajout après affichage de l'empreinte TLS")
 
     args = parser.parse_args()
@@ -263,6 +271,13 @@ def main() -> int:
         print(f"Nom Docker attendu : {args.expected_docker_name}")
         print("Attention : le certificat Agent est auto-signé et Portainer utilise le mode TLS skip-verify.")
         print("Vérifier l'empreinte via un canal de confiance avant de confirmer (protection TOFU).")
+        expected_fingerprint = args.expected_fingerprint
+        if not expected_fingerprint and args.yes:
+            raise AgentError("--yes exige --expected-fingerprint vérifiée indépendamment.")
+        if not expected_fingerprint:
+            expected_fingerprint = input("Empreinte SHA-256 obtenue par un canal indépendant : ").strip()
+        if normalize_fingerprint(expected_fingerprint) != candidate["certificate_sha256"]:
+            raise AgentError("L'empreinte TLS ne correspond pas à celle vérifiée indépendamment ; ajout annulé.")
         if not args.yes:
             confirmation = input("Saisir AJOUTER pour créer cet environnement Portainer : ").strip()
             if confirmation != "AJOUTER":
