@@ -84,6 +84,17 @@ while (($#)); do
   esac
 done
 
+[[ "$MODE" == prepare || "$MODE" == direct ]] || die "--mode doit être prepare ou direct."
+if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh"; fi
+if [[ "$MODE" == direct ]]; then
+  if [[ -z "$PORTAINER_URL" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL; fi
+  [[ "$PORTAINER_URL" =~ ^https://[^/[:space:]]+(:[0-9]+)?(/[^[:space:]]*)?$ ]] || die "Une URL HTTPS Portainer valide est obligatoire en mode direct."
+  if [[ -z "$ENDPOINT_ID" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Identifiant de l’endpoint Docker Portainer : " ENDPOINT_ID; fi
+  [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Un --endpoint-id numérique est obligatoire en mode direct."
+  if [[ -n "$API_KEY_FILE" ]]; then [[ -f "$API_KEY_FILE" && ! -L "$API_KEY_FILE" ]] || die "Fichier API key absent ou lien symbolique refusé."; fi
+  if (( NON_INTERACTIVE )) && { [[ -z "$API_KEY_FILE" ]] || (( CONFIRM_IMPORT == 0 )); }; then die "En mode direct non interactif, fournir --api-key-file et --confirm-import."; fi
+  if [[ -n "$CA_CERT" ]]; then [[ -r "$CA_CERT" && -f "$CA_CERT" ]] || die "Certificat CA absent ou illisible."; fi
+fi
 if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   echo "Services facultatifs du profil Réseau :"
   echo "  1. AdGuard Home (DNS principal)"
