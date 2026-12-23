@@ -200,6 +200,8 @@ Les données persistantes sont conservées sous `DATA_DIR`. Le fichier `.env` co
 Pour NetBox, effectuer une sauvegarde cohérente en arrêtant temporairement le worker et le serveur Web, puis exporter PostgreSQL et les fichiers associés :
 
 ```bash
+restart_netbox() { docker start administration-netbox administration-netbox-worker >/dev/null 2>&1 || true; }
+trap restart_netbox EXIT
 docker stop administration-netbox-worker administration-netbox
 install -d -m 0700 /chemin/de/sauvegarde/netbox
 docker exec administration-netbox-postgres pg_dump -U netbox -d netbox \
@@ -210,6 +212,7 @@ tar -C /chemin/reel/DATA_DIR/netbox -czf \
 cp -a /chemin/reel/DATA_DIR/.env /chemin/de/sauvegarde/netbox/env
 chmod 0600 /chemin/de/sauvegarde/netbox/env
 docker start administration-netbox administration-netbox-worker
+trap - EXIT
 ```
 
 Conserver également les données PostgreSQL et Valkey si l'objectif est une restauration complète à l'identique ; pour une sauvegarde portable, le dump SQL, les médias, les scripts, les rapports et la configuration constituent les éléments applicatifs à restaurer. Tester périodiquement la restauration sur une instance isolée avant de considérer la sauvegarde comme valide.
