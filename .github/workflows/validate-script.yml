@@ -110,9 +110,9 @@ jobs:
           sudo grep -Fq 'target: /media/library-2' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
           sudo grep -Fq 'source: "/tmp/test-jellyfin-extra"' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/jellyfin/compose.yaml config --quiet
-          sudo bash profiles/divertissement/configure.sh \\
-            --services romm --romm-roms-dir /tmp/test-romm-roms --romm-assets-dir /tmp/test-romm-assets \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          sudo bash profiles/divertissement/configure.sh \
+            --services romm --romm-roms-dir /tmp/test-romm-roms --romm-assets-dir /tmp/test-romm-assets \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config
           sudo grep -Fq 'target: /romm/library' /tmp/test-profile-data/stacks/romm/compose.yaml
           sudo grep -Fq 'source: "/tmp/test-romm-roms"' /tmp/test-profile-data/stacks/romm/compose.yaml
@@ -143,10 +143,10 @@ jobs:
           printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
           sudo chown -R 999:999 /tmp/test-immich-db-old
           before="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
-          if sudo bash profiles/divertissement/configure.sh \\
-            --portainer-url https://localhost --endpoint-id 1 --services immich \\
-            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          if sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config; then
             echo "Une ancienne base PostgreSQL ne doit pas être migrée automatiquement." >&2
             exit 1
@@ -238,10 +238,10 @@ jobs:
           printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
           sudo chown -R 999:999 /tmp/test-immich-db-old
           before="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
-          if sudo bash profiles/divertissement/configure.sh \\
-            --portainer-url https://localhost --endpoint-id 1 --services immich \\
-            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          if sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config; then
             echo "Une ancienne base PostgreSQL ne doit pas être migrée automatiquement." >&2
             exit 1
@@ -333,10 +333,10 @@ jobs:
           printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
           sudo chown -R 999:999 /tmp/test-immich-db-old
           before="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
-          if sudo bash profiles/divertissement/configure.sh \\
-            --portainer-url https://localhost --endpoint-id 1 --services immich \\
-            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          if sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config; then
             echo "Une ancienne base PostgreSQL ne doit pas être migrée automatiquement." >&2
             exit 1
@@ -427,10 +427,10 @@ jobs:
           printf '14\\n' | sudo tee /tmp/test-immich-db-old/PG_VERSION >/dev/null
           sudo chown -R 999:999 /tmp/test-immich-db-old
           before="$(sudo sha256sum /tmp/test-profile-data/.env | cut -d' ' -f1)"
-          if sudo bash profiles/divertissement/configure.sh \\
-            --portainer-url https://localhost --endpoint-id 1 --services immich \\
-            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \\
-            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
+          if sudo bash profiles/divertissement/configure.sh \
+            --portainer-url https://localhost --endpoint-id 1 --services immich \
+            --immich-upload-dir /tmp/test-immich-upload --immich-db-dir /tmp/test-immich-db-old \
+            --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \
             --confirm-create-data-dirs --force-config; then
             echo "Une ancienne base PostgreSQL ne doit pas être migrée automatiquement." >&2
             exit 1
