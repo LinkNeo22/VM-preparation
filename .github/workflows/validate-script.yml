@@ -6,6 +6,7 @@ on:
       - "prepare-vm-debian.sh"
       - "install.sh"
       - "profiles/**/*.sh"
+      - "profiles/**/*.md"
       - "profiles/**/*.yaml"
       - "profiles/common/**/*.py"
       - "profiles/common/tests/**/*.py"
