@@ -300,7 +300,6 @@ for service in ${SERVICES//,/ }; do
     kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
     immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
     romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
-    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   if [[ -e "$target_file" ]] && ! cmp -s <(printf '%s' "$compose_content") "$target_file" && (( FORCE_CONFIG == 0 )); then
@@ -313,7 +312,6 @@ for service in ${SERVICES//,/ }; do
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
     romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config") ;;
-    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
   esac
   for dir in "${dirs[@]}"; do
     [[ ! -e "$dir" || -d "$dir" ]] || die "$dir existe mais n'est pas un dossier."
