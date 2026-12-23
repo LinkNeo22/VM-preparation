@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PROFILES_DIR="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+PROFILES_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 STANDARDS_SCRIPT="$PROFILES_DIR/standards/prepare-vm-debian.sh"
 STATE_DIR="/etc/vm-preparation/profiles/administration/agent"
 DATA_DIR=""
