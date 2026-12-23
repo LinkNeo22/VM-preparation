@@ -1,6 +1,6 @@
 # Profil Réseau
 
-Version 0.3.0 — préparation facultative de services DNS et de reverse proxy sur Debian 12/13, avec génération de stacks Compose importables dans Portainer.
+Version 0.4.0 — préparation facultative de services DNS et de reverse proxy sur Debian 12/13, avec génération de stacks Compose et import différé ou direct dans Portainer.
 
 ## Périmètre de cette version
 
@@ -23,23 +23,23 @@ Le catalogue détaillé des services et leurs ports :
 | Nginx Proxy Manager | Reverse proxy administrable par interface Web | TCP 80, 81 (administration), 443 |
 | Traefik | Reverse proxy déclaratif par fichiers dynamiques | TCP 80, 443 |
 
-AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilisent tous le port 53. Unbound est complémentaire : il écoute sur le port hôte 5335 et peut donc coexister avec l'un des trois serveurs principaux. Le script prépare une seule stack par exécution ; relancer le profil pour ajouter un service complémentaire. Les stacks existantes ne sont ni arrêtées ni supprimées.
+AdGuard Home, Pi-hole et Technitium DNS sont mutuellement exclusifs : ils utilisent tous le port 53. Unbound est complémentaire : il écoute sur le port hôte 5335 et peut donc coexister avec l'un des trois serveurs principaux. Le script prépare une seule stack par exécution ; relancer le profil pour ajouter un service complémentaire. Les stacks existantes ne sont ni arrêtées ni supprimées. Le secret Pi-hole est conservé dans le fichier .env même si d'autres services sont ajoutés ensuite.
 
 Kea DHCP reste à intégrer séparément : ISC recommande une configuration réseau de type ipvlan pour les conteneurs DHCP, car une simple publication de port Docker ne suffit pas à recevoir correctement les broadcasts des clients sans adresse IP. La préparation de Kea demandera donc une interface, un sous-réseau, une adresse dédiée au conteneur, une plage DHCP et les options réseau. Aucun déploiement ne devra être autorisé avant vérification de l'absence d'un autre serveur DHCP.
 
 ## Standards et prérequis
 
 - Debian 12 ou 13, architecture prise en charge par Docker.
-- Le profil lance automatiquement `profiles/standards/prepare-vm-debian.sh --profile-bootstrap` si le marqueur Standards manque. En mode non interactif, ajouter `--confirm-standards`.
+- Le profil réutilise `profiles/standards/prepare-vm-debian.sh --profile-bootstrap` uniquement si le marqueur Standards manque. Standards n'est donc pas relancé à chaque service ajouté. En mode non interactif, ajouter `--confirm-standards` lors de la première préparation.
 - Docker Engine actif et plugin Docker Compose V2, fournis par le socle.
 - Les ports 53 TCP/UDP et le port d'administration choisi doivent être libres. Le script arrête l'opération en cas de conflit ; il ne désactive pas systemd-resolved, dnsmasq, un autre DNS ou un pare-feu.
 - Une IPv4 LAN attribuée à la VM est recommandée. Sans `--bind`, une confirmation explicite autorise la publication sur toutes les interfaces ; restreindre l'accès au LAN avec le pare-feu et le routeur. Pour Unbound, les ACL générées limitent en plus les requêtes au bridge Docker et, si `--bind` est fourni, au sous-réseau privé de l'interface détectée.
 
 ## Préparation
 
-Le mode par défaut est `prepare`. Il ne démarre aucun conteneur DNS et ne change pas le résolveur de Debian. Il génère un Compose et un dossier de déploiement pour import différé. Les stacks DNS utilisent le bridge Docker par défaut afin que le serveur principal puisse joindre Unbound sans réseau externe précréé. Les reverse proxies utilisent leurs propres stacks indépendantes ; leurs backends doivent être renseignés par l’administrateur.
+Le mode par défaut est `prepare`. Il ne démarre aucun conteneur applicatif et ne change aucun service réseau de Debian. Il génère un Compose et un dossier de déploiement pour import différé. Les stacks DNS utilisent le bridge Docker par défaut afin que le serveur principal puisse joindre Unbound sans réseau externe précréé. Les reverse proxies utilisent leurs propres stacks indépendantes ; leurs backends doivent être renseignés par l’administrateur.
 
-Le menu interactif propose les six services et un choix « ne rien préparer ». Aucun service n'est présélectionné. Après chaque préparation, le script propose d'ajouter un autre service compatible. Pour un choix CLI, `--services` accepte un seul service par exécution ; relancer la commande pour préparer un autre service.
+Le menu interactif propose les six services et un choix « ne rien préparer ». Aucun service n'est présélectionné. Après chaque préparation locale, le script propose d'ajouter un autre service compatible. Pour un choix CLI, `--services` accepte un service par exécution ; relancer la commande pour préparer un autre service.
 
 Mode interactif :
 
@@ -77,25 +77,36 @@ Décompresser l'archive puis :
 python3 profiles/common/portainer-import.py --directory "<dossier décompressé>"
 ```
 
-Le contenu Compose est enregistré dans Portainer ; chaque serveur DNS constitue une stack indépendante. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint. TLS reste vérifié.
+Le contenu Compose est enregistré dans Portainer ; chaque service constitue une stack indépendante. L'importateur demande l'URL HTTPS, le jeton API masqué et l'endpoint. TLS reste vérifié.
+
+### Déploiement direct
+
+Le mode direct prépare et vérifie le même manifeste, puis appelle le moteur commun profiles/common/portainer-import.py. Aucun importateur spécifique au profil n'est utilisé. Les paramètres sont --mode direct, --portainer-url, --endpoint-id et, si nécessaire, --ca-cert. Le jeton est demandé en saisie masquée. En mode non interactif, fournir --api-key-file (permissions 0600) et --confirm-import.
 
 ## Stockage et secrets
 
-Le profil demande une racine persistante explicite. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Nginx Proxy Manager utilise `nginx-proxy-manager/data` et `nginx-proxy-manager/letsencrypt`. Traefik utilise `traefik/dynamic`, monté en lecture seule ; les routes, noms d'hôtes et backends doivent être ajoutés par l'administrateur. Son tableau de bord n'est pas exposé par défaut. Nginx Proxy Manager conserve ses données et certificats dans ses deux dossiers persistants et propose son interface d'administration sur le port 81. Unbound conserve sa configuration et son fichier de confiance DNSSEC dans `DATA_DIR/unbound/conf/` ; son fichier `root.key` est détenu par l'UID 1000 utilisé par le conteneur. L'ACL Unbound est construite à partir du sous-réseau réellement détecté sur le bridge Docker et du préfixe privé de `BIND_ADDRESS`. Si `--bind` est omis, Unbound n'accepte que les requêtes provenant du bridge Docker et de sa boucle locale ; l'accès direct depuis le LAN est alors refusé. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair. Unbound n'expose pas d'interface Web ; sa configuration est administrée par son fichier Compose/configuration. L'image [11notes/unbound](https://github.com/11notes/docker-unbound) est épinglée sur la version 1.26.2 et fonctionne sans privilèges root.
+Le profil demande une racine persistante explicite. Il liste les sous-dossiers de service à créer et demande confirmation avant leur création ; en mode non interactif, ajouter `--confirm-create-data-dirs`. Les données de chaque service sont montées depuis `DATA_DIR` vers les chemins internes définis dans les Compose. Nginx Proxy Manager utilise `nginx-proxy-manager/data` et `nginx-proxy-manager/letsencrypt`. Traefik utilise `traefik/dynamic`, monté en lecture seule ; les routes, noms d'hôtes et backends doivent être ajoutés par l'administrateur. Son tableau de bord n'est pas exposé par défaut. Nginx Proxy Manager conserve ses données et certificats dans ses deux dossiers persistants et propose son interface d'administration sur le port 81. Unbound conserve sa configuration et son fichier de confiance DNSSEC dans `DATA_DIR/unbound/conf/` ; son fichier `root.key` est détenu par l'UID 1000 utilisé par le conteneur. L'ACL Unbound est construite à partir du sous-réseau réellement détecté sur le bridge Docker et du préfixe privé de `BIND_ADDRESS`. Si `--bind` est omis, Unbound n'accepte que les requêtes provenant du bridge Docker et de sa boucle locale ; l'accès direct depuis le LAN est alors refusé. Le mot de passe API Pi-hole est généré localement et conservé dans `.env` avec permissions 0600 ; il est expurgé de l'archive puis redemandé lors de l'import. Ne jamais partager le `.env` local en clair. Unbound n'expose pas d'interface Web ; sa configuration est administrée par son fichier Compose/configuration. L'image [11notes/unbound](https://github.com/11notes/docker-unbound) est épinglée sur la version 1.26.2 et fonctionne sans privilèges root.
 
 Les fichiers Compose et variables ne contiennent aucune adresse IP ou aucun domaine prédéfini. Le paramètre `BIND_ADDRESS` est fourni par l'exécutant ; il peut être omis uniquement après confirmation explicite d'une publication sur toutes les interfaces.
+
+## Configuration
+
+Les interfaces Web d'AdGuard Home, Pi-hole et Technitium DNS servent à configurer leurs règles et zones. Unbound est préparé avec une ACL restrictive et son fichier de configuration généré. Pour Traefik, un assistant sauvegarde le fichier avant édition : sudo bash profiles/reseau/configure.sh --service traefik --file routes.yaml. L'utilisateur renseigne lui-même les noms DNS, les adresses de backend et les certificats ; aucun domaine ou backend n'est prérempli. Traefik surveille le dossier et recharge les fichiers. Vérifier ensuite ses journaux.
 
 ## Vérification
 
 ```bash
-sudo bash profiles/reseau/check.sh --services adguardhome
+sudo bash profiles/reseau/check.sh
+# Sans --services, toutes les stacks préparées sont détectées automatiquement.
+# Pour ne vérifier qu'une sélection :
+sudo bash profiles/reseau/check.sh --services adguardhome,unbound
 # Pour le résolveur récursif :
 sudo bash profiles/reseau/check.sh --services unbound
 sudo bash profiles/reseau/check.sh --services nginx-proxy-manager
 sudo bash profiles/reseau/check.sh --services traefik
 ```
 
-Le contrôle valide la configuration Compose, attend les conteneurs, envoie une requête DNS réelle (NS de la racine DNS via UDP) et vérifie l'interface d'administration HTTP pour AdGuard Home, Pi-hole et Technitium. Pour Unbound, il teste le port UDP 5335 ; ce service n'a pas d'interface Web. Il accepte `--services` et `--wait` pour choisir le service et le délai. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
+Le contrôle valide chaque configuration Compose, attend les conteneurs, vérifie les réponses DNS sur UDP et TCP (requête NS de la racine DNS) et contrôle l'interface d'administration HTTP. Pour Traefik, il utilise la commande de santé CLI /ping ; pour Unbound, il vérifie le DNS sans interface Web. Sans --services, toutes les stacks préparées sont contrôlées. --services accepte une liste séparée par des virgules et --wait définit le délai maximal par service. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
 
 ## Limites et prochaines étapes
 
