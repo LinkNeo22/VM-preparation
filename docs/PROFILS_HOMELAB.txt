@@ -3,10 +3,23 @@ PROFILS HOMELAB — VM-PREPARATION
 
 Objectif
 --------
-Définir une bibliothèque de profils réutilisables pour préparer des VM Debian.
-Chaque profil installe et configure les services indiqués. Les profils doivent
-pouvoir être sélectionnés seuls ou combinés, avec gestion des dépendances,
-conflits, prérequis, ports et vérifications après installation.
+Définir la cible fonctionnelle et la bibliothèque de profils envisagée pour préparer des VM Debian.
+
+ÉTAT DU DÉPÔT
+-------------
+Cette liste est un catalogue de besoins et une feuille de route, pas un catalogue
+logiciel officiel ni une affirmation que tous les profils sont disponibles.
+À la date de cette documentation, les profils effectivement sélectionnables
+par `profiles/install-profile.sh` sont : `administration`, `divertissement`
+et `reseau`. Le socle commun `standards` est une dépendance technique et
+n'est pas un profil métier sélectionnable dans ce menu.
+Les autres rubriques ci-dessous décrivent des possibilités à étudier ; elles
+ne doivent pas être présentées comme déjà installées ou implémentées.
+Les profils disponibles installent et configurent les services correspondant
+à leur périmètre. Les autres rubriques décrivent des objectifs et des pistes
+d'évolution ; elles ne sont pas nécessairement implémentées. Les profils
+doivent pouvoir être sélectionnés seuls ou combinés, avec gestion des
+dépendances, conflits, prérequis, ports et vérifications après installation.
 
 1. INFRASTRUCTURE / VIRTUALISATION
 ----------------------------------
@@ -16,9 +29,6 @@ Services :
 - Cockpit
 - Docker Engine (optionnel)
 - Portainer Agent (optionnel)
-
-Le profil Administration inclut un installateur Portainer Agent standard à exécuter explicitement sur chaque VM distante : `profiles/administration/agent/install.sh`. L'ajout de l'environnement dans Portainer Server reste une confirmation manuelle ; Edge Agent n'est pas encore intégré.
-
 
 2. HÉBERGEMENT D'APPLICATIONS / DOCKER
 -------------------------------------
@@ -115,7 +125,7 @@ Services :
 - Kavita
 - Immich (option photos et vidéos personnelles ; également classé dans Services personnels)
 
-Profil présent dans le dépôt : `profiles/divertissement/` (Jellyfin par défaut ; autres services, dont Immich, activés explicitement ; une stack Portainer indépendante par application).
+Profil présent dans le dépôt : `profiles/divertissement/` (Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita, Immich et RomM activables explicitement ; une stack Portainer indépendante par application).
 
 12. DOMOTIQUE
 -------------
@@ -140,6 +150,13 @@ Services :
 - phpIPAM
 - Snipe-IT
 - GLPI
+
+État actuel : le profil `profiles/administration/` fournit un inventaire local
+JSON des VM et des profils, indépendant de l'hyperviseur, ainsi qu'une stack
+NetBox Community facultative pour l'inventaire DCIM/IPAM. NetBox n'est pas
+installé par défaut et doit être sélectionné explicitement. phpIPAM, Snipe-IT
+et GLPI ne sont pas intégrés. L'inventaire JSON local ne réalise aucune
+découverte automatique et ne contacte aucun hyperviseur.
 
 RÈGLES DE CRÉATION DES PROFILS
 --------------------------------
