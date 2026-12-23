@@ -1,6 +1,7 @@
 name: reseau-technitium
 services:
   technitium:
+    network_mode: bridge
     image: technitium/dns-server:15.6.2
     container_name: reseau-technitium
     restart: unless-stopped
