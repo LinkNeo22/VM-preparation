@@ -150,143 +150,108 @@ Toute action qui modifie sensiblement la sécurité, l'exposition réseau,
 le pare-feu, le routage ou les accès doit être expliquée et soumise à
 confirmation lorsqu'elle n'a pas été explicitement demandée.
 
-8. DÉPLOIEMENT ET GESTION AVEC PORTAINER
--------------------------------------------
-Portainer est la plateforme centrale privilégiée pour gérer les services
-conteneurisés. Le mode de fonctionnement du dépôt sépare obligatoirement
-la préparation locale du déploiement effectif : aucun profil ne doit
-démarrer ou importer silencieusement une application.
+8. DÉPLOIEMENT AUTOMATIQUE ET GESTION AVEC PORTAINER
+-------------------------------------------------------
+Portainer est la plateforme centrale privilégiée pour déployer et gérer
+tous les services qui peuvent raisonnablement fonctionner en conteneur.
+L'objectif est que les services soient automatiquement déployés dans
+Portainer par les scripts du profil, puis restent administrables depuis
+son interface Web.
 
-8.1. Rôles Portainer et périmètre actuel
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Portainer Server est l'interface centrale de gestion. Dans la version
-  actuelle, le profil Administration permet son bootstrap local explicite
-  avec `--bootstrap-portainer` ; il ne tente jamais de créer sa propre
-  stack dans l'instance qu'il héberge.
-- Portainer Agent peut être installé manuellement sur la VM courante depuis
-  le menu Standards. Cette installation ne réalise pas à elle seule
-  l'enrôlement de l'environnement dans Portainer Server.
-- Le profil Administration ne pousse pas encore les Agents sur les VM
-  distantes et ne réalise pas leur enrôlement automatique. Toute évolution
-  future de cette fonction devra être facultative, validée et documentée.
-- Les profils applicatifs ne gèrent pas le cycle de vie de Portainer Server
-  ni celui des Agents. Ils utilisent le moteur commun pour préparer et
-  importer leurs propres stacks.
+7.1. Profil dédié à l'infrastructure Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- L'installation et la gestion de Portainer Server ainsi que des Agents
+  relèvent d'un profil spécialisé dédié à l'infrastructure Portainer.
+- Ce profil dédié identifie le rôle de la VM (serveur de gestion ou VM gérée),
+  détecte les installations existantes et demande les paramètres nécessaires.
+- Sur la VM de gestion, privilégier l'environnement Docker local connecté
+  par le socket lorsque cela convient ; un Agent local n'est pas obligatoire.
+- Pour les autres VM, choisir Agent classique ou Edge Agent selon la topologie
+  réseau, découvrir les Agents classiques déjà actifs sur des réseaux/cibles
+  explicitement indiqués, vérifier leur point HTTPS `/ping` et leur empreinte
+  TLS, puis proposer leur rattachement à Portainer Server via l'API officielle.
+  Le profil ne doit pas installer, mettre à jour, redémarrer ou modifier les
+  Agents distants.
+- L'ajout d'un Agent doit être confirmé après vérification indépendante de
+  son empreinte TLS et de l'identité Docker attendue. Les doublons doivent
+  être détectés ; aucune entrée existante ne doit être écrasée ou supprimée.
+- Les Agents Edge, qui utilisent un flux sortant différent, doivent rester
+  un mécanisme distinct et ne pas être confondus avec les Agents classiques.
 - Ne jamais écraser une installation Portainer existante, remplacer ses
   données persistantes ou réinitialiser ses identifiants sans confirmation.
-  Préserver les données dans un stockage persistant et documenter leur
-  sauvegarde/restauration.
+- Préserver les données de Portainer dans un volume persistant et documenter
+  sa sauvegarde et sa restauration.
+- Les profils applicatifs (Divertissement, etc.) ne gèrent pas le cycle de vie
+  de Portainer Server ou des Agents. Ils vérifient seulement que le serveur
+  central et l'endpoint de leur VM sont accessibles, puis utilisent l'API
+  Portainer pour déployer leurs propres stacks.
 
-8.2. Cycle de déploiement obligatoire
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Pour les profils qui déploient des applications Docker/Compose, les modes
-suivants doivent être proposés lorsque leur périmètre le permet :
-
-1. `prepare` (mode par défaut) : vérifier Standards et les prérequis,
-   collecter les paramètres, vérifier les stockages et ports, générer un
-   Compose autonome par application, les variables et le manifeste, puis
-   vérifier localement la cible. Ce mode ne contacte pas Portainer et ne
-   démarre aucun conteneur applicatif.
-2. `direct` : mode facultatif, demandé explicitement, qui réutilise le
-   moteur commun et l'API Portainer officielle pour importer les stacks.
-3. Import différé : exporter le dossier préparé, transférer l'archive par
-   un canal de confiance, puis lancer l'importateur commun depuis une
-   machine d'administration.
-
-Si une exception technique est nécessaire (par exemple le premier
-démarrage de Portainer Server), elle doit être limitée au composant concerné,
-explicite dans les options et documentée. Elle ne doit pas transformer
-le comportement par défaut du profil.
-
-8.3. Réutilisation du moteur commun
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Utiliser `profiles/common/deployment.py`, `verify-target.py`,
-  `portainer-import.py` et le client API commun.
-- Ne pas recopier le format du manifeste, l'export, la vérification de cible
-  ou les appels API Portainer dans un profil.
-- Le profil reste responsable de ses applications : sélection, paramètres,
-  génération des Compose, variables, validation métier et contrôles propres.
-- Le moteur commun reste responsable des manifestes, empreintes, identité
-  VM/Docker, protection des secrets, archive, preuve locale et import.
-- Si le moteur commun ne prend pas en charge un besoin, le faire évoluer
-  de manière générique avec tests et documentation. Ne pas contourner ses
-  contrôles avec un importateur spécifique.
-- Toute application doit être ajoutée à la liste autorisée du moteur commun
-  lorsqu'une telle liste existe, avec les tests correspondants.
-
-8.4. Format des stacks et édition Portainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Générer un Compose indépendant par application, sauf justification
-  technique documentée. Une application correspond à une stack Portainer.
-- Utiliser des noms stables, explicites et uniques liés au profil/service.
-- Conserver les chemins des bind mounts de la VM cible ; ne jamais les
-  remplacer par des chemins de la machine d'administration.
-- Les stacks importées par l'API doivent enregistrer leur contenu Compose
-  dans Portainer afin de rester consultables et modifiables depuis son UI.
-- Une réexécution ne doit pas écraser les modifications faites dans
-  Portainer. En cas de stack existante, refuser la collision ou appliquer
-  une procédure de mise à jour explicitement conçue, sauvegardée et validée.
+7.2. Déploiement automatique des stacks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Les scripts de profils doivent déployer automatiquement les services
+  conteneurisables dans l'environnement Portainer cible, sans demander à
+  l'utilisateur de recopier manuellement les fichiers Compose dans l'UI.
+- Privilégier l'API officielle Portainer pour créer les stacks Compose
+  dans l'environnement sélectionné. Une autre méthode automatisable et
+  officiellement prise en charge peut être utilisée si elle répond aux
+  mêmes exigences.
+- Chaque stack doit être créée avec un nom stable, explicite et unique,
+  lié au profil et au service.
+- Fournir les fichiers Compose et les fichiers de variables d'exemple dans
+  le dépôt du profil ; ne jamais versionner de secrets ou mots de passe réels.
+- Déployer les stacks de manière idempotente : détecter une stack existante
+  et proposer une mise à jour contrôlée plutôt que créer des doublons.
 - Ne jamais supprimer une stack, ses volumes ou ses données lors d'une
   mise à jour ordinaire sans demande et confirmation explicites.
+- Vérifier après déploiement que la stack apparaît dans Portainer et que
+  ses conteneurs sont démarrés et fonctionnels.
 
-8.5. API, authentification et secrets
+7.3. Modification depuis l'interface Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Toute stack déployée automatiquement doit rester visible et gérable dans
+  l'interface Portainer.
+- Lorsque la fonctionnalité est prise en charge par la méthode de
+  déploiement retenue, l'utilisateur doit pouvoir consulter et modifier
+  le contenu Compose, les variables et les paramètres de la stack depuis
+  Portainer, puis appliquer/redéployer les changements.
+- Pour satisfaire cette exigence, privilégier les stacks gérées par
+  Portainer avec contenu Compose enregistré dans Portainer (déploiement
+  via l'éditeur Web/API). Les stacks pilotées par Git peuvent être utilisées
+  si elles sont nécessaires, mais leur mode de modification et de
+  synchronisation doit être clairement expliqué ; ne pas promettre une
+  édition directe qui serait bloquée par leur mode de gestion.
+- Documenter les éventuelles limites d'édition selon le type de stack,
+  l'édition de Portainer et la méthode de déploiement.
+- Éviter qu'une réexécution du script écrase silencieusement les modifications
+  manuelles effectuées dans Portainer. Avant une mise à jour, détecter ou
+  signaler les écarts et demander le comportement à appliquer.
+
+7.4. API, authentification et secrets
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Utiliser l'API officielle Portainer et un compte disposant uniquement
-  des droits nécessaires à l'environnement et aux stacks concernés.
-- Demander les jetons de manière sécurisée ; ne jamais les inscrire dans
-  les scripts, Compose, manifeste, historique ou dépôt Git.
-- Protéger les fichiers locaux contenant des secrets (permissions 0600
-  ou plus restrictives) et ne jamais afficher leurs valeurs dans les logs.
-- Ne jamais inclure les secrets en clair dans l'archive transférée ; les
-  redemander à l'import si nécessaire.
-- Gérer les erreurs API, délais, certificats TLS et réponses d'authentification.
-  TLS doit rester vérifié ; une CA privée peut être fournie explicitement.
+- Utiliser l'API officielle Portainer et un compte disposant uniquement des
+  droits nécessaires à l'environnement et aux stacks concernés.
+- Demander ou générer les jetons d'accès de façon sécurisée ; ne jamais les
+  inscrire en dur dans les scripts, les fichiers Compose ou le dépôt Git.
+- Stocker les secrets localement avec des permissions restrictives, ou les
+  demander au moment de l'exécution selon le mode interactif/non interactif.
+- Ne jamais afficher les mots de passe, jetons ou clés dans les journaux.
+- Gérer les erreurs API, délais d'attente, certificats TLS et réponses
+  d'authentification ; arrêter proprement si l'API n'est pas disponible.
+- Ne pas désactiver la vérification TLS pour contourner un problème de
+  certificat, sauf exception explicitement documentée et validée.
 
-8.6. Vérification, intégrité et limites
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Exécuter `verify-target.py` sur la VM qui héberge réellement Docker,
-  avant l'export. Vérifier localement les chemins hôte, leur accessibilité,
-  les ports pris en charge et l'identité de la machine.
-- Ne pas prétendre que l'API Portainer ou Docker Agent peut lire
-  arbitrairement l'arborescence ou les permissions de l'hôte distant.
-- À l'import, comparer l'identité Docker de l'endpoint à celle du manifeste,
-  vérifier les empreintes et refuser les cibles incorrectes.
-- Refuser les stacks préexistantes, sauf reprise prouvée d'un même import
-  interrompu ; ne pas présenter cette reprise comme une mise à jour.
-- Enregistrer l'historique sans valeurs secrètes et vérifier l'état des
-  stacks/containers après création.
-- Une preuve de vérification opérationnelle n'est pas une signature
-  cryptographique. Le transfert doit utiliser un canal de confiance.
-- Pour Kea DHCPv4, une confirmation de l'autorité DHCP doit rester distincte
-  de la confirmation générale d'import.
+7.5. Exceptions à Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Si un service ne peut pas être déployé correctement ou de manière fiable
+avec Docker/Portainer (agent système, composant noyau, service étroitement
+lié à l'hôte ou fonction nécessitant un accès direct au système), une
+installation native Debian est autorisée. Cette exception doit être
+justifiée dans le README.md du profil et sa procédure de gestion documentée.
 
-8.7. Tests et documentation obligatoires
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Pour chaque profil ou application ajoutée :
-- Tester la génération et la validation des Compose, la séparation des
-  stacks, les variables, chemins de stockage et l'expurgation des secrets.
-- Vérifier que `prepare` n'appelle pas Portainer et ne démarre pas les
-  applications.
-- Tester les refus d'import en cas de cible incorrecte, stack en collision,
-  fichier modifié ou preuve absente, selon le cas.
-- Documenter les commandes réellement disponibles, les actions exécutées
-  sur la VM cible et celles exécutées sur la machine d'administration.
-- Documenter ports, chemins hôte/conteneur, variables, secrets, confirmations
-  et limites de vérification.
-- Ne déclarer un import réel validé que s'il a été exécuté contre un
-  Portainer Server de test. Identifier clairement les tests simulés.
-
-8.8. Références d'implémentation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Avant de développer ou modifier un profil, lire :
-- `profiles/common/README.md` et le code/tests de `profiles/common/` ;
-- `docs/PORTAINER_IMPORT_DIFFERE.md` ;
-- les README et scripts du profil concerné.
-
-En cas de divergence, le comportement réellement implémenté et testé doit
-être identifié avant toute correction. Mettre à jour ensemble le code, les
-tests et la documentation ; ne pas documenter comme acquis un comportement
-seulement envisagé.
+Docker et Portainer constituent un prérequis pour tout profil qui déploie
+des stacks. Le profil doit vérifier leur disponibilité et expliquer leur
+installation ou leur rattachement sans réinstaller ni remplacer une
+instance existante sans validation.
 
 9. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
 ------------------------------------
@@ -430,6 +395,93 @@ La documentation doit être mise à jour dans le même changement que les script
 lorsqu'un service, une dépendance, un port, un prérequis ou un comportement
 évolue.
 
+12.1. SYNCHRONISATION OBLIGATOIRE DE LA DOCUMENTATION
+--------------------------------------------------------
+Toute modification du projet qui change, ajoute, retire ou corrige un
+comportement doit entraîner la vérification et, si nécessaire, la mise à
+jour de toutes les documentations concernées dans le même changement de
+code. Cette règle s'applique à tous les profils, au socle Standards, au
+moteur commun, aux scripts, aux services, aux fichiers Compose, aux
+configurations, aux outils d'inventaire et aux mécanismes de déploiement.
+
+La documentation fait partie intégrante de la modification : une évolution
+ne peut pas être considérée comme terminée si les textes concernés sont
+devenus inexacts, contradictoires ou incomplets.
+
+12.1.1. Documents à examiner
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Selon la portée du changement, examiner systématiquement :
+- le README.md du dépôt (présentation, installation et parcours général) ;
+- les documents de référence dans `docs/` (règles, architecture, profils,
+  déploiement, inventaire et procédures) ;
+- `profiles/README.md` et le README du profil concerné ;
+- les README des composants communs et des sous-systèmes concernés ;
+- les exemples de commandes, fichiers de configuration, modèles .env,
+  Compose et procédures de dépannage ;
+- les documentations des autres profils qui dépendent du composant modifié
+  ou dont le fonctionnement peut être affecté.
+
+Il ne suffit pas de modifier uniquement le README du profil directement
+concerné si le changement affecte aussi le socle, le moteur commun, les
+autres profils ou le fonctionnement global du projet.
+
+12.1.2. Exactitude et cohérence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Décrire le comportement réellement implémenté et vérifié, pas le
+  comportement souhaité, envisagé ou prévu dans une évolution future.
+- Distinguer explicitement les fonctionnalités disponibles, facultatives,
+  expérimentales, limitées, non testées et prévues pour plus tard.
+- Ne pas présenter une intégration, une automatisation, une découverte,
+  une vérification ou une compatibilité comme opérationnelle si le code ne
+  la réalise pas réellement.
+- Synchroniser les options CLI, paramètres, variables d'environnement,
+  valeurs par défaut, noms de services, ports, protocoles, chemins,
+  permissions, dépendances, prérequis, sorties et codes de retour avec
+  l'implémentation.
+- Vérifier que les exemples de commandes et de configuration sont valides
+  et correspondent aux options réellement acceptées.
+- Mettre à jour les liens, renvois, arborescences, tableaux récapitulatifs
+  et listes de services lorsqu'un fichier, un profil ou un service évolue.
+- Supprimer ou corriger les informations obsolètes et les contradictions ;
+  ne pas simplement ajouter une nouvelle explication à côté d'une ancienne.
+- Lorsque le comportement est volontairement limité ou manuel, expliquer
+  précisément ce que le script fait, ce qu'il ne fait pas et les étapes
+  restant à la charge de l'administrateur.
+
+12.1.3. Vérification avant validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Avant de terminer une modification :
+1. Identifier les fichiers et comportements modifiés.
+2. Rechercher toutes les documentations qui mentionnent ces composants,
+   options, services, ports, chemins ou procédures.
+3. Comparer les descriptions au code, aux tests et aux fichiers Compose
+   réellement concernés.
+4. Mettre à jour les documents concernés dans la même branche et le même
+   changement que l'implémentation.
+5. Vérifier les exemples de commandes et de configuration lorsque cela
+   est possible.
+6. Contrôler les liens internes, ancres, chemins de fichiers et renvois.
+7. Relire les documents liés pour détecter les contradictions introduites
+   par la modification.
+8. Signaler explicitement les vérifications impossibles et les points qui
+   restent à confirmer.
+
+Une modification documentaire seule est également soumise à cette règle :
+elle doit être confrontée à l'implémentation avant d'être validée.
+
+12.1.4. Critère de validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Une modification ne doit pas être déclarée terminée ou prête à fusionner
+si une documentation affectée décrit encore l'ancien comportement, affirme
+une fonctionnalité inexistante ou contredit le code. Si aucune mise à jour
+n'est nécessaire, cette absence de changement documentaire doit être
+justifiée dans le compte rendu de la modification.
+
+La pull request ou le compte rendu doit préciser les documentations
+examinées et mises à jour, ainsi que les contrôles effectués. La mise à jour
+de la documentation et celle du code doivent être livrées ensemble, sauf
+contrainte technique explicitement expliquée.
+
 13. VÉRIFICATIONS AVANT VALIDATION
 ---------------------------------
 Avant de considérer un profil comme terminé :
@@ -457,9 +509,17 @@ Pour chaque nouveau profil :
 5. Créer les scripts nécessaires et le README.md obligatoire.
 6. Intégrer le profil au mécanisme de sélection du projet.
 7. Ajouter le profil à la liste générale dans `docs/PROFILS_HOMELAB.txt`.
-8. Tester les scripts et mettre à jour la documentation.
-9. Présenter les limites et les actions qui nécessitent une intervention
-   manuelle.
+8. Tester les scripts du profil : contrôle syntaxique (notamment `bash -n`),
+   tests automatisés disponibles et vérifications fonctionnelles adaptées.
+   Si un test ne peut pas être exécuté, le signaler explicitement sans le
+   présenter comme réussi.
+9. Mettre à jour dans le même changement toutes les documentations affectées,
+   puis vérifier leur exactitude par rapport au code, aux tests et aux fichiers
+   Compose.
+10. Contrôler les liens internes, exemples, commandes et renvois des documents
+    concernés.
+11. Présenter les limites et les actions qui nécessitent une intervention
+    manuelle.
 
 Toute modification ultérieure doit préserver ces règles et mettre à jour
 les tests et la documentation concernés.
@@ -641,30 +701,44 @@ Périmètre :
   Cette exception doit être explicite (`--bootstrap-portainer`) et limitée
   à Portainer Server.
 - Portainer Agent : installé sur chaque VM distante à administrer ; il ne
-  doit pas être lancé par défaut sur la VM centrale.
+  doit pas être lancé par défaut sur la VM centrale. Son bootstrap local est
+  une exception explicite au moteur d'import, car il constitue le canal
+  d'administration nécessaire au déploiement des autres stacks sur cet hôte.
+  Le script dédié doit préparer par défaut et ne démarrer l'Agent qu'avec une
+  option explicite ; les contrôles de cible et de sécurité restent
+  obligatoires. L'ajout de l'environnement dans Portainer Server est
+  documenté et confirmé par l'administrateur. Edge Agent reste une variante
+  distincte.
 - Uptime Kuma : supervision de disponibilité, facultative.
 - Beszel Hub : supervision des ressources, facultative et nécessitant des
   agents sur les hôtes suivis.
 - Dozzle : consultation des journaux Docker locaux, facultative et réservée
   aux administrateurs de confiance.
+- NetBox Community : inventaire DCIM/IPAM facultatif, avec PostgreSQL et Valkey ;
+  ses répertoires médias, rapports et scripts doivent être accessibles en
+  écriture au groupe utilisé par le conteneur NetBox.
 
 Les services applicatifs provenant d'autres profils ne doivent pas être
 dupliqués sur la VM Administration sans besoin fonctionnel documenté. Le
 profil centralise leur gestion dans Portainer ; il n'installe pas Jellyfin,
 Immich, Kavita ou les autres applications Divertissement.
 
-Les services facultatifs du profil Administration doivent être préparés
-comme des stacks Compose autonomes et importés via le moteur commun.
+Les services facultatifs du profil Administration doivent être sélectionnés
+explicitement (seul Portainer est sélectionné par défaut), préparés comme des
+stacks Compose autonomes et importés via le moteur commun. Le profil propose
+le mode `prepare` par défaut et le mode `direct` explicite, qui appelle
+l’importateur commun après préparation ; le bootstrap initial de Portainer
+reste une étape séparée.
 Portainer Server lui-même est l'unique exception de bootstrap local. Ne
 jamais tenter de créer une stack Portainer Server dans l'instance Portainer
 qu'elle héberge.
 
 Le profil Administration est également le point d'arrivée prévu pour le
 transfert temporaire des archives préparées par les profils applicatifs.
-Le récepteur sécurisé (jeton aléatoire à usage unique, expiration,
+Tant que le récepteur sécurisé (jeton aléatoire à usage unique, expiration,
 validation stricte de l'archive et arrêt automatique) n'est pas implémenté
-à ce jour : aucun port de réception n'est ouvert et le transfert reste
-manuel par un canal de confiance.
+et testé, aucun port de réception ne doit être ouvert et le transfert doit
+rester manuel par un canal de confiance.
 
 Les services d'administration ne doivent être publiés que sur l'adresse
 LAN fournie à l'exécution. Aucun nom de domaine ni aucune adresse IP ne
@@ -709,3 +783,25 @@ Aucune opération destructive ne doit être exécutée implicitement.
 L'outil d'inventaire doit protéger les fichiers (répertoire 0700,
 fichier 0600), écrire atomiquement, valider le schéma et ne jamais
 enregistrer de mots de passe, jetons, clés privées ou secrets.
+
+
+18. NETBOX ET CATALOGUES PORTAINER EXTERNES
+-------------------------------------------
+
+NetBox Community peut être proposé comme service facultatif du profil
+Administration pour l'inventaire DCIM/IPAM. Sa stack doit être autonome,
+inclure ses dépendances nécessaires (PostgreSQL et Valkey), conserver ses
+données dans des volumes persistants configurables et utiliser des secrets
+générés localement. Les secrets ne doivent jamais être exportés en clair
+dans les archives de déploiement.
+
+NetBox est un référentiel d'inventaire, pas un outil de découverte ou de
+supervision en temps réel. Les synchronisations avec les hyperviseurs et
+les autres sources ne doivent être activées que par des adaptateurs
+explicites, facultatifs, documentés et utilisant des droits minimaux.
+
+Le projet ne doit pas créer ni maintenir un catalogue officiel
+VM-preparation d'applications Docker. Portainer conserve ses App Templates
+natifs et l'utilisateur peut configurer lui-même des catalogues tiers
+compatibles. Les catalogues communautaires restent externes, non garantis
+par le projet et chaque modèle doit être vérifié avant déploiement.
