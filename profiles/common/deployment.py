@@ -5,7 +5,7 @@ import argparse, datetime as dt, hashlib, json, os, re, shutil, socket, subproce
 from pathlib import Path
 
 FORMAT_VERSION = 1
-SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
+SECRET_NAMES = {"DB_PASSWORD", "POSTGRES_PASSWORD", "IMMICH_API_KEY", "ROMM_DB_PASSWORD", "ROMM_DB_ROOT_PASSWORD", "ROMM_AUTH_SECRET_KEY", "API_KEY", "TOKEN", "PASSWORD", "SECRET"}
 PROFILE_SERVICES = {
     "divertissement": {"jellyfin", "navidrome", "audiobookshelf", "kavita", "immich", "romm"},
     "reseau": {"adguardhome", "pihole", "technitium", "unbound", "nginx-proxy-manager", "traefik", "kea"},
