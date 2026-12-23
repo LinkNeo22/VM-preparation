@@ -44,7 +44,7 @@ Usage: sudo bash install.sh [options]
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
   --confirm-standards      Autoriser Standards en mode non interactif
-  --confirm-create-data-dirs Autoriser la création de DATA_DIR
+  --confirm-create-data-dirs Autoriser la création de DATA_DIR et des sous-dossiers de service
   --portainer-url URL      URL HTTPS de Portainer Server (mode direct)
   --endpoint-id ID         Endpoint Docker Portainer (mode direct)
   --api-key-file FILE      Fichier local protégé du jeton API Portainer
@@ -91,7 +91,11 @@ if [[ "$MODE" == direct ]] && (( DRY_RUN == 0 )); then
   [[ "$PORTAINER_URL" =~ ^https://[^/[:space:]]+(:[0-9]+)?(/[^[:space:]]*)?$ ]] || die "Une URL HTTPS Portainer valide est obligatoire en mode direct."
   if [[ -z "$ENDPOINT_ID" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Identifiant de l’endpoint Docker Portainer : " ENDPOINT_ID; fi
   [[ "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "Un --endpoint-id numérique est obligatoire en mode direct."
-  if [[ -n "$API_KEY_FILE" ]]; then [[ -f "$API_KEY_FILE" && ! -L "$API_KEY_FILE" ]] || die "Fichier API key absent ou lien symbolique refusé."; fi
+  if [[ -n "$API_KEY_FILE" ]]; then
+    [[ -f "$API_KEY_FILE" && ! -L "$API_KEY_FILE" ]] || die "Fichier API key absent ou lien symbolique refusé."
+    api_key_mode="$(stat -c '%a' "$API_KEY_FILE")"
+    (( (8#$api_key_mode & 077) == 0 )) || die "Le fichier API key doit être protégé en 0600."
+  fi
   if (( NON_INTERACTIVE )) && { [[ -z "$API_KEY_FILE" ]] || (( CONFIRM_IMPORT == 0 )); }; then die "En mode direct non interactif, fournir --api-key-file et --confirm-import."; fi
   if [[ -n "$CA_CERT" ]]; then [[ -r "$CA_CERT" && -f "$CA_CERT" ]] || die "Certificat CA absent ou illisible."; fi
 fi
@@ -148,10 +152,10 @@ if [[ -n "$BIND_ADDRESS" ]]; then
 import ipaddress,sys
 try:
     address=ipaddress.ip_address(sys.argv[1])
-    if address.version != 4 or address.is_loopback or address.is_unspecified or address.is_multicast:
+    if address.version != 4 or address.is_loopback or address.is_unspecified or address.is_multicast or not address.is_private:
         raise ValueError()
 except ValueError:
-    raise SystemExit("Adresse IPv4 LAN invalide.")
+    raise SystemExit("Adresse IPv4 LAN invalide : fournir une IPv4 privée attribuée à cette VM.")
 PY
   ip -o -4 addr show | awk '{split($4,a,"/");print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "Cette IPv4 n'est pas attribuée à la VM."
 fi
@@ -242,6 +246,7 @@ else
   log "Stack existante $expected_container détectée ; ses ports seront réutilisés."
 fi
 
+[[ ! -L "$DATA_DIR/.env" ]] || die "Le fichier .env ne doit pas être un lien symbolique."
 if [[ -f "$DATA_DIR/.env" && $FORCE_CONFIG -eq 0 ]]; then
   existing_data="$(sed -n 's/^DATA_DIR=//p' "$DATA_DIR/.env" | head -n 1)"
   existing_bind="$(sed -n 's/^BIND_ADDRESS=//p' "$DATA_DIR/.env" | head -n 1)"
@@ -252,7 +257,7 @@ if [[ -f "$DATA_DIR/.env" && $FORCE_CONFIG -eq 0 ]]; then
 else
   old_password=""
   if [[ -f "$DATA_DIR/.env" ]]; then
-    cp -a "$DATA_DIR/.env" "$DATA_DIR/.env.backup.$(date +%Y%m%d%H%M%S)"
+    cp -a "$DATA_DIR/.env" "$DATA_DIR/.env.backup.$(date +%Y%m%d%H%M%S%N)"
     old_password="$(sed -n 's/^PIHOLE_WEBPASSWORD=//p' "$DATA_DIR/.env" | head -n 1)"
   fi
   env_tmp="$DATA_DIR/.env.tmp.$$"
@@ -283,6 +288,7 @@ case "$SERVICES" in
 esac
 missing_dirs=()
 for directory in "${required_dirs[@]}"; do
+  [[ ! -L "$directory" ]] || die "Lien symbolique refusé pour le dossier de service : $directory"
   [[ -d "$directory" ]] || missing_dirs+=("$directory")
 done
 if (("${#missing_dirs[@]}" > 0)) && (( CONFIRM_CREATE_DATA_DIRS == 0 )); then
@@ -351,6 +357,7 @@ fi
 source_file="$SCRIPT_DIR/stacks/$SERVICES/compose.yaml"
 [[ -r "$source_file" ]] || die "Compose modèle absent : $source_file"
 target="$DATA_DIR/stacks/$SERVICES/compose.yaml"
+[[ ! -L "$target" ]] || die "Compose cible est un lien symbolique : $target"
 if [[ -e "$target" ]]; then
   if cmp -s "$source_file" "$target"; then
     log "Compose existant identique au modèle : réutilisation sans modification."
