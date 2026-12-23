@@ -31,7 +31,7 @@ Services :
 Services (tous facultatifs, aucun choix obligatoire) :
 - DNS principal : AdGuard Home, Pi-hole ou Technitium DNS (un seul choix)
 - Unbound (DNS récursif complémentaire, optionnel)
-- Kea DHCP (optionnel, nécessite une configuration ipvlan et une validation réseau)
+- Kea DHCP (prévu, pas encore intégré ; nécessitera une configuration ipvlan et une validation réseau)
 - Outils de diagnostic réseau
 - Reverse proxy : Nginx Proxy Manager ou Traefik (un seul choix)
 
