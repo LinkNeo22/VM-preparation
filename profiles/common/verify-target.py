@@ -32,12 +32,20 @@ def main():
                     fail(f"Stockage absent ou non monté pour {app['service']} ({key}) : {value}")
                 if not os.access(path, os.R_OK | os.X_OK):
                     fail(f"Stockage illisible : {value}")
-                checked.append({"service": app["service"], "path": str(path), "readable": True})
+                checked.append({"service": app["service"], "path": str(path), "readable": True, "kind": "directory"})
+        for key, raw in app.get("storage_files", {}).items():
+            for value in raw.split(";"):
+                path = Path(value)
+                if not path.is_absolute() or not path.is_file():
+                    fail(f"Fichier de stockage absent pour {app['service']} ({key}) : {value}")
+                if not os.access(path, os.R_OK):
+                    fail(f"Fichier de stockage illisible : {value}")
+                checked.append({"service": app["service"], "path": str(path), "readable": True, "kind": "file"})
     service_ports = {
         "jellyfin": [8096], "navidrome": [4533], "audiobookshelf": [13378],
         "kavita": [5000], "immich": [2283],
         "adguardhome": [53, 3000, 80], "pihole": [53, 80],
-        "technitium": [53, 5380, 53443],
+        "technitium": [53, 5380, 53443], "unbound": [5335],
     }
     selected_services = {app["service"] for app in manifest["applications"]}
     unknown_services = selected_services - service_ports.keys()
@@ -57,7 +65,7 @@ def main():
             "kavita": {"divertissement-kavita"},
             "immich": {"divertissement-immich-server"},
             "adguardhome": {"reseau-adguardhome"}, "pihole": {"reseau-pihole"},
-            "technitium": {"reseau-technitium"}
+            "technitium": {"reseau-technitium"}, "unbound": {"reseau-unbound"}
         }
         for service in selected_services:
             for port in service_ports[service]:
