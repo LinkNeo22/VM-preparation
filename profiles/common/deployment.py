@@ -75,9 +75,13 @@ def prepare(args) -> Path:
             fail(f"Compose absent pour {service}: {source}")
         compose = source.read_text(encoding="utf-8")
         refs = sorted(set(re.findall(r"(?<!\$)\$\{([A-Za-z_][A-Za-z0-9_]*)", compose)))
-        missing = [key for key in refs if key not in env_values]
+        # Les interpolations avec une valeur par défaut (ex. ${TZ:-Etc/UTC})
+        # sont facultatives et ne doivent pas exiger une entrée dans .env.
+        required_refs = set(re.findall(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\s*:\?', compose))
+        missing = sorted(key for key in required_refs if key not in env_values)
         if missing:
-            fail(f"Variables absentes pour {service}: {', '.join(missing)}")
+            fail(f"Variables obligatoires absentes pour {service}: {', '.join(missing)}")
+        refs = sorted(key for key in refs if key in env_values)
         service_dir = bundle / service
         service_dir.mkdir(mode=0o700)
         compose_target = service_dir / "compose.yaml"
