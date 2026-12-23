@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 027
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/reseau"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -24,12 +24,14 @@ if [[ -r "$CONFIG_FILE" ]]; then
   # shellcheck disable=SC1090
   source "$CONFIG_FILE"
 fi
+# Ne pas réutiliser automatiquement le dernier choix : chaque exécution est indépendante.
+SERVICES=""
 
 usage() {
   cat <<'EOF'
-Profil Réseau — DNS filtrant (AdGuard/Pi-hole/Technitium) ou récursif (Unbound).
+Profil Réseau — services DNS et reverse proxy facultatifs.
 Usage: sudo bash install.sh [options]
-  --services SERVICE       adguardhome, pihole, technitium ou unbound (un seul)
+  --services SERVICE       adguardhome, pihole, technitium, unbound, nginx-proxy-manager ou traefik
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
@@ -39,7 +41,7 @@ Usage: sudo bash install.sh [options]
   --dry-run                Simuler sans modification
   --non-interactive        Interdire les questions interactives
   --version --help
-Un seul DNS principal (port 53) par VM ; Unbound utilise le port complémentaire 5335.
+DNS principal : un seul choix ; reverse proxy : un seul choix. Unbound est complémentaire.
 Cette version prépare les stacks sans démarrer de conteneur ni modifier le DNS de Debian.
 EOF
 }
@@ -62,21 +64,27 @@ while (($#)); do
 done
 
 if [[ -z "$SERVICES" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
-  echo "Choisir un serveur DNS principal :"
-  echo "  1. AdGuard Home"
-  echo "  2. Pi-hole"
-  echo "  3. Technitium DNS"
+  echo "Services facultatifs du profil Réseau :"
+  echo "  1. AdGuard Home (DNS principal)"
+  echo "  2. Pi-hole (DNS principal)"
+  echo "  3. Technitium DNS (DNS principal)"
   echo "  4. Unbound (résolveur récursif complémentaire)"
-  read -r -p "Choix [1-3] : " choice
-  case "${choice:-1}" in
+  echo "  5. Nginx Proxy Manager (reverse proxy)"
+  echo "  6. Traefik (reverse proxy)"
+  echo "  0. Ne préparer aucun service / quitter"
+  read -r -p "Choix [0] : " choice
+  case "${choice:-0}" in
+    0) log "Aucun service sélectionné ; aucune modification effectuée."; exit 0 ;;
     1) SERVICES=adguardhome ;;
     2) SERVICES=pihole ;;
     3) SERVICES=technitium ;;
     4) SERVICES=unbound ;;
+    5) SERVICES=nginx-proxy-manager ;;
+    6) SERVICES=traefik ;;
     *) die "Choix invalide." ;;
   esac
 fi
-[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound)$ ]] || die "Choisir exactement un service : adguardhome, pihole, technitium ou unbound."
+[[ "$SERVICES" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik)$ ]] || die "Choisir un service valide. Tous sont facultatifs ; utiliser le menu 0 pour ne rien préparer."
 
 if [[ -z "$DATA_DIR" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then
   read -r -p "Racine persistante des configurations réseau (chemin absolu) : " DATA_DIR
@@ -165,6 +173,21 @@ case "$SERVICES" in
   pihole) ports=(53 80) ;;
   technitium) ports=(53 5380 53443) ;;
   unbound) ports=(5335) ;;
+  nginx-proxy-manager) ports=(80 81 443) ;;
+  traefik) ports=(80 443) ;;
+esac
+# Empêcher la préparation de deux solutions concurrentes qui réclament les mêmes ports.
+case "$SERVICES" in
+  adguardhome|pihole|technitium)
+    for alternative in adguardhome pihole technitium; do
+      [[ "$alternative" == "$SERVICES" ]] && continue
+      [[ ! -f "$DATA_DIR/stacks/$alternative/compose.yaml" ]] || die "Un DNS principal ($alternative) est déjà préparé. Un seul DNS principal est autorisé par VM."
+    done ;;
+  nginx-proxy-manager|traefik)
+    for alternative in nginx-proxy-manager traefik; do
+      [[ "$alternative" == "$SERVICES" ]] && continue
+      [[ ! -f "$DATA_DIR/stacks/$alternative/compose.yaml" ]] || die "Un reverse proxy ($alternative) est déjà préparé. Choisir Nginx Proxy Manager OU Traefik."
+    done ;;
 esac
 expected_container="reseau-$SERVICES"
 if ! docker ps --format '{{.Names}}' | grep -Fxq "$expected_container"; then
@@ -212,7 +235,12 @@ case "$SERVICES" in
   pihole) install -d -m 0750 "$DATA_DIR/pihole/etc-pihole" "$DATA_DIR/pihole/etc-dnsmasq.d" ;;
   technitium) install -d -m 0750 "$DATA_DIR/technitium/config" ;;
   unbound) install -d -o 1000 -g 1000 -m 0750 "$DATA_DIR/unbound/conf" ;;
+  nginx-proxy-manager) install -d -m 0750 "$DATA_DIR/nginx-proxy-manager/data" "$DATA_DIR/nginx-proxy-manager/letsencrypt" ;;
+  traefik) install -d -m 0750 "$DATA_DIR/traefik/dynamic" ;;
 esac
+if [[ "$SERVICES" == traefik ]]; then
+  install -m 0640 "$SCRIPT_DIR/stacks/traefik/dynamic/empty.yaml" "$DATA_DIR/traefik/dynamic/empty.yaml"
+fi
 if [[ "$SERVICES" == unbound ]]; then
   unbound_conf_source="$SCRIPT_DIR/stacks/unbound/unbound.conf"
   unbound_conf_target="$DATA_DIR/unbound/conf/unbound.conf"
