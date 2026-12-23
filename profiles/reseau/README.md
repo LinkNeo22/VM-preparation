@@ -64,17 +64,17 @@ sudo bash profiles/install-profile.sh --profile reseau \
 Pour Pi-hole ou Technitium, remplacer `adguardhome` par `pihole` ou `technitium`. Pour préparer Unbound, relancer le profil avec `--services unbound` ; il peut être ajouté après le serveur DNS principal sans remplacer sa stack. Pour le reverse proxy, utiliser `--services nginx-proxy-manager` ou `--services traefik`. Pour Kea DHCPv4, renseigner l'interface, le sous-réseau, la plage, la passerelle et les DNS, par exemple :
 
 ```bash
-sudo bash profiles/install-profile.sh --profile reseau \\
-  --services kea --data-dir "<racine persistante>" \\
-  --kea-interface "<interface LAN>" \\
-  --kea-subnet "<sous-réseau CIDR>" \\
-  --kea-pool "<IPv4 début-IPv4 fin>" \\
-  --kea-router "<passerelle IPv4>" \\
-  --kea-dns "<DNS IPv4>,<autre DNS IPv4>" \\
+sudo bash profiles/install-profile.sh --profile reseau \
+  --services kea --data-dir "<racine persistante>" \
+  --kea-interface "<interface LAN>" \
+  --kea-subnet "<sous-réseau CIDR>" \
+  --kea-pool "<IPv4 début-IPv4 fin>" \
+  --kea-router "<passerelle IPv4>" \
+  --kea-dns "<DNS IPv4>,<autre DNS IPv4>" \
   --confirm-dhcp-authority
 ```
 
-La confirmation doit être utilisée uniquement après avoir désactivé le DHCP de la box/routeur et vérifié qu'aucun autre serveur ne distribue de baux sur ce segment. Kea écoute en réseau hôte sur l'interface sélectionnée ; il n'utilise pas `--bind`. Les deux solutions sont alternatives et le script refuse de préparer les deux dans le même dossier de données. Unbound écoute sur le port hôte 5335 ; pour l'utiliser comme upstream, saisir manuellement l'adresse LAN de la VM et le port 5335 dans l'interface du serveur DNS principal. Aucun upstream n'est modifié automatiquement. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
+La confirmation doit être utilisée uniquement après avoir désactivé le DHCP de la box/routeur et vérifié qu'aucun autre serveur ne distribue de baux sur ce segment. Kea écoute en réseau hôte sur l'interface sélectionnée ; il n'utilise pas `--bind`. Nginx Proxy Manager et Traefik sont deux solutions alternatives ; le script refuse de préparer les deux dans le même dossier de données. Unbound écoute sur le port hôte 5335 ; pour l'utiliser comme upstream, saisir manuellement l'adresse LAN de la VM et le port 5335 dans l'interface du serveur DNS principal. Aucun upstream n'est modifié automatiquement. `--data-dir` doit être un chemin absolu dont le parent existe. La création du dossier de données demande confirmation ; en mode non interactif, ajouter `--confirm-create-data-dirs`.
 
 Les Compose sont copiés sous `DATA_DIR/stacks/SERVICE/compose.yaml`, validés avec Docker Compose, puis préparés par `profiles/common/deployment.py`. Le moteur commun produit un manifeste et l'archive d'import expurgée des secrets. Le contrôle local `verify-target.py` est exécuté sur la VM cible. Aucun appel à Portainer n'est effectué en mode prepare.
 
