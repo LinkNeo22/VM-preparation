@@ -5,7 +5,7 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 ## Profils disponibles
 
 - [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
-- [Réseau](reseau/README.md) : services facultatifs AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (récursif), Nginx Proxy Manager ou Traefik (un reverse proxy), avec préparation, import différé ou direct dans Portainer.
+- [Réseau](reseau/README.md) : services facultatifs AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (récursif), Kea DHCPv4, Nginx Proxy Manager ou Traefik (un reverse proxy), avec préparation, import différé ou direct dans Portainer.
 
 ## Organisation
 
@@ -29,7 +29,10 @@ profiles/
 │   ├── configure.sh
 │   ├── check.sh
 │   ├── render_unbound_config.py
+│   ├── render_kea_config.py
 │   ├── README.md
+│   ├── stacks/kea/compose.yaml
+│   └── tests/test_kea_config.py
 │   └── stacks/
 └── divertissement/
     ├── install.sh
