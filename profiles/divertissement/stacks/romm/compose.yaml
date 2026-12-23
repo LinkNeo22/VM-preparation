@@ -1,7 +1,8 @@
 name: divertissement-romm
 services:
   romm:
-    image: ${ROMM_IMAGE:-rommapp/romm:4.9.0}
+    image: rommapp/romm:4.9.0
+    user: "${PUID:-1000}:${PGID:-1000}"
     container_name: divertissement-romm
     restart: unless-stopped
     environment:
