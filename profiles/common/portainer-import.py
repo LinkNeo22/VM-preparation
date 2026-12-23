@@ -86,8 +86,10 @@ def main():
         fail("Portainer doit être fourni en HTTPS.")
     if args.api_key_file:
         key_path = Path(args.api_key_file)
-        if not key_path.is_file():
-            fail("Fichier de jeton API absent.")
+        if not key_path.is_file() or key_path.is_symlink():
+            fail("Fichier de jeton API absent ou lien symbolique refusé.")
+        if key_path.stat().st_mode & 0o077:
+            fail("Le fichier de jeton API doit être protégé en 0600 (aucun droit pour groupe/autres).")
         token = key_path.read_text(encoding="utf-8").strip()
     else:
         token = getpass.getpass("Jeton API Portainer (saisie masquée) : ").strip()
