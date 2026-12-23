@@ -38,6 +38,12 @@ class FakePortainer:
 
 
 class AgentDiscoveryTests(unittest.TestCase):
+    def test_fingerprint_must_be_sha256_and_normalizes_colons(self):
+        value = "ab" * 32
+        self.assertEqual(agents.normalize_fingerprint(":".join(value[i:i+2] for i in range(0, 64, 2))), value)
+        with self.assertRaises(agents.AgentError):
+            agents.normalize_fingerprint("not-a-fingerprint")
+
     def test_validate_host_rejects_urls_and_invalid_hosts(self):
         for value in ("https://host:9001", "host/path", "bad host", ""):
             with self.subTest(value=value), self.assertRaises(agents.AgentError):
