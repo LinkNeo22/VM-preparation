@@ -12,10 +12,14 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 profiles/
 ├── install-profile.sh
 ├── common/
+│   ├── README.md
 │   ├── deployment.py
 │   ├── verify-target.py
 │   ├── portainer-import.py
-│   └── portainer_api.py
+│   ├── portainer_api.py
+│   └── tests/
+│       ├── test_deployment.py
+│       └── test_importer.py
 ├── standards/
 │   ├── README.md
 │   └── prepare-vm-debian.sh
