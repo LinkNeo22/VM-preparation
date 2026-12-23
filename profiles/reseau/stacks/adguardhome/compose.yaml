@@ -1,6 +1,7 @@
 name: reseau-adguardhome
 services:
   adguardhome:
+    network_mode: bridge
     image: adguard/adguardhome:v1.0.3
     container_name: reseau-adguardhome
     restart: unless-stopped
