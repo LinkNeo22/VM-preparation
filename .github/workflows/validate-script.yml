@@ -92,6 +92,10 @@ jobs:
           export IMMICH_EXTERNAL_LIBRARY_DIR=/tmp/test-immich-external
           export DATA_DIR=/tmp/test-profile-data
           export DB_PASSWORD=ciTestPassword0123456789abcdef
+          export ROMM_DB_PASSWORD=ciRommPassword0123456789abcdef
+          export ROMM_DB_ROOT_PASSWORD=ciRommRootPassword0123456789abcdef
+          export ROMM_AUTH_SECRET_KEY=ciRommAuthSecret0123456789abcdef
+          export ROMM_ASSETS_DIR=/tmp/test-profile-data/romm-assets
           for file in profiles/divertissement/stacks/*/compose.yaml; do
             docker compose --env-file profiles/divertissement/.env.example -f "$file" config --quiet
           done
