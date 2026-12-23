@@ -150,100 +150,143 @@ Toute action qui modifie sensiblement la sécurité, l'exposition réseau,
 le pare-feu, le routage ou les accès doit être expliquée et soumise à
 confirmation lorsqu'elle n'a pas été explicitement demandée.
 
-8. DÉPLOIEMENT AUTOMATIQUE ET GESTION AVEC PORTAINER
--------------------------------------------------------
-Portainer est la plateforme centrale privilégiée pour déployer et gérer
-tous les services qui peuvent raisonnablement fonctionner en conteneur.
-L'objectif est que les services soient automatiquement déployés dans
-Portainer par les scripts du profil, puis restent administrables depuis
-son interface Web.
+8. DÉPLOIEMENT ET GESTION AVEC PORTAINER
+-------------------------------------------
+Portainer est la plateforme centrale privilégiée pour gérer les services
+conteneurisés. Le mode de fonctionnement du dépôt sépare obligatoirement
+la préparation locale du déploiement effectif : aucun profil ne doit
+démarrer ou importer silencieusement une application.
 
-7.1. Profil dédié à l'infrastructure Portainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- L'installation et la gestion de Portainer Server ainsi que des Agents
-  relèvent d'un profil spécialisé dédié à l'infrastructure Portainer.
-- Ce profil dédié identifie le rôle de la VM (serveur de gestion ou VM gérée),
-  détecte les installations existantes et demande les paramètres nécessaires.
-- Sur la VM de gestion, privilégier l'environnement Docker local connecté
-  par le socket lorsque cela convient ; un Agent local n'est pas obligatoire.
-- Pour les autres VM, choisir Agent classique ou Edge Agent selon la topologie
-  réseau, installer ou mettre à jour l'Agent après validation et rattacher
-  l'environnement à Portainer Server.
+8.1. Rôles Portainer et périmètre actuel
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Portainer Server est l'interface centrale de gestion. Dans la version
+  actuelle, le profil Administration permet son bootstrap local explicite
+  avec `--bootstrap-portainer` ; il ne tente jamais de créer sa propre
+  stack dans l'instance qu'il héberge.
+- Portainer Agent peut être installé manuellement sur la VM courante depuis
+  le menu Standards. Cette installation ne réalise pas à elle seule
+  l'enrôlement de l'environnement dans Portainer Server.
+- Le profil Administration ne pousse pas encore les Agents sur les VM
+  distantes et ne réalise pas leur enrôlement automatique. Toute évolution
+  future de cette fonction devra être facultative, validée et documentée.
+- Les profils applicatifs ne gèrent pas le cycle de vie de Portainer Server
+  ni celui des Agents. Ils utilisent le moteur commun pour préparer et
+  importer leurs propres stacks.
 - Ne jamais écraser une installation Portainer existante, remplacer ses
   données persistantes ou réinitialiser ses identifiants sans confirmation.
-- Préserver les données de Portainer dans un volume persistant et documenter
-  sa sauvegarde et sa restauration.
-- Les profils applicatifs (Divertissement, etc.) ne gèrent pas le cycle de vie
-  de Portainer Server ou des Agents. Ils vérifient seulement que le serveur
-  central et l'endpoint de leur VM sont accessibles, puis utilisent l'API
-  Portainer pour déployer leurs propres stacks.
+  Préserver les données dans un stockage persistant et documenter leur
+  sauvegarde/restauration.
 
-7.2. Déploiement automatique des stacks
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Les scripts de profils doivent déployer automatiquement les services
-  conteneurisables dans l'environnement Portainer cible, sans demander à
-  l'utilisateur de recopier manuellement les fichiers Compose dans l'UI.
-- Privilégier l'API officielle Portainer pour créer les stacks Compose
-  dans l'environnement sélectionné. Une autre méthode automatisable et
-  officiellement prise en charge peut être utilisée si elle répond aux
-  mêmes exigences.
-- Chaque stack doit être créée avec un nom stable, explicite et unique,
-  lié au profil et au service.
-- Fournir les fichiers Compose et les fichiers de variables d'exemple dans
-  le dépôt du profil ; ne jamais versionner de secrets ou mots de passe réels.
-- Déployer les stacks de manière idempotente : détecter une stack existante
-  et proposer une mise à jour contrôlée plutôt que créer des doublons.
+8.2. Cycle de déploiement obligatoire
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Pour les profils qui déploient des applications Docker/Compose, les modes
+suivants doivent être proposés lorsque leur périmètre le permet :
+
+1. `prepare` (mode par défaut) : vérifier Standards et les prérequis,
+   collecter les paramètres, vérifier les stockages et ports, générer un
+   Compose autonome par application, les variables et le manifeste, puis
+   vérifier localement la cible. Ce mode ne contacte pas Portainer et ne
+   démarre aucun conteneur applicatif.
+2. `direct` : mode facultatif, demandé explicitement, qui réutilise le
+   moteur commun et l'API Portainer officielle pour importer les stacks.
+3. Import différé : exporter le dossier préparé, transférer l'archive par
+   un canal de confiance, puis lancer l'importateur commun depuis une
+   machine d'administration.
+
+Si une exception technique est nécessaire (par exemple le premier
+démarrage de Portainer Server), elle doit être limitée au composant concerné,
+explicite dans les options et documentée. Elle ne doit pas transformer
+le comportement par défaut du profil.
+
+8.3. Réutilisation du moteur commun
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Utiliser `profiles/common/deployment.py`, `verify-target.py`,
+  `portainer-import.py` et le client API commun.
+- Ne pas recopier le format du manifeste, l'export, la vérification de cible
+  ou les appels API Portainer dans un profil.
+- Le profil reste responsable de ses applications : sélection, paramètres,
+  génération des Compose, variables, validation métier et contrôles propres.
+- Le moteur commun reste responsable des manifestes, empreintes, identité
+  VM/Docker, protection des secrets, archive, preuve locale et import.
+- Si le moteur commun ne prend pas en charge un besoin, le faire évoluer
+  de manière générique avec tests et documentation. Ne pas contourner ses
+  contrôles avec un importateur spécifique.
+- Toute application doit être ajoutée à la liste autorisée du moteur commun
+  lorsqu'une telle liste existe, avec les tests correspondants.
+
+8.4. Format des stacks et édition Portainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Générer un Compose indépendant par application, sauf justification
+  technique documentée. Une application correspond à une stack Portainer.
+- Utiliser des noms stables, explicites et uniques liés au profil/service.
+- Conserver les chemins des bind mounts de la VM cible ; ne jamais les
+  remplacer par des chemins de la machine d'administration.
+- Les stacks importées par l'API doivent enregistrer leur contenu Compose
+  dans Portainer afin de rester consultables et modifiables depuis son UI.
+- Une réexécution ne doit pas écraser les modifications faites dans
+  Portainer. En cas de stack existante, refuser la collision ou appliquer
+  une procédure de mise à jour explicitement conçue, sauvegardée et validée.
 - Ne jamais supprimer une stack, ses volumes ou ses données lors d'une
   mise à jour ordinaire sans demande et confirmation explicites.
-- Vérifier après déploiement que la stack apparaît dans Portainer et que
-  ses conteneurs sont démarrés et fonctionnels.
 
-7.3. Modification depuis l'interface Portainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Toute stack déployée automatiquement doit rester visible et gérable dans
-  l'interface Portainer.
-- Lorsque la fonctionnalité est prise en charge par la méthode de
-  déploiement retenue, l'utilisateur doit pouvoir consulter et modifier
-  le contenu Compose, les variables et les paramètres de la stack depuis
-  Portainer, puis appliquer/redéployer les changements.
-- Pour satisfaire cette exigence, privilégier les stacks gérées par
-  Portainer avec contenu Compose enregistré dans Portainer (déploiement
-  via l'éditeur Web/API). Les stacks pilotées par Git peuvent être utilisées
-  si elles sont nécessaires, mais leur mode de modification et de
-  synchronisation doit être clairement expliqué ; ne pas promettre une
-  édition directe qui serait bloquée par leur mode de gestion.
-- Documenter les éventuelles limites d'édition selon le type de stack,
-  l'édition de Portainer et la méthode de déploiement.
-- Éviter qu'une réexécution du script écrase silencieusement les modifications
-  manuelles effectuées dans Portainer. Avant une mise à jour, détecter ou
-  signaler les écarts et demander le comportement à appliquer.
-
-7.4. API, authentification et secrets
+8.5. API, authentification et secrets
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Utiliser l'API officielle Portainer et un compte disposant uniquement des
-  droits nécessaires à l'environnement et aux stacks concernés.
-- Demander ou générer les jetons d'accès de façon sécurisée ; ne jamais les
-  inscrire en dur dans les scripts, les fichiers Compose ou le dépôt Git.
-- Stocker les secrets localement avec des permissions restrictives, ou les
-  demander au moment de l'exécution selon le mode interactif/non interactif.
-- Ne jamais afficher les mots de passe, jetons ou clés dans les journaux.
-- Gérer les erreurs API, délais d'attente, certificats TLS et réponses
-  d'authentification ; arrêter proprement si l'API n'est pas disponible.
-- Ne pas désactiver la vérification TLS pour contourner un problème de
-  certificat, sauf exception explicitement documentée et validée.
+- Utiliser l'API officielle Portainer et un compte disposant uniquement
+  des droits nécessaires à l'environnement et aux stacks concernés.
+- Demander les jetons de manière sécurisée ; ne jamais les inscrire dans
+  les scripts, Compose, manifeste, historique ou dépôt Git.
+- Protéger les fichiers locaux contenant des secrets (permissions 0600
+  ou plus restrictives) et ne jamais afficher leurs valeurs dans les logs.
+- Ne jamais inclure les secrets en clair dans l'archive transférée ; les
+  redemander à l'import si nécessaire.
+- Gérer les erreurs API, délais, certificats TLS et réponses d'authentification.
+  TLS doit rester vérifié ; une CA privée peut être fournie explicitement.
 
-7.5. Exceptions à Portainer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Si un service ne peut pas être déployé correctement ou de manière fiable
-avec Docker/Portainer (agent système, composant noyau, service étroitement
-lié à l'hôte ou fonction nécessitant un accès direct au système), une
-installation native Debian est autorisée. Cette exception doit être
-justifiée dans le README.md du profil et sa procédure de gestion documentée.
+8.6. Vérification, intégrité et limites
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Exécuter `verify-target.py` sur la VM qui héberge réellement Docker,
+  avant l'export. Vérifier localement les chemins hôte, leur accessibilité,
+  les ports pris en charge et l'identité de la machine.
+- Ne pas prétendre que l'API Portainer ou Docker Agent peut lire
+  arbitrairement l'arborescence ou les permissions de l'hôte distant.
+- À l'import, comparer l'identité Docker de l'endpoint à celle du manifeste,
+  vérifier les empreintes et refuser les cibles incorrectes.
+- Refuser les stacks préexistantes, sauf reprise prouvée d'un même import
+  interrompu ; ne pas présenter cette reprise comme une mise à jour.
+- Enregistrer l'historique sans valeurs secrètes et vérifier l'état des
+  stacks/containers après création.
+- Une preuve de vérification opérationnelle n'est pas une signature
+  cryptographique. Le transfert doit utiliser un canal de confiance.
+- Pour Kea DHCPv4, une confirmation de l'autorité DHCP doit rester distincte
+  de la confirmation générale d'import.
 
-Docker et Portainer constituent un prérequis pour tout profil qui déploie
-des stacks. Le profil doit vérifier leur disponibilité et expliquer leur
-installation ou leur rattachement sans réinstaller ni remplacer une
-instance existante sans validation.
+8.7. Tests et documentation obligatoires
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Pour chaque profil ou application ajoutée :
+- Tester la génération et la validation des Compose, la séparation des
+  stacks, les variables, chemins de stockage et l'expurgation des secrets.
+- Vérifier que `prepare` n'appelle pas Portainer et ne démarre pas les
+  applications.
+- Tester les refus d'import en cas de cible incorrecte, stack en collision,
+  fichier modifié ou preuve absente, selon le cas.
+- Documenter les commandes réellement disponibles, les actions exécutées
+  sur la VM cible et celles exécutées sur la machine d'administration.
+- Documenter ports, chemins hôte/conteneur, variables, secrets, confirmations
+  et limites de vérification.
+- Ne déclarer un import réel validé que s'il a été exécuté contre un
+  Portainer Server de test. Identifier clairement les tests simulés.
+
+8.8. Références d'implémentation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Avant de développer ou modifier un profil, lire :
+- `profiles/common/README.md` et le code/tests de `profiles/common/` ;
+- `docs/PORTAINER_IMPORT_DIFFERE.md` ;
+- les README et scripts du profil concerné.
+
+En cas de divergence, le comportement réellement implémenté et testé doit
+être identifié avant toute correction. Mettre à jour ensemble le code, les
+tests et la documentation ; ne pas documenter comme acquis un comportement
+seulement envisagé.
 
 9. ACCESSIBILITÉ SUR LE RÉSEAU LOCAL
 ------------------------------------
@@ -618,10 +661,10 @@ qu'elle héberge.
 
 Le profil Administration est également le point d'arrivée prévu pour le
 transfert temporaire des archives préparées par les profils applicatifs.
-Tant que le récepteur sécurisé (jeton aléatoire à usage unique, expiration,
+Le récepteur sécurisé (jeton aléatoire à usage unique, expiration,
 validation stricte de l'archive et arrêt automatique) n'est pas implémenté
-et testé, aucun port de réception ne doit être ouvert et le transfert doit
-rester manuel par un canal de confiance.
+à ce jour : aucun port de réception n'est ouvert et le transfert reste
+manuel par un canal de confiance.
 
 Les services d'administration ne doivent être publiés que sur l'adresse
 LAN fournie à l'exécution. Aucun nom de domaine ni aucune adresse IP ne
