@@ -28,7 +28,7 @@ Images configurées : Jellyfin 12.4, Navidrome 0.65.0, Audiobookshelf 2.39.0, Ka
 - IPv4 LAN de la VM : recommandée pour limiter la publication des ports à cette interface. Si elle est omise, le script exige une confirmation explicite avant d'exposer les ports sur toutes les interfaces.
 - Stockages montés et dossiers de bibliothèques déjà présents. Un dossier indépendant est demandé pour chaque service sélectionné. Immich demande deux chemins : stockage des imports et stockage local de PostgreSQL.
 
-Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne gère jamais le cycle de vie de Portainer Server ou des Agents. Le dépôt ne contient pas encore de profil d'infrastructure Portainer dédié : cette brique reste un prérequis externe et un point de conformité à terminer au niveau du projet. En mode `prepare`, Portainer peut être totalement absent. En mode `direct` ou lors de l'import différé, le serveur central et l'endpoint doivent déjà être opérationnels ; aucune installation de secours n'est tentée.
+Le profil réutilise Docker préparé par Standards et ne réinstalle pas un Docker déjà présent. Il ne gère jamais le cycle de vie de Portainer Server ou des Agents. Le profil Administration fournit le bootstrap local de Portainer Server et un installateur explicite de Portainer Agent pour les VM distantes. Le rattachement de chaque Agent au serveur central reste une étape manuelle. En mode `prepare`, Portainer peut être totalement absent. En mode `direct` ou lors de l'import différé, le serveur central et l'endpoint doivent déjà être opérationnels ; aucune installation de secours n'est tentée.
 
 ## 3. Dépendance au profil Portainer
 
