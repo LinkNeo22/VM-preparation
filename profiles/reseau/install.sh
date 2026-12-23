@@ -324,3 +324,15 @@ bundle="$(sed -n 's/^\[OK\] Déploiement préparé : //p' <<< "$prepare_output" 
 python3 "$COMMON_DIR/verify-target.py" --directory "$bundle"
 log "Préparation terminée. Aucun conteneur DNS n'a été démarré et aucun résolveur système n'a été modifié."
 log "Dossier prêt à exporter : $bundle"
+if [[ -t 0 && $NON_INTERACTIVE -eq 0 ]]; then
+  read -r -p "Préparer un autre service facultatif compatible ? [o/N] " answer
+  if [[ "${answer,,}" == o || "${answer,,}" == oui ]]; then
+    next_args=(--data-dir "$DATA_DIR")
+    if [[ -n "$BIND_ADDRESS" ]]; then
+      next_args+=(--bind "$BIND_ADDRESS")
+    else
+      next_args+=(--allow-all-interfaces)
+    fi
+    exec bash "$SCRIPT_DIR/install.sh" "${next_args[@]}"
+  fi
+fi
