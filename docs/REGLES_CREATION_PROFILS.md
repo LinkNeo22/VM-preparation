@@ -167,8 +167,16 @@ son interface Web.
 - Sur la VM de gestion, privilégier l'environnement Docker local connecté
   par le socket lorsque cela convient ; un Agent local n'est pas obligatoire.
 - Pour les autres VM, choisir Agent classique ou Edge Agent selon la topologie
-  réseau, installer ou mettre à jour l'Agent après validation et rattacher
-  l'environnement à Portainer Server.
+  réseau, découvrir les Agents classiques déjà actifs sur des réseaux/cibles
+  explicitement indiqués, vérifier leur point HTTPS `/ping` et leur empreinte
+  TLS, puis proposer leur rattachement à Portainer Server via l'API officielle.
+  Le profil ne doit pas installer, mettre à jour, redémarrer ou modifier les
+  Agents distants.
+- L'ajout d'un Agent doit être confirmé après vérification indépendante de
+  son empreinte TLS et de l'identité Docker attendue. Les doublons doivent
+  être détectés ; aucune entrée existante ne doit être écrasée ou supprimée.
+- Les Agents Edge, qui utilisent un flux sortant différent, doivent rester
+  un mécanisme distinct et ne pas être confondus avec les Agents classiques.
 - Ne jamais écraser une installation Portainer existante, remplacer ses
   données persistantes ou réinitialiser ses identifiants sans confirmation.
 - Préserver les données de Portainer dans un volume persistant et documenter
