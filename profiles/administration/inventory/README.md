@@ -33,4 +33,4 @@ La commande remove retire uniquement l'entrée de l'inventaire local ; elle ne s
 
 L'inventaire est la source de référence pour les futures fonctions d'orchestration. Les connecteurs hyperviseurs seront des adaptateurs optionnels et séparés : Proxmox VE via API officielle et droits limités, autres hyperviseurs via leurs API/agents disponibles. Le mode manuel/générique reste disponible en permanence.
 
-Une VM peut être administrée par Portainer pour ses conteneurs même si son hyperviseur n'est pas connecté. L'inventaire ne confond pas l'état de la VM, l'état de son agent d'administration et l'état de ses conteneurs.
+Une VM peut être administrée par Portainer pour ses conteneurs même si son hyperviseur n'est pas connecté. Le script `../portainer-agents.py` découvre les Agents déjà déployés et les rattache à Portainer Server ; il ne modifie pas les VM. L'inventaire ne confond pas l'état de la VM, l'état de son agent d'administration et l'état de ses conteneurs.
