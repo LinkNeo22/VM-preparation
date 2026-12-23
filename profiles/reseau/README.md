@@ -1,6 +1,6 @@
 # Profil Réseau
 
-Version 0.1.0 — première étape : préparation des services DNS sur Debian 12/13 et génération de stacks Compose importables dans Portainer.
+Version 0.1.1 — première étape : préparation des services DNS sur Debian 12/13 et génération de stacks Compose importables dans Portainer.
 
 ## Périmètre de cette version
 
@@ -78,7 +78,7 @@ Les fichiers Compose et variables ne contiennent aucune adresse IP ou aucun doma
 sudo bash profiles/reseau/check.sh
 ```
 
-Le contrôle valide la configuration Compose et indique si le conteneur existe. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
+Le contrôle valide la configuration Compose, attend les conteneurs, envoie une requête DNS réelle (NS de la racine DNS via UDP/53) et vérifie l'interface d'administration HTTP. Il accepte `--services` et `--wait` pour choisir le service et le délai. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
 
 ## Limites et prochaines étapes
 
