@@ -39,7 +39,7 @@ Kea DHCP reste à intégrer séparément : ISC recommande une configuration rés
 
 Le mode par défaut est `prepare`. Il ne démarre aucun conteneur applicatif et ne change aucun service réseau de Debian. Il génère un Compose et un dossier de déploiement pour import différé. Les stacks DNS utilisent le bridge Docker par défaut afin que le serveur principal puisse joindre Unbound sans réseau externe précréé. Les reverse proxies utilisent leurs propres stacks indépendantes ; leurs backends doivent être renseignés par l’administrateur.
 
-Le menu interactif propose les six services et un choix « ne rien préparer ». Aucun service n'est présélectionné. Après chaque préparation locale, le script propose d'ajouter un autre service compatible. Pour un choix CLI, `--services` accepte un service par exécution ; relancer la commande pour préparer un autre service.
+Le menu interactif propose les six services et un choix « ne rien préparer ». Aucun service n'est présélectionné. Après chaque préparation locale, le script propose d'ajouter un autre service compatible. Pour un choix CLI, `--services` accepte un service par exécution ; relancer la commande pour préparer un autre service. En non-interactif, omettre `--services` ou utiliser `--services none` termine sans modification.
 
 Mode interactif :
 
