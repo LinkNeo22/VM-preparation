@@ -209,7 +209,7 @@ jobs:
         debian: [bookworm, trixie]
     runs-on: ubuntu-latest
     container:
-      image: ${{ matrix.debian }}-slim
+      image: debian:${{ matrix.debian }}-slim
       options: --user 0:0
     steps:
       - name: Checkout
