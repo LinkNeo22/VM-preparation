@@ -105,8 +105,8 @@ dnssec_probe() {
 import secrets, socket, struct, sys
 server, port = sys.argv[1], int(sys.argv[2])
 identifier = secrets.randbelow(65536)
-qname = b"".join(bytes((len(label),)) + label for label in (b"cloudflare", b"com")) + b"\x00"
-question = qname + struct.pack("!HH", 1, 1)
+qname = b"\x00"  # DNS root zone; no user domain is assumed.
+question = qname + struct.pack("!HH", 48, 1)
 opt = b"\x00" + struct.pack("!HHIH", 41, 1232, 0x8000, 0)
 packet = struct.pack("!HHHHHH", identifier, 0x0120, 1, 0, 0, 1) + question + opt
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -123,7 +123,7 @@ if reply_id != identifier or not (flags & 0x8000) or questions != 1 or answers <
     raise SystemExit("Réponse DNSSEC invalide ou en erreur.")
 if not (flags & 0x0020):
     raise SystemExit("Le bit AD est absent : réponse non confirmée comme validée DNSSEC.")
-print("[OK] Unbound a retourné une réponse cloudflare.com marquée AD (DNSSEC validé).")
+print("[OK] La réponse DNSKEY de la racine est marquée AD (DNSSEC validé).")
 PY
 }
 
