@@ -36,7 +36,7 @@ else
   done
   shopt -u nullglob
 fi
-( (${#services[@]} > 0) ) || die "Aucune stack Réseau préparée à vérifier."
+(( ${#services[@]} > 0 )) || die "Aucune stack Réseau préparée à vérifier."
 declare -A seen=()
 for service in "${services[@]}"; do
   [[ "$service" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik)$ ]] || die "Service invalide : $service"
@@ -83,17 +83,17 @@ tcp.settimeout(3)
 try:
     tcp.connect((server, port))
     tcp.sendall(struct.pack("!H", len(packet)) + packet)
-    header = tcp.recv(2)
-    if len(header) != 2:
-        raise RuntimeError("En-tête DNS TCP incomplet.")
+    def recv_exact(size):
+        data = bytearray()
+        while len(data) < size:
+            part = tcp.recv(size - len(data))
+            if not part:
+                raise RuntimeError("Réponse DNS TCP interrompue.")
+            data.extend(part)
+        return bytes(data)
+    header = recv_exact(2)
     size = struct.unpack("!H", header)[0]
-    chunks = bytearray()
-    while len(chunks) < size:
-        part = tcp.recv(size - len(chunks))
-        if not part:
-            raise RuntimeError("Réponse DNS TCP interrompue.")
-        chunks.extend(part)
-    validate(bytes(chunks))
+    validate(recv_exact(size))
 finally:
     tcp.close()
 print(f"[OK] DNS UDP et TCP/{port} répond depuis {server} (réponses UDP : {answers}).")
