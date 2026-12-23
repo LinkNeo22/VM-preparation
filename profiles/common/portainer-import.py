@@ -134,14 +134,6 @@ def main():
     prepared = []
     for app in apps:
         name = app["stack_name"]
-        found = next((s for s in existing if s.get("Name") == name and s.get("EndpointId") == endpoint_id), None)
-        if found is not None:
-            prior = previous_results.get(name, {})
-            if prior.get("created") is True and str(prior.get("stack_id")) == str(found.get("Id")):
-                resumed.append((app, found.get("Id")))
-            else:
-                conflicts.append(name)
-            continue
         compose_path = safe_child(directory, app["compose"])
         if not compose_path.is_file():
             fail(f"Compose absent : {app['compose']}")
@@ -155,6 +147,15 @@ def main():
             if key.endswith("_DIR") and key in app.get("storage_paths", {}):
                 if env.get(key) != app["storage_paths"][key]:
                     fail(f"Chemin de stockage {key} modifié après vérification de la VM cible pour {name}. Refaire la préparation.")
+        found = next((s for s in existing if s.get("Name") == name and s.get("EndpointId") == endpoint_id), None)
+        if found is not None:
+            prior = previous_results.get(name, {})
+            if prior.get("created") is True and str(prior.get("stack_id")) == str(found.get("Id")):
+                resumed.append((app, found.get("Id")))
+            else:
+                conflicts.append(name)
+            continue
+        for key in required:
             if key not in env or (key in app.get("secret_variables", []) and env.get(key) in ("", "<SECRET_REQUIRED>")):
                 value = getpass.getpass(f"Secret/variable {key} pour {name} : ") if key in app.get("secret_variables", []) else input(f"Valeur {key} pour {name} : ")
                 if not value and key in app.get("secret_variables", []):
