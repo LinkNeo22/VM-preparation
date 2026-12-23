@@ -26,7 +26,7 @@ Uptime Kuma, Beszel Hub et Dozzle sont des stacks indépendantes. Les services d
 - Socle Standards exécuté automatiquement si son marqueur est absent.
 - Docker Engine et plugin Compose installés par Standards.
 - Choisir une racine persistante absolue, par exemple /srv/administration (exemple uniquement, aucun chemin personnel n'est imposé).
-- Fournir l'adresse IPv4 LAN réellement configurée sur cette VM avec --bind. Aucune adresse IP ni aucun nom de domaine n'est codé en dur.
+- Fournir l'adresse IPv4 LAN réellement configurée sur cette VM avec --bind. Il est possible de ne pas la fournir, mais cela exige une confirmation explicite avec --allow-all-interfaces et publie les ports sur toutes les interfaces. Aucune adresse IP ni aucun nom de domaine n'est codé en dur.
 - Les interfaces Web sont publiées uniquement sur l'adresse fournie. Le profil ne modifie pas le pare-feu ; autoriser les ports depuis le réseau d'administration uniquement.
 - Le socket Docker donne des privilèges équivalents à root : Portainer et Dozzle doivent rester réservés à des administrateurs de confiance.
 - Portainer CE écoute en HTTPS sur 9443 ; le port 8000 sert au tunnel Edge Agent si ce mode est choisi ultérieurement.
@@ -43,7 +43,7 @@ sudo bash profiles/administration/install.sh \
   --services portainer,uptime-kuma,beszel-hub,dozzle
 ~~~
 
-Les chemins de l'exemple sont à remplacer par les valeurs réelles. Les fichiers Compose sont copiés sous DATA_DIR/stacks/, les variables locales dans DATA_DIR/.env (permissions 0600).
+Les chemins de l'exemple sont à remplacer par les valeurs réelles. Les fichiers Compose sont copiés sous DATA_DIR/stacks/, les variables locales dans DATA_DIR/.env (permissions 0600). L'option --bind est facultative ; sans elle, confirmer explicitement --allow-all-interfaces.
 
 ### Initialiser Portainer Server
 
@@ -57,7 +57,7 @@ sudo bash profiles/administration/install.sh \
   --bootstrap-portainer
 ~~~
 
-Cette commande démarre uniquement Portainer Server via Docker Compose local. Elle ne démarre pas Uptime Kuma, Beszel ou Dozzle. Ouvrir https://<IPv4_LAN_DE_LA_VM>:9443 depuis le réseau d'administration et créer le compte administrateur initial. Le certificat initial est auto-signé ; vérifier son empreinte via un canal local de confiance avant de l'accepter.
+Cette commande démarre uniquement Portainer Server via Docker Compose local. Elle ne démarre pas Uptime Kuma, Beszel ou Dozzle. Ouvrir https://<IPv4_LAN_DE_LA_VM>:9443 depuis le réseau d'administration et créer le compte administrateur initial. Le certificat initial est auto-signé ; vérifier son empreinte via un canal local de confiance avant de l'accepter. Le Compose de bootstrap reste conservé localement : Portainer ne peut pas gérer le cycle de vie de sa propre stack initiale.
 
 Ensuite, préparer/importer les stacks facultatives via l'outil commun, en ciblant l'endpoint local de Portainer. Ne jamais importer une stack Portainer dans Portainer lui-même.
 
