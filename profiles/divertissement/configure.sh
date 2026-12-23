@@ -12,6 +12,11 @@ KAVITA_LIBRARY_DIR=""
 IMMICH_UPLOAD_DIR=""
 IMMICH_DB_DIR=""
 IMMICH_EXTERNAL_LIBRARY_DIR=""
+ROMM_ROMS_DIR=""
+ROMM_ASSETS_DIR=""
+ROMM_DB_PASSWORD=""
+ROMM_DB_ROOT_PASSWORD=""
+ROMM_AUTH_SECRET_KEY=""
 IMMICH_DB_PASSWORD=""
 IMMICH_PREVIOUS_VERSION=""
 DATA_DIR=""
@@ -41,6 +46,8 @@ while (($#)); do
     --immich-upload-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_UPLOAD_DIR="$2"; shift 2 ;;
     --immich-db-dir) (($# >= 2)) || die "Valeur manquante"; IMMICH_DB_DIR="$2"; shift 2 ;;
     --immich-external-library-dir) (($# >= 2)) || die "Valeur manquante"; if [[ -n "$IMMICH_EXTERNAL_LIBRARY_DIR" ]]; then IMMICH_EXTERNAL_LIBRARY_DIR+=";$2"; else IMMICH_EXTERNAL_LIBRARY_DIR="$2"; fi; shift 2 ;;
+    --romm-roms-dir) (($# >= 2)) || die "Valeur manquante"; ROMM_ROMS_DIR="$2"; shift 2 ;;
+    --romm-assets-dir) (($# >= 2)) || die "Valeur manquante"; ROMM_ASSETS_DIR="$2"; shift 2 ;;
     --data-dir) (($# >= 2)) || die "Valeur manquante"; DATA_DIR="$2"; shift 2 ;;
     --bind) (($# >= 2)) || die "Valeur manquante"; BIND_ADDRESS="$2"; shift 2 ;;
     --services) (($# >= 2)) || die "Valeur manquante"; SERVICES="$2"; shift 2 ;;
@@ -79,7 +86,7 @@ PY
 }
 validate_simple_path "$DATA_DIR" DATA_DIR
 [[ -d "$(dirname "$DATA_DIR")" ]] || die "Le dossier parent de DATA_DIR doit déjà exister ; le profil ne crée pas les ancêtres."
-for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR; do
+for key in JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR ROMM_ROMS_DIR ROMM_ASSETS_DIR; do
   value="${!key}"
   [[ -z "$value" ]] && continue
   IFS=';' read -r -a path_list <<< "$value"
@@ -92,7 +99,7 @@ if [[ -n "$PORTAINER_URL" ]]; then
   PORTAINER_URL="${PORTAINER_URL%/}"
 fi
 [[ -z "$ENDPOINT_ID" || "$ENDPOINT_ID" =~ ^[0-9]+$ ]] || die "ENDPOINT_ID doit être numérique."
-[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+[[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich|romm)(,(jellyfin|navidrome|audiobookshelf|kavita|immich|romm))*$ ]] || die "Liste de services invalide."
 IFS=',' read -r -a selected_services <<< "$SERVICES"
 declare -A unique_services=()
 for service in "${selected_services[@]}"; do
@@ -137,6 +144,7 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) value="$AUDIOBOOKSHELF_LIBRARY_DIR" ;;
     kavita) value="$KAVITA_LIBRARY_DIR" ;;
     immich) value="$IMMICH_UPLOAD_DIR"; db_value="$IMMICH_DB_DIR" ;;
+    romm) value="$ROMM_ROMS_DIR;$ROMM_ASSETS_DIR" ;;
   esac
   [[ -n "$value" ]] || die "Le stockage de $service est absent."
   IFS=';' read -r -a library_paths <<< "$value"
@@ -207,17 +215,28 @@ PY
   ip -o -4 addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fxq "$BIND_ADDRESS" || die "$BIND_ADDRESS n'est pas attribuée à cette VM."
 fi
 
+if [[ "$SERVICES" == *romm* ]]; then
+  [[ -n "$ROMM_ROMS_DIR" && -d "$ROMM_ROMS_DIR" ]] || die "ROMM_ROMS_DIR doit être un dossier existant."
+  [[ -n "$ROMM_ASSETS_DIR" && -d "$ROMM_ASSETS_DIR" ]] || die "ROMM_ASSETS_DIR doit être un dossier existant."
+  check_directory_access "$PUID" "$PGID" read "$ROMM_ROMS_DIR" "ROMs RomM"
+  check_directory_access "$PUID" "$PGID" write "$ROMM_ASSETS_DIR" "assets RomM"
+  for secret in ROMM_DB_PASSWORD ROMM_DB_ROOT_PASSWORD ROMM_AUTH_SECRET_KEY; do
+    [[ -n "${!secret}" ]] || { command -v openssl >/dev/null 2>&1 || die "openssl est requis pour les secrets RomM."; printf -v "$secret" '%s' "$(openssl rand -hex 32)"; }
+    [[ "${!secret}" =~ ^[A-Fa-f0-9]{64}$ ]] || die "Secret RomM invalide : $secret"
+  done
+fi
+
 if [[ "$SERVICES" == *immich* ]]; then
   if [[ -z "$IMMICH_DB_PASSWORD" ]]; then command -v openssl >/dev/null 2>&1 || die "openssl est requis pour générer le secret PostgreSQL Immich."; IMMICH_DB_PASSWORD="$(openssl rand -hex 24)"; fi
 fi
 if [[ -n "$IMMICH_DB_PASSWORD" ]]; then
   [[ "$IMMICH_DB_PASSWORD" =~ ^[A-Za-z0-9]{32,}$ ]] || die "Le secret PostgreSQL Immich existant est invalide."
 fi
-env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nIMMICH_UPLOAD_DIR="%s"\nIMMICH_DB_DIR="%s"\nIMMICH_EXTERNAL_LIBRARY_DIR="%s"\nDB_PASSWORD=%s\nDB_USERNAME=postgres\nDB_DATABASE_NAME=immich\nIMMICH_VERSION=v4.0.1\nDATA_DIR="%s"\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$IMMICH_EXTERNAL_LIBRARY_DIR" "$IMMICH_DB_PASSWORD" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
+env_content="$(printf 'JELLYFIN_MEDIA_DIR="%s"\nNAVIDROME_MUSIC_DIR="%s"\nAUDIOBOOKSHELF_LIBRARY_DIR="%s"\nKAVITA_LIBRARY_DIR="%s"\nIMMICH_UPLOAD_DIR="%s"\nIMMICH_DB_DIR="%s"\nIMMICH_EXTERNAL_LIBRARY_DIR="%s"\nROMM_ROMS_DIR="%s"\nROMM_ASSETS_DIR="%s"\nROMM_DB_PASSWORD=%s\nROMM_DB_ROOT_PASSWORD=%s\nROMM_AUTH_SECRET_KEY=%s\nDB_PASSWORD=%s\nDB_USERNAME=postgres\nDB_DATABASE_NAME=immich\nIMMICH_VERSION=v4.0.1\nDATA_DIR="%s"\nBIND_ADDRESS=%s\nPUID=%s\nPGID=%s\nTZ=%s\nJELLYFIN_IMAGE=jellyfin/jellyfin:12.4\nNAVIDROME_IMAGE=navidrome/navidrome:0.65.0\nAUDIOBOOKSHELF_IMAGE=ghcr.io/advplyr/audiobookshelf:2.39.0\nKAVITA_IMAGE=ghcr.io/kareadita/kavita:0.9.2\n' "$JELLYFIN_MEDIA_DIR" "$NAVIDROME_MUSIC_DIR" "$AUDIOBOOKSHELF_LIBRARY_DIR" "$KAVITA_LIBRARY_DIR" "$IMMICH_UPLOAD_DIR" "$IMMICH_DB_DIR" "$IMMICH_EXTERNAL_LIBRARY_DIR" "$ROMM_ROMS_DIR" "$ROMM_ASSETS_DIR" "$ROMM_DB_PASSWORD" "$ROMM_DB_ROOT_PASSWORD" "$ROMM_AUTH_SECRET_KEY" "$IMMICH_DB_PASSWORD" "$DATA_DIR" "$BIND_ADDRESS" "$PUID" "$PGID" "$TZ")"
 env_mode=0640
-if [[ -n "$IMMICH_DB_PASSWORD" ]]; then env_mode=0600; fi
+if [[ -n "$IMMICH_DB_PASSWORD" || -n "$ROMM_DB_PASSWORD" ]]; then env_mode=0600; fi
 config_content=""
-for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
+for key in SERVICES PORTAINER_URL ENDPOINT_ID CA_CERT JELLYFIN_MEDIA_DIR NAVIDROME_MUSIC_DIR AUDIOBOOKSHELF_LIBRARY_DIR KAVITA_LIBRARY_DIR IMMICH_UPLOAD_DIR IMMICH_DB_DIR IMMICH_EXTERNAL_LIBRARY_DIR ROMM_ROMS_DIR ROMM_ASSETS_DIR DATA_DIR BIND_ADDRESS PUID PGID TZ API_KEY_FILE; do
   value="${!key:-}"
   printf -v quoted '%q' "$value"
   config_content+="$key=$quoted"$'\n'
@@ -275,6 +294,8 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) library_paths="$AUDIOBOOKSHELF_LIBRARY_DIR"; mount_base="/library" ;;
     kavita) library_paths="$KAVITA_LIBRARY_DIR"; mount_base="/library" ;;
     immich) library_paths="$IMMICH_EXTERNAL_LIBRARY_DIR"; mount_base="/external" ;;
+    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
+    romm) library_paths="$ROMM_ROMS_DIR"; mount_base="/romm/library" ;;
   esac
   compose_content="$(render_compose "$service" "$source_file" "$library_paths" "$mount_base")"
   if [[ -e "$target_file" ]] && ! cmp -s <(printf '%s' "$compose_content") "$target_file" && (( FORCE_CONFIG == 0 )); then
@@ -286,6 +307,8 @@ for service in ${SERVICES//,/ }; do
     audiobookshelf) dirs=("$DATA_DIR/audiobookshelf/config" "$DATA_DIR/audiobookshelf/metadata") ;;
     kavita) dirs=("$DATA_DIR/kavita") ;;
     immich) dirs=("$DATA_DIR/immich/cache") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
+    romm) dirs=("$DATA_DIR/romm/resources" "$DATA_DIR/romm/redis-data" "$DATA_DIR/romm/config" "$DATA_DIR/romm/mariadb") ;;
   esac
   for dir in "${dirs[@]}"; do
     [[ ! -e "$dir" || -d "$dir" ]] || die "$dir existe mais n'est pas un dossier."
