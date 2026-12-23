@@ -174,8 +174,8 @@ PY
         echo "[ATTENTE] Configuration Kea DHCPv4 invalide."
         return 1
       fi
-      if ! docker exec "$container_name" test -w /var/lib/kea; then
-        echo "[ATTENTE] Le stockage persistant des baux Kea n'est pas accessible en écriture."
+      if [[ ! -d "$DATA_DIR/kea/leases" || ! -w "$DATA_DIR/kea/leases" ]]; then
+        echo "[ATTENTE] Le dossier persistant des baux Kea est absent ou non accessible en écriture sur l'hôte."
         return 1
       fi
       admin_ok=1
