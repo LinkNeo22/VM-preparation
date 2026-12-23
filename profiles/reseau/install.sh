@@ -56,7 +56,7 @@ Usage: sudo bash install.sh [options]
   --non-interactive        Interdire les questions interactives
   --version --help
 DNS principal : un seul choix ; reverse proxy : un seul choix. Unbound est complémentaire.
-Cette version prépare les stacks sans démarrer de conteneur ni modifier le DNS de Debian.
+Le mode prepare ne démarre aucun conteneur ; le mode direct importe les stacks via Portainer.
 EOF
 }
 
