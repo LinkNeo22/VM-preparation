@@ -81,7 +81,14 @@ def discover_vmware(args):
     if not isinstance(session, str) or not session:
         raise InventoryError("vCenter n'a pas retourné de session API valide.")
     api.headers["vmware-api-session-id"] = session
-    result = api.request("/api/vcenter/vm")
+    try:
+        result = api.request("/api/vcenter/vm")
+    finally:
+        # Close the short-lived vCenter session even if inventory retrieval fails.
+        try:
+            api.request("/api/session", method="DELETE")
+        except InventoryError:
+            pass
     if not isinstance(result, list):
         raise InventoryError("Format de réponse inattendu pour l'inventaire vCenter.")
     vms = []
