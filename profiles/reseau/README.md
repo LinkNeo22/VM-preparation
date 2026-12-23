@@ -123,7 +123,7 @@ sudo bash profiles/reseau/check.sh --services nginx-proxy-manager
 sudo bash profiles/reseau/check.sh --services traefik
 ```
 
-Le contrôle valide chaque configuration Compose, attend les conteneurs, vérifie les réponses DNS sur UDP et TCP (requête NS de la racine DNS) et contrôle l'interface d'administration HTTP. Pour Traefik, il utilise la commande de santé CLI /ping ; pour Unbound, il vérifie le DNS sans interface Web. Sans --services, toutes les stacks préparées sont contrôlées. --services accepte une liste séparée par des virgules et --wait définit le délai maximal par service. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
+Le contrôle valide chaque configuration Compose, attend les conteneurs, vérifie les réponses DNS sur UDP et TCP (requête NS de la racine DNS) et contrôle l'interface d'administration HTTP. Pour Traefik, il utilise la commande de santé CLI /ping ; pour Unbound, il vérifie le DNS et exige une réponse validée DNSSEC (bit AD) sur une requête signée, sans interface Web. Sans --services, toutes les stacks préparées sont contrôlées. --services accepte une liste séparée par des virgules et --wait définit le délai maximal par service. Après déploiement, vérifier dans Portainer que le conteneur fonctionne et configurer le routeur/les clients pour utiliser ce DNS. Le profil ne remplace pas automatiquement le DNS du système hôte ou du routeur.
 
 ## Limites et prochaines étapes
 
