@@ -26,7 +26,6 @@ DRY_RUN=0
 MODE=""
 CHECK=0
 FORCE_CONFIG=0
-FORCE_UPDATE=0
 NON_INTERACTIVE=0
 ALLOW_ALL_INTERFACES=0
 CONFIRM_CREATE_DATA_DIRS=0
@@ -61,7 +60,6 @@ Les options de bibliothèques --*-dir peuvent être répétées pour monter plus
   --puid UID --pgid GID Identité des dossiers persistants
   --tz ZONE             Fuseau horaire
   --force-config        Remplacer les fichiers locaux après sauvegarde
-  --force-update        Option obsolète : les stacks existantes ne sont jamais remplacées
   --dry-run             Simuler sans connexion API ni modification
   --check               Vérifier les stacks déjà déployées
   --non-interactive     Interdire les questions interactives
@@ -113,7 +111,6 @@ while (($#)); do
     --pgid) (($# >= 2)) || die "Valeur manquante"; PGID="$2"; shift 2 ;;
     --tz) (($# >= 2)) || die "Valeur manquante"; TZ="$2"; shift 2 ;;
     --force-config) FORCE_CONFIG=1; shift ;;
-    --force-update) FORCE_UPDATE=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --check) CHECK=1; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
