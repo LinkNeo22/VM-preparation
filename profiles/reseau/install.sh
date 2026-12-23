@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 027
 
-VERSION="0.1.1"
+VERSION="0.2.0"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_STATE_DIR="/etc/vm-preparation/profiles/reseau"
 CONFIG_FILE="$PROFILE_STATE_DIR/config.env"
@@ -27,9 +27,9 @@ fi
 
 usage() {
   cat <<'EOF'
-Profil Réseau — préparation DNS (AdGuard Home, Pi-hole ou Technitium).
+Profil Réseau — DNS filtrant (AdGuard/Pi-hole/Technitium) ou récursif (Unbound).
 Usage: sudo bash install.sh [options]
-  --services SERVICE       adguardhome, pihole ou technitium (un seul)
+  --services SERVICE       adguardhome, pihole, technitium ou unbound (un seul)
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
@@ -39,7 +39,7 @@ Usage: sudo bash install.sh [options]
   --dry-run                Simuler sans modification
   --non-interactive        Interdire les questions interactives
   --version --help
-Les serveurs DNS sont mutuellement exclusifs (port 53).
+Un seul DNS principal (port 53) par VM ; Unbound utilise le port complémentaire 5335.
 Cette version prépare les stacks sans démarrer de conteneur ni modifier le DNS de Debian.
 EOF
 }
