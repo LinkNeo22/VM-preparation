@@ -141,6 +141,39 @@ class DeploymentTests(unittest.TestCase):
             self.assertIn(str(state), json.dumps(app["storage_paths"]))
             self.assertTrue((bundle / "unbound" / "stack.env").is_file())
 
+    def test_prepare_network_kea_tracks_config_and_lease_storage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            stack = data / "stacks" / "kea"
+            config_dir = data / "kea" / "conf"
+            leases = data / "kea" / "leases"
+            stack.mkdir(parents=True)
+            config_dir.mkdir(parents=True)
+            leases.mkdir(parents=True)
+            (data / ".env").write_text(f"DATA_DIR={data}\nBIND_ADDRESS=\n")
+            config_file = config_dir / "kea-dhcp4.conf"
+            config_file.write_text('{"Dhcp4": {}}\n')
+            compose = (
+                "services:\n  kea:\n    image: docker.cloudsmith.io/isc/docker/kea-dhcp4:3.2.1\n"
+                "    container_name: reseau-kea\n    network_mode: host\n    volumes:\n"
+                "      - \${DATA_DIR}/kea/conf/kea-dhcp4.conf:/etc/kea/kea-dhcp4.conf:ro\n"
+                "      - \${DATA_DIR}/kea/leases:/var/lib/kea\n"
+            )
+            (stack / "compose.yaml").write_text(compose)
+            Args = type("Args", (), {
+                "data_dir": str(data), "profile": "reseau", "services": "kea"
+            })
+            identity = {"vm_name":"vm-network","docker_engine_id":"engine-network","machine_id_sha256":"machine-network"}
+            with patch.object(deployment, "engine_identity", return_value=identity):
+                bundle = deployment.prepare(Args)
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            app = manifest["applications"][0]
+            self.assertEqual(app["service"], "kea")
+            self.assertIn(str(config_file), json.dumps(app["storage_files"]))
+            self.assertIn(str(leases), json.dumps(app["storage_paths"]))
+            self.assertIn("deployment_warnings", manifest)
+
     def test_profile_prepare_exits_before_any_app_deployment(self):
         install = (Path(__file__).resolve().parents[2] / "divertissement" / "install.sh").read_text()
         prepare_branch = install.index('if [[ "$MODE" == "prepare" ]]; then')
