@@ -16,6 +16,7 @@ Services :
 - Cockpit
 - Docker Engine (optionnel)
 - Portainer Agent (optionnel)
+
 Le profil Administration inclut un installateur Portainer Agent standard à exécuter explicitement sur chaque VM distante : `profiles/administration/agent/install.sh`. L'ajout de l'environnement dans Portainer Server reste une confirmation manuelle ; Edge Agent n'est pas encore intégré.
 
 
