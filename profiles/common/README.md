@@ -13,7 +13,7 @@ Le manifeste ne contient jamais de jeton Portainer. Le fichier local \`stack.env
 
 ## Préparer sur la VM
 
-Les profils spécialisés exécutent d'abord Standards. Exemple pour Divertissement :
+Les profils spécialisés exécutent d'abord Standards. Exemple pour Divertissement (les services listés sont un exemple ; RomM peut aussi être ajouté avec ses options de stockage propres) :
 
 \`\`\`bash
 sudo bash profiles/divertissement/install.sh \
@@ -42,7 +42,7 @@ sudo python3 profiles/common/verify-target.py \
   --directory "/srv/appdata/deployments/NOM_DU_DEPLOIEMENT"
 \`\`\`
 
-Cette vérification compare le nom de VM, l'identifiant du moteur Docker et le condensat de \`/etc/machine-id\`, vérifie l'existence/lisibilité des chemins et contrôle les ports TCP utilisés par les applications.
+Cette vérification compare le nom de VM, l'identifiant du moteur Docker et le condensat de \`/etc/machine-id\`, vérifie l'existence et la lisibilité des chemins déclarés, ainsi que les ports TCP/UDP connus pour les services. Ce contrôle ne prouve pas qu'un chemin correspondant à un point de montage réseau est effectivement monté : vérifier les montages (par exemple avec `findmnt`) sur la VM cible.
 
 Créer ensuite l'archive expurgée :
 
