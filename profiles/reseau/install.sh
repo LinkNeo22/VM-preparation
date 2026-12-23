@@ -210,8 +210,8 @@ if [[ "$SERVICES" == kea ]]; then
     CONFIRM_DHCP_AUTHORITY=1
   fi
   mapfile -t kea_interface_cidrs < <(ip -o -4 addr show dev "$KEA_INTERFACE" | awk '{print $4}')
-  (("\${#kea_interface_cidrs[@]}" > 0)) || die "Aucune adresse IPv4 n'est configurée sur $KEA_INTERFACE."
-  KEA_INTERFACE_ADDRESS="$(python3 - "$KEA_SUBNET" "\${kea_interface_cidrs[@]}" <<'PY'
+  (("${#kea_interface_cidrs[@]}" > 0)) || die "Aucune adresse IPv4 n'est configurée sur $KEA_INTERFACE."
+  KEA_INTERFACE_ADDRESS="$(python3 - "$KEA_SUBNET" "${kea_interface_cidrs[@]}" <<'PY'
 import ipaddress,sys
 try:
     network=ipaddress.ip_network(sys.argv[1], strict=True)
