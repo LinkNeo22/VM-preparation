@@ -32,7 +32,7 @@ else
   [[ -t 0 ]] || { usage >&2; echo "[ERREUR] --profile est obligatoire en mode non interactif." >&2; exit 2; }
   echo "Profils spécialisés disponibles :"
   echo "  1. Divertissement (multimédia)"
-  echo "  2. Réseau (DNS)"
+  echo "  2. Réseau (DNS et reverse proxy)"
   read -r -p "Choisir un profil [1] : " choice
   choice="${choice:-1}"
   case "$choice" in
