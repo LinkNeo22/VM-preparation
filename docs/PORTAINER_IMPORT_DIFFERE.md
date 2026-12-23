@@ -43,4 +43,4 @@ Voir [profiles/common/README.md](../profiles/common/README.md) pour les commande
 Le format actuel du manifeste est la version 1. Toute évolution incompatible doit incrémenter \`manifest_version\`.
 
 
-Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Le profil applicatif ne contient pas de client API Portainer spécifique.
+Le mode `direct` utilise également `profiles/common/portainer-import.py` avec `--endpoint-id`, `--api-key-file` et `--yes` lorsque la confirmation non interactive est explicitement donnée. Pour Kea, la confirmation distincte `--confirm-dhcp-authority` reste obligatoire et ne peut pas être remplacée par `--yes`. Le profil applicatif ne contient pas de client API Portainer spécifique.
