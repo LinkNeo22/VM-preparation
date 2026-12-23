@@ -40,8 +40,8 @@ def build_config(args: argparse.Namespace) -> dict:
         fail("L'adresse IPv4 de l'interface choisie n'appartient pas au sous-réseau DHCP.")
 
     router = ipv4(args.router, "Passerelle")
-    if router not in network or router in (network.network_address, network.broadcast_address):
-        fail("La passerelle doit être une adresse hôte utilisable du sous-réseau DHCP.")
+    if router not in network or router in (network.network_address, network.broadcast_address) or router == interface_address:
+        fail("La passerelle doit être une adresse hôte utilisable distincte de l'adresse du serveur Kea.")
 
     try:
         start_text, end_text = args.pool.split("-", 1)
@@ -65,6 +65,8 @@ def build_config(args: argparse.Namespace) -> dict:
             dns_servers.append(address)
     if not dns_servers:
         fail("Au moins un serveur DNS doit être fourni.")
+    if any(start <= address <= end for address in dns_servers):
+        fail("La plage DHCP inclut un serveur DNS déclaré ; exclure cette adresse de la plage.")
 
     if not 60 <= args.valid_lifetime <= 604800:
         fail("La durée du bail doit être comprise entre 60 et 604800 secondes.")
