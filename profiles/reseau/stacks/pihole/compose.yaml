@@ -1,0 +1,18 @@
+name: reseau-pihole
+services:
+  pihole:
+    image: pihole/pihole:2025.11.1
+    container_name: reseau-pihole
+    hostname: reseau-pihole
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+      FTLCONF_webserver_api_password: ${PIHOLE_WEBPASSWORD:?Pi-hole password is required}
+      FTLCONF_dns_listeningMode: all
+    volumes:
+      - ${DATA_DIR:?DATA_DIR must be set}/pihole/etc-pihole:/etc/pihole
+      - ${DATA_DIR:?DATA_DIR must be set}/pihole/etc-dnsmasq.d:/etc/dnsmasq.d
+    ports:
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}53:53/tcp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}53:53/udp"
+      - "${BIND_ADDRESS:+${BIND_ADDRESS}:}80:80/tcp"
