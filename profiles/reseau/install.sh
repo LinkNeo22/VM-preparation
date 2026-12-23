@@ -39,7 +39,7 @@ usage() {
 Profil Réseau — services DNS et reverse proxy facultatifs.
 Usage: sudo bash install.sh [options]
   --mode MODE              prepare (défaut) ou direct (import immédiat dans Portainer)
-  --services SERVICE       adguardhome, pihole, technitium, unbound, nginx-proxy-manager ou traefik
+  --services SERVICE       un service facultatif, ou none pour ne rien préparer
   --data-dir PATH          Racine persistante des configurations (à choisir)
   --bind IPv4              IPv4 LAN attribuée à cette VM
   --allow-all-interfaces   Confirmer la publication sur toutes les interfaces
@@ -86,6 +86,10 @@ done
 
 [[ "$MODE" == prepare || "$MODE" == direct ]] || die "--mode doit être prepare ou direct."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh"; fi
+if [[ "$SERVICES" == none || "$SERVICES" == aucun || ( -z "$SERVICES" && ( NON_INTERACTIVE == 1 || ! -t 0 ) ) ]]; then
+  log "Aucun service sélectionné ; aucune modification effectuée."
+  exit 0
+fi
 if [[ "$MODE" == direct ]] && (( DRY_RUN == 0 )); then
   if [[ -z "$PORTAINER_URL" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL; fi
   [[ "$PORTAINER_URL" =~ ^https://[^/[:space:]]+(:[0-9]+)?(/[^[:space:]]*)?$ ]] || die "Une URL HTTPS Portainer valide est obligatoire en mode direct."
