@@ -5,7 +5,7 @@ Ce répertoire contient les profils spécialisés. Le sélecteur install-profile
 ## Profils disponibles
 
 - [Divertissement](divertissement/README.md) : Jellyfin par défaut ; Navidrome, Audiobookshelf, Kavita et Immich en option, chacun dans une stack Portainer indépendante.
-- [Réseau](reseau/README.md) : Services facultatifs : AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (récursif), Nginx Proxy Manager ou Traefik (un reverse proxy).
+- [Réseau](reseau/README.md) : services facultatifs AdGuard Home, Pi-hole ou Technitium DNS (un DNS principal), Unbound (récursif), Nginx Proxy Manager ou Traefik (un reverse proxy), avec préparation, import différé ou direct dans Portainer.
 
 ## Organisation
 
@@ -26,6 +26,7 @@ profiles/
 │   └── prepare-vm-debian.sh
 ├── reseau/
 │   ├── install.sh
+│   ├── configure.sh
 │   ├── check.sh
 │   ├── render_unbound_config.py
 │   ├── README.md
