@@ -125,6 +125,11 @@ def merge_export(inventory, exported):
             raise InventoryError(f"VM dupliquée dans l'export : {vm_id}")
         seen.add(key)
         matches = [vm for vm in records if (vm.get("provider"), vm.get("hypervisor"), vm.get("vm_id")) == key]
+        if not matches:
+            # Attach an existing manual entry when it has a provider and native
+            # VM ID but no hypervisor identifier yet; only an unambiguous match.
+            matches = [vm for vm in records if vm.get("provider") == key[0]
+                       and vm.get("vm_id") == vm_id and not vm.get("hypervisor")]
         if len(matches) > 1:
             raise InventoryError(f"Plusieurs entrées locales correspondent à {vm_id}; corriger l'inventaire avant synchronisation.")
         if matches:
