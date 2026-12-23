@@ -86,7 +86,7 @@ done
 
 [[ "$MODE" == prepare || "$MODE" == direct ]] || die "--mode doit être prepare ou direct."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh"; fi
-if [[ "$MODE" == direct ]]; then
+if [[ "$MODE" == direct ]] && (( DRY_RUN == 0 )); then
   if [[ -z "$PORTAINER_URL" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "URL HTTPS de Portainer Server : " PORTAINER_URL; fi
   [[ "$PORTAINER_URL" =~ ^https://[^/[:space:]]+(:[0-9]+)?(/[^[:space:]]*)?$ ]] || die "Une URL HTTPS Portainer valide est obligatoire en mode direct."
   if [[ -z "$ENDPOINT_ID" && $NON_INTERACTIVE -eq 0 && -t 0 ]]; then read -r -p "Identifiant de l’endpoint Docker Portainer : " ENDPOINT_ID; fi
@@ -259,11 +259,12 @@ else
   {
     printf 'DATA_DIR=%s\n' "$DATA_DIR"
     printf 'BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
-    if [[ "$SERVICES" == pihole ]]; then
-      if [[ -z "$old_password" ]]; then
-        command -v openssl >/dev/null || die "openssl requis pour générer le secret Pi-hole."
-        old_password="$(openssl rand -hex 24)"
-      fi
+    if [[ "$SERVICES" == pihole && -z "$old_password" ]]; then
+      command -v openssl >/dev/null || die "openssl requis pour générer le secret Pi-hole."
+      old_password="$(openssl rand -hex 24)"
+    fi
+    # Préserver le secret Pi-hole même lorsqu'un autre service est préparé ensuite.
+    if [[ -n "$old_password" ]]; then
       printf 'PIHOLE_WEBPASSWORD=%s\n' "$old_password"
     fi
   } > "$env_tmp"
