@@ -35,7 +35,7 @@ CONFIRM_STANDARDS=0
 CONFIRM_IMPORT=0
 usage() {
   cat <<'EOF'
-Profil Divertissement v2.5.1 — préparation locale et déploiement Portainer.
+Profil Divertissement v2.6.0 — préparation locale et déploiement Portainer.
 Usage: sudo bash install.sh [options]
   --mode MODE           prepare (mode par défaut) ou direct
   --prepare-only        Alias de --mode prepare
@@ -319,7 +319,7 @@ if [[ "$MODE" == "direct" ]]; then
   chmod 0600 "$API_KEY_FILE"
 fi
 for service in ${SERVICES//,/ }; do
-  case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; esac
+  case "$service" in jellyfin) port=8096 ;; navidrome) port=4533 ;; audiobookshelf) port=13378 ;; kavita) port=5000 ;; immich) port=2283 ;; romm) port=8080 ;; esac
   if ss -H -ltn "sport = :$port" | grep -q .; then
     expected_container="divertissement-$service"
     [[ "$service" == "immich" ]] && expected_container="divertissement-immich-server"
