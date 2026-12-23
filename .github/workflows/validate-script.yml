@@ -156,8 +156,8 @@ jobs:
           sudo grep -Fq 'target: /media/library-2' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
           sudo grep -Fq 'source: "/tmp/test-jellyfin-extra"' /tmp/test-profile-data/stacks/jellyfin/compose.yaml
           sudo docker compose --env-file /tmp/test-profile-data/.env -f /tmp/test-profile-data/stacks/jellyfin/compose.yaml config --quiet
-          sudo bash profiles/divertissement/configure.sh \\
-            --services romm --romm-roms-dir /tmp/test-romm-roms --romm-assets-dir /tmp/test-romm-assets \\
+          sudo bash profiles/divertissement/configure.sh \
+            --services romm --romm-roms-dir /tmp/test-romm-roms --romm-assets-dir /tmp/test-romm-assets \
             --data-dir /tmp/test-profile-data --puid 1000 --pgid 1000 \\
             --confirm-create-data-dirs --force-config
           sudo grep -Fq 'target: /romm/library' /tmp/test-profile-data/stacks/romm/compose.yaml
