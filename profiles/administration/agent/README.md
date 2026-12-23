@@ -11,7 +11,8 @@ L'Agent fournit précisément le canal par lequel Portainer Server administre le
 - Debian 12 ou 13.
 - Accès root ou sudo.
 - Standards terminé (sinon le script propose de l'exécuter).
-- Docker Engine actif et plugin Compose V2.
+- Docker Engine actif en mode rootful et plugin Compose V2 ; les installations rootless ne sont pas couvertes par ce bootstrap.
+- SELinux désactivé ou en mode permissif ; le script refuse le mode Enforcing plutôt que d'ajouter automatiquement `--privileged`.
 - Réseau routable entre Portainer Server et cette VM.
 - Le port TCP choisi (9001 par défaut) doit être accessible **depuis Portainer Server uniquement**.
 
