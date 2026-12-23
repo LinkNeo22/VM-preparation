@@ -7,7 +7,7 @@ die() { echo "[ERREUR] $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 Usage: sudo bash check.sh [--services LIST] [--wait SECONDS]
-  --services LIST  adguardhome,pihole,technitium,unbound,nginx-proxy-manager,traefik
+  --services LIST  adguardhome,pihole,technitium,unbound,nginx-proxy-manager,traefik,kea
                    (séparés par des virgules) ; sans cette option, toutes les
                    stacks préparées dans DATA_DIR/stacks sont vérifiées.
   --wait SECONDS   Délai maximal par service (défaut : 60).
@@ -40,7 +40,7 @@ fi
 (( ${#services[@]} > 0 )) || die "Aucune stack Réseau préparée à vérifier."
 declare -A seen=()
 for service in "${services[@]}"; do
-  [[ "$service" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik)$ ]] || die "Service invalide : $service"
+  [[ "$service" =~ ^(adguardhome|pihole|technitium|unbound|nginx-proxy-manager|traefik|kea)$ ]] || die "Service invalide : $service"
   [[ -z "${seen[$service]:-}" ]] || die "Service sélectionné plusieurs fois : $service"
   seen[$service]=1
 done
@@ -136,6 +136,7 @@ check_once() {
     technitium) admin_ports=(5380); dns_port=53 ;;
     unbound) dns_port=5335 ;;
     nginx-proxy-manager) admin_ports=(81) ;;
+    kea) ;;
     traefik) ;;
   esac
   local compose_file="$DATA_DIR/stacks/$service/compose.yaml"
@@ -158,6 +159,27 @@ check_once() {
     return 1
   fi
   case "$service" in
+    kea)
+      kea_interface="$(python3 - "$DATA_DIR/kea/conf/kea-dhcp4.conf" <<'PY'
+import json,sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    print(json.load(stream)["Dhcp4"]["interfaces-config"]["interfaces"][0])
+PY
+)"
+      if ! ip link show dev "$kea_interface" >/dev/null 2>&1; then
+        echo "[ERREUR] Interface configurée pour Kea absente de l'hôte."
+        return 1
+      fi
+      if ! docker exec "$container_name" kea-dhcp4 -t /etc/kea/kea-dhcp4.conf >/dev/null 2>&1; then
+        echo "[ATTENTE] Configuration Kea DHCPv4 invalide."
+        return 1
+      fi
+      if ! docker exec "$container_name" test -w /var/lib/kea; then
+        echo "[ATTENTE] Le stockage persistant des baux Kea n'est pas accessible en écriture."
+        return 1
+      fi
+      admin_ok=1
+      echo "[OK] Kea : configuration validée, interface présente et stockage des baux accessible." ;;
     unbound)
       admin_ok=1
       echo "[INFO] Unbound ne fournit pas d'interface Web ; administration par fichier de configuration." ;;
