@@ -343,11 +343,14 @@ if [[ "$SERVICES" == unbound ]]; then
     mv "$unbound_conf_tmp" "$unbound_conf_target"
   fi
   unbound_key="$DATA_DIR/unbound/state/root.key"
-  if [[ ! -e "$unbound_key" ]]; then
-    install -o 1000 -g 1000 -m 0640 /dev/null "$unbound_key"
-  elif [[ ! -f "$unbound_key" || -L "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
-    die "root.key doit être un fichier normal (sans lien symbolique) possédé par l'UID 1000 du conteneur Unbound."
+  if [[ -L "$unbound_key" ]]; then
+    die "root.key ne doit pas être un lien symbolique."
+  elif [[ ! -e "$unbound_key" || ! -s "$unbound_key" ]]; then
+    install -o 1000 -g 1000 -m 0640 "$SCRIPT_DIR/stacks/unbound/root.key" "$unbound_key"
+  elif [[ ! -f "$unbound_key" || "$(stat -c '%u' "$unbound_key")" != 1000 ]]; then
+    die "root.key doit être un fichier normal possédé par l'UID 1000 du conteneur Unbound."
   else
+    grep -Eq '^\\.[[:space:]]+IN[[:space:]]+(DS|DNSKEY)[[:space:]]' "$unbound_key" || die "root.key existant ne contient pas d'ancre DNS racine reconnue."
     key_mode="$(stat -c '%a' "$unbound_key")"
     (( (8#$key_mode & 007) == 0 )) || die "root.key est trop accessible ; retirer les droits aux autres utilisateurs."
     chmod 0640 "$unbound_key"
