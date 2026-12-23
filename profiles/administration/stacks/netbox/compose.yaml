@@ -30,7 +30,7 @@ services:
       GRAPHQL_ENABLED: "true"
       WEBHOOKS_ENABLED: "true"
     ports:
-      - "${NETBOX_BIND_ADDRESS}:8000:8080"
+      - "${NETBOX_BIND_ADDRESS}:8085:8080"
     healthcheck:
       test: [ "CMD", "/opt/netbox/health.sh" ]
       start_period: 120s
