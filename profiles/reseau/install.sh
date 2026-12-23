@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 027
 
 VERSION="0.1.1"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -204,9 +205,18 @@ esac
 source_file="$SCRIPT_DIR/stacks/$SERVICES/compose.yaml"
 [[ -r "$source_file" ]] || die "Compose modèle absent : $source_file"
 target="$DATA_DIR/stacks/$SERVICES/compose.yaml"
-if [[ -e "$target" && $FORCE_CONFIG -eq 0 ]]; then die "Compose existant : $target. Utiliser --force-config après sauvegarde."; fi
-if [[ -e "$target" && $FORCE_CONFIG -eq 1 ]]; then cp -a "$target" "$target.backup.$(date +%Y%m%d%H%M%S)"; fi
-cp "$source_file" "$target"
+if [[ -e "$target" ]]; then
+  if cmp -s "$source_file" "$target"; then
+    log "Compose existant identique au modèle : réutilisation sans modification."
+  elif (( FORCE_CONFIG )); then
+    cp -a "$target" "$target.backup.$(date +%Y%m%d%H%M%S)"
+    cp "$source_file" "$target"
+  else
+    die "Compose existant différent du modèle : $target. Sauvegarder puis utiliser --force-config."
+  fi
+else
+  cp "$source_file" "$target"
+fi
 chmod 0640 "$target"
 docker compose --env-file "$DATA_DIR/.env" -f "$target" config --quiet || die "Compose invalide."
 
