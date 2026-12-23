@@ -6,7 +6,7 @@ COMMON_DIR="$ROOT_DIR/common"
 STATE_DIR="/etc/vm-preparation/profiles/administration"
 DATA_DIR=""
 BIND_ADDRESS=""
-SERVICES="portainer,uptime-kuma,beszel-hub,dozzle,netbox,netbox"
+SERVICES="portainer,uptime-kuma,beszel-hub,dozzle"
 CONFIRM_STANDARDS=0
 NON_INTERACTIVE=0
 BOOTSTRAP_PORTAINER=0
@@ -85,7 +85,7 @@ fi
 IFS=',' read -r -a selected <<< "$SERVICES"
 declare -A seen=()
 for service in "${selected[@]}"; do
-  case "$service" in portainer|uptime-kuma|beszel-hub|dozzle) ;; *) die "Service inconnu : $service";; esac
+  case "$service" in portainer|uptime-kuma|beszel-hub|dozzle|netbox) ;; *) die "Service inconnu : $service";; esac
   [[ -z "${seen[$service]:-}" ]] || die "Service dupliqué : $service"
   seen[$service]=1
 done
