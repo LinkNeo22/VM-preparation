@@ -124,6 +124,12 @@ while (($#)); do
   esac
 done
 [[ "$SERVICES" =~ ^(jellyfin|navidrome|audiobookshelf|kavita|immich)(,(jellyfin|navidrome|audiobookshelf|kavita|immich))*$ ]] || die "Liste de services invalide."
+IFS=',' read -r -a selected_services <<< "$SERVICES"
+declare -A unique_services=()
+for service in "${selected_services[@]}"; do
+  [[ -z "${unique_services[$service]:-}" ]] || die "Service sélectionné plusieurs fois : $service"
+  unique_services[$service]=1
+done
 if [[ -z "$MODE" ]]; then MODE=prepare; fi
 [[ "$MODE" == "prepare" || "$MODE" == "direct" ]] || die "--mode doit être prepare ou direct."
 if (( CHECK )); then exec bash "$SCRIPT_DIR/check.sh" --services "$SERVICES"; fi
