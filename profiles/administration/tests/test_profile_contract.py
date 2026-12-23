@@ -12,6 +12,7 @@ class AdministrationProfileContractTests(unittest.TestCase):
         self.assertIn('SERVICES="portainer"', installer)
         self.assertIn('MODE="prepare"', installer)
         self.assertIn('python3 "$COMMON_DIR/portainer-import.py" --directory "$latest"', installer)
+        self.assertIn('Le mode direct requiert une session interactive', installer)
 
     def test_netbox_data_permissions_and_secret_guard(self):
         installer = self.read("profiles/administration/install.sh")
