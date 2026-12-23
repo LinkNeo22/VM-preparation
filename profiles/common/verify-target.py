@@ -55,9 +55,12 @@ def main():
     if shutil.which("ss"):
         result = subprocess.run(["ss","-H","-ltnu"],capture_output=True,text=True,check=True)
         running = set()
+        docker_published_ports = []
         if shutil.which("docker"):
             containers = subprocess.run(["docker","ps","--format","{{.Names}}"],capture_output=True,text=True,check=True)
             running = set(containers.stdout.splitlines())
+            published = subprocess.run(["docker","ps","--format","{{.Ports}}"],capture_output=True,text=True,check=True)
+            docker_published_ports = published.stdout.splitlines()
         expected_containers = {
             "jellyfin": {"divertissement-jellyfin"},
             "navidrome": {"divertissement-navidrome"},
@@ -69,8 +72,9 @@ def main():
         }
         for service in selected_services:
             for port in service_ports[service]:
-                occupied = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
-                if occupied and not (running & expected_containers[service]):
+                occupied_by_host = any(line.split()[-1].endswith(":"+str(port)) for line in result.stdout.splitlines())
+                occupied_by_container = any(f":{port}->" in line for line in docker_published_ports)
+                if (occupied_by_host or occupied_by_container) and not (running & expected_containers[service]):
                     fail(f"Port TCP/UDP {port} déjà occupé par un autre service. Vérifier le conflit avant import.")
     proof = dict(actual)
     proof.update({"checks_passed":True,"checked_storage":checked,"checked_ports":selected_ports,
